@@ -134,7 +134,10 @@ def get_rope_index(
                 llm_h.extend([v + base for v in h_list])
                 llm_w.extend([v + base for v in w_list])
                 if grid_t and grid_h and grid_w:
-                    cur_max = max(cur_max, max(grid_t - 1, grid_h - 1, grid_w - 1) + base)
+                    # 上游用 llm_pos_ids_list[-1].max()，第一个视觉段没有前序文本时
+                    # text_len == 0，cur_max 仍是 None，这里不能直接 max(None, int)。
+                    grid_max = max(grid_t - 1, grid_h - 1, grid_w - 1) + base
+                    cur_max = grid_max if cur_max is None else max(cur_max, grid_max)
 
                 st = ed + grid_t * grid_h * grid_w
 
