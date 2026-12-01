@@ -6,15 +6,11 @@
 from turbo_physai.engine.definitions import group, wrap
 
 
-DATALOADER_WORKERS_OMP = group(
-    "alpamayo2.dataloader_workers_omp",
+DATALOADER_PADDING_CROP = group(
+    "alpamayo2.padding_crop",
     wrap(
         target="alpamayo2_sft.trainer.Alpamayo2SuperTrainer.get_train_dataloader",
         replacement="turbo_physai.optimizations.models.alpamayo2.dataloader.train_dataloader_wrapper",
-    ),
-    wrap(
-        target="alpamayo2_sft.trainer.TrainingArguments.__post_init__",
-        replacement="turbo_physai.optimizations.models.alpamayo2.dataloader.omp_threads_wrapper",
     ),
 )
 

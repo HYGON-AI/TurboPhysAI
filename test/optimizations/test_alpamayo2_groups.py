@@ -2,24 +2,14 @@ import copy
 import json
 from types import SimpleNamespace
 
-import torch
-
 from turbo_physai.optimizations.models.alpamayo2 import dataloader
 
 
-def test_workers_are_temporary_and_thread_count_is_applied(monkeypatch):
+def test_padding_wrapper_preserves_requested_worker_count():
     trainer = SimpleNamespace(args=SimpleNamespace(dataloader_num_workers=4))
     loader = dataloader.train_dataloader_wrapper(lambda obj: obj.args.dataloader_num_workers, {})
-    assert loader(trainer) == 2
+    assert loader(trainer) == 4
     assert trainer.args.dataloader_num_workers == 4
-    old_threads = torch.get_num_threads()
-    monkeypatch.setenv("OMP_NUM_THREADS", "1")
-    try:
-        thread_setup = dataloader.omp_threads_wrapper(lambda obj: torch.get_num_threads(), {})
-        assert thread_setup(trainer) == 4
-        assert __import__("os").environ["OMP_NUM_THREADS"] == "4"
-    finally:
-        torch.set_num_threads(old_threads)
 
 
 def test_disable_cpu_offload_preserves_other_settings_and_original(tmp_path):

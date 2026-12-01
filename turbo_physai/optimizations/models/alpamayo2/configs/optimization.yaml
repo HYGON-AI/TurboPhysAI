@@ -10,23 +10,17 @@ compatibility:
   commits:
   - 622f9d23ff9e4961ba8c6aac71367776cdf6b016
 optimization_groups:
-- id: alpamayo2.dataloader_workers_omp
+- id: alpamayo2.padding_crop
   enabled: true
   options:
-    num_workers: 2
-    omp_num_threads: 4
     trim_train_padding_multiple: 128
   trust:
     source_hashes:
       alpamayo2_sft.trainer.Alpamayo2SuperTrainer.get_train_dataloader:
       - source-v1:205a99685f8facd98a273c284296c1dc5b6a598499afbfaefd5dc1d363425771
-      alpamayo2_sft.trainer.TrainingArguments.__post_init__:
-      - source-v1:0c86eb7d4096e88a9a093249dbc171e7a269d1b27677ae548e69654416070e54
     ast_hashes:
       alpamayo2_sft.trainer.Alpamayo2SuperTrainer.get_train_dataloader:
       - ast-v1:7805bc7c935e564788910bc724271ccf73ad231f2313e5bb6e89d0de16251919
-      alpamayo2_sft.trainer.TrainingArguments.__post_init__:
-      - ast-v1:40382fde9bf2f76f67f354049ca62b29055b6b848c8e9b9f9f0bd23e67f0b63c
 - id: alpamayo2.flash_attention
   enabled: true
   options: {}

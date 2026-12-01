@@ -1,17 +1,9 @@
 # Copyright 2026 Hygon Information Technology Co., Ltd.
 # SPDX-License-Identifier: BSD-3-Clause
 
-"""Configure Alpamayo training workers and PyTorch CPU threads."""
+"""Trim safe left padding from Alpamayo Stage-1 training batches."""
 
-import os
 from functools import wraps
-
-
-def _positive_integer(options, name, default):
-    value = options.get(name, default)
-    if not isinstance(value, int) or isinstance(value, bool) or value <= 0:
-        raise ValueError(f"{name} must be a positive integer")
-    return value
 
 
 def _trim_multiple(options):
@@ -102,50 +94,24 @@ class _TrimTrainPaddingCollator:
 
 
 def train_dataloader_wrapper(original, options):
-    workers = _positive_integer(options, "num_workers", 2)
     trim_multiple = _trim_multiple(options)
-    overrides = {"dataloader_num_workers": workers}
-    if "persistent_workers" in options:
-        persistent = options["persistent_workers"]
-        if not isinstance(persistent, bool):
-            raise ValueError("persistent_workers must be boolean")
-        overrides["dataloader_persistent_workers"] = persistent
 
     @wraps(original)
     def wrapped(trainer, *args, **kwargs):
-        previous = {name: getattr(trainer.args, name) for name in overrides}
         trim = trim_multiple and _can_trim_training(trainer)
-        previous_collator = trainer.data_collator if trim else None
-        for name, value in overrides.items():
-            setattr(trainer.args, name, value)
+        if not trim:
+            return original(trainer, *args, **kwargs)
+        previous_collator = trainer.data_collator
         try:
-            if trim:
-                vlm_config = trainer.model.vlm.config
-                protected = tuple(value for value in (
-                    *(getattr(vlm_config, key, None) for key in
-                      ("image_token_id", "video_token_id", "vision_start_token_id", "vision_end_token_id")),
-                    *(getattr(trainer.model.config, "traj_ids", {}).get(key) for key in
-                      ("history_pad", "future_pad"))) if isinstance(value, int))
-                trainer.data_collator = _TrimTrainPaddingCollator(previous_collator, trim_multiple, protected)
+            vlm_config = trainer.model.vlm.config
+            protected = tuple(value for value in (
+                *(getattr(vlm_config, key, None) for key in
+                  ("image_token_id", "video_token_id", "vision_start_token_id", "vision_end_token_id")),
+                *(getattr(trainer.model.config, "traj_ids", {}).get(key) for key in
+                  ("history_pad", "future_pad"))) if isinstance(value, int))
+            trainer.data_collator = _TrimTrainPaddingCollator(previous_collator, trim_multiple, protected)
             return original(trainer, *args, **kwargs)
         finally:
-            if trim:
-                trainer.data_collator = previous_collator
-            for name, value in previous.items():
-                setattr(trainer.args, name, value)
-
-    return wrapped
-
-
-def omp_threads_wrapper(original, options):
-    threads = _positive_integer(options, "omp_num_threads", 4)
-
-    @wraps(original)
-    def wrapped(training_args, *args, **kwargs):
-        import torch
-
-        os.environ["OMP_NUM_THREADS"] = str(threads)
-        torch.set_num_threads(threads)
-        return original(training_args, *args, **kwargs)
+            trainer.data_collator = previous_collator
 
     return wrapped

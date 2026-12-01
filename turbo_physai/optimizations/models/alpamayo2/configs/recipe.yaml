@@ -15,11 +15,9 @@ optimization_modules:
 extends: []
 compatibility: {}
 optimization_groups:
-- id: alpamayo2.dataloader_workers_omp
+- id: alpamayo2.padding_crop
   enabled: true
   options:
-    num_workers: 2
-    omp_num_threads: 4
     trim_train_padding_multiple: 128
 - id: alpamayo2.flash_attention
   enabled: true
