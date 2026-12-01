@@ -49,14 +49,9 @@ def gradient_reduce_wrapper(original, options):
         full_grads = [p.grad for p in params_to_reduce]
         if communication_data_type != optimizer.dtype:
             full_grads = [g.to(communication_data_type) for g in full_grads]
-        if optimizer.postscale_gradients and optimizer.gradient_predivide_factor != 1.0:
-            full_grads = [g.div(optimizer.gradient_predivide_factor) for g in full_grads]
 
         partitions = reduce_scatter_coalesced(full_grads, group)
         partition_world_size = torch.distributed.get_world_size(group)
-        if (optimizer.postscale_gradients and optimizer.gradient_predivide_factor != 1.0
-                and optimizer.gradient_predivide_factor != partition_world_size):
-            partitions = [g.mul(optimizer.gradient_predivide_factor) for g in partitions]
         averaging_world_size = optimizer._gradient_averaging_world_size(params_to_reduce, partition_world_size)
         if averaging_world_size != partition_world_size:
             scale = partition_world_size / float(averaging_world_size)

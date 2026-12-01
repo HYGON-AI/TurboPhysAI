@@ -22,16 +22,15 @@ def test_bf16_override_precedes_accelerate_autoselection():
     assert plugin.deepspeed_config['communication_data_type'] == 'bf16'
 
 
-def test_reject_non_bf16_without_mutating_config():
+def test_other_training_precision_still_sets_bf16_communication():
     plugin = SimpleNamespace(deepspeed_config={'communication_data_type': 'fp32'})
-    wrapped = bf16_communication_wrapper(lambda *_: None, {})
-    with pytest.raises(ValueError, match='bf16'):
-        wrapped(plugin, 'fp16')
-    assert plugin.deepspeed_config['communication_data_type'] == 'fp32'
+    wrapped = bf16_communication_wrapper(lambda *_: 'configured', {})
+    assert wrapped(plugin, 'fp16') == 'configured'
+    assert plugin.deepspeed_config['communication_data_type'] == 'bf16'
 
 
 @pytest.mark.parametrize('initial', [{}, {'communication_data_type': 'fp32'}])
-def test_original_failure_restores_previous_communication_setting(initial):
+def test_original_failure_propagates_without_rollback(initial):
     plugin = SimpleNamespace(deepspeed_config=initial.copy())
 
     def fail(*_):
@@ -40,7 +39,14 @@ def test_original_failure_restores_previous_communication_setting(initial):
     wrapped = bf16_communication_wrapper(fail, {})
     with pytest.raises(RuntimeError, match='configuration failed'):
         wrapped(plugin, 'bf16')
-    assert plugin.deepspeed_config == initial
+    assert plugin.deepspeed_config['communication_data_type'] == 'bf16'
+
+
+def test_self_keyword_is_supported():
+    plugin = SimpleNamespace(deepspeed_config={})
+    wrapped = bf16_communication_wrapper(lambda self, mixed_precision: 'configured', {})
+    assert wrapped(self=plugin, mixed_precision='bf16') == 'configured'
+    assert plugin.deepspeed_config['communication_data_type'] == 'bf16'
 
 
 def test_actual_accelerate_plugin_receives_bf16_override(monkeypatch):

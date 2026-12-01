@@ -247,3 +247,11 @@ All previously identified source files now have a direct upstream path and a fix
 ## Hygon modification notice
 
 Where Apache-2.0 source code was modified, the source file retains the upstream copyright and license notice, then adds Hygon copyright and `Modified by Hygon.`. The notice does not change the upstream license.
+
+## NVIDIA Alpamayo recipes: Stage-1 loss-only LM head
+
+- Local file: `turbo_physai/optimizations/models/alpamayo2/loss_only_lm_head.py`.
+- Upstream: <https://github.com/NVlabs/alpamayo-recipes> at `622f9d23ff9e4961ba8c6aac71367776cdf6b016`, `recipes/alpamayo2_sft/models/trainable_alpamayo2_super.py` (`TrainableAlpamayo2Super.forward`).
+- License: Apache-2.0; the full text is in [third_party/licenses/Apache-2.0.txt](third_party/licenses/Apache-2.0.txt).
+- Modified by Hygon: retain the two weighted masked losses while computing only the supervised suffix through Qwen's existing `logits_to_keep` API. Full-output, evaluation, expert, custom-loss, smoothing and past-cache paths retain the original forward.
+- The fixed upstream repository contains no root `NOTICE` file.

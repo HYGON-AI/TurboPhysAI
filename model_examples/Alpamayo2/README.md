@@ -89,6 +89,15 @@ git clone --branch alpamayo2 --single-branch \
 保留普通输入的动态形状、补齐调度器 keyword tensor 依赖，并将编译图的梯度归约
 接入 `zero3_comm_overlap` 的独立通信组。
 
+当前默认配置共启用 11 个优化组，包含 LM-head 仅计算 loss 所需的后缀、按 128 对齐
+裁剪训练 padding、FlashAttention 2、non-blocking H2D、视觉卷积布局、BF16 通信、
+ZeRO-3 通信重叠、四区域 compile、梯度范数编译、梯度视图和避免重复参数 gather。
+runtime 设置 `GPU_MAX_HW_QUEUES=8`，并复用 `/workspace/alpamayo2-compile/` 下的
+Inductor 与 Triton 缓存。当前配置未指定自定义 rocBLAS 选优库。
+
+padding 裁剪的短跑对照曾出现 loss 和梯度范数数值差异；尚未通过完整任务精度评测，
+不能据此认定最终精度一致。
+
 首次使用时，Turbo 使用随包交付的 C++ 实现和已安装 DeepSpeed 的其余源码、头文件，在
 `${XDG_CACHE_HOME:-~/.cache}/turbo_physai/alpamayo2/deepcompile/` 下构建并缓存扩展。
 此步骤需要镜像的 DTK 工具链、C++ 编译器和 `ninja`；后续复用缓存。
@@ -233,5 +242,5 @@ set -o pipefail
 | DeepSpeed | ZeRO-3 | ZeRO-3 |
 | checkpoint | 默认保存，每 500 步 | 不保存 |
 
-本文八卡命令使用海光镜像及其 PyTorch/DTK 环境，和官方 CUDA/H100 环境不同；并启用 TurboPhysAI 的 `flash_attention`、`non_blocking_h2d`、`channels_last_vision`、`bf16_communication`、`zero3_comm_overlap` 及 runtime 配置。路径、卡数、checkpoint 策略和可调整的 worker 以命令为准，其他未覆盖的训练参数由对应官方配置提供。
+本文八卡命令使用海光镜像及其 PyTorch/DTK 环境，和官方 CUDA/H100 环境不同；启用第 4 节所述的完整优化组及 runtime 配置。路径、卡数、checkpoint 策略和可调整的 worker 以命令为准，其他未覆盖的训练参数由对应官方配置提供。
 

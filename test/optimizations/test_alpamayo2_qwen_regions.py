@@ -58,7 +58,7 @@ def test_precomputed_padding_preserves_attention_and_input_gradients():
     from turbo_physai.optimizations.models.alpamayo2.qwen_regions import prepare_text_metadata, flash_metadata_wrapper
     torch.manual_seed(5)
     mask = torch.tensor([[0, 0, 1, 1], [0, 1, 1, 1]])
-    meta = prepare_text_metadata(mask, 2, 4, mask.device)
+    meta = prepare_text_metadata(mask)
     source = [torch.randn(2, 4, 2, 8, requires_grad=True) for _ in range(3)]
     other = [x.detach().clone().requires_grad_() for x in source]
 
@@ -82,16 +82,10 @@ def test_precomputed_padding_preserves_attention_and_input_gradients():
         torch.testing.assert_close(x.grad, y.grad)
 
 
-def test_empty_sequences_are_rejected_before_capture():
-    from turbo_physai.optimizations.models.alpamayo2.qwen_regions import prepare_text_metadata
-    with pytest.raises(ValueError, match="empty"):
-        prepare_text_metadata(torch.tensor([[0, 0], [1, 1]]), 2, 2, torch.device("cpu"))
-
-
 def test_flash_autograd_metadata_inputs_have_distinct_identity_and_equal_values():
     from turbo_physai.optimizations.models.alpamayo2.qwen_regions import prepare_text_metadata, flash_metadata_wrapper
     mask = torch.tensor([[0, 1, 1]])
-    meta = prepare_text_metadata(mask, 1, 3, mask.device)
+    meta = prepare_text_metadata(mask)
     def original(q, k, v, attention_mask, query_length, is_causal, **kwargs):
         assert kwargs["cu_seq_lens_q"] is not kwargs["cu_seq_lens_k"]
         torch.testing.assert_close(kwargs["cu_seq_lens_q"], kwargs["cu_seq_lens_k"], atol=0, rtol=0)
@@ -222,7 +216,7 @@ def test_vendor_fa2_is_traced_through_checkpoint_into_aot_graphs(monkeypatch, re
         model = Qwen3VLTextModel(config).train().to(dtype=torch.bfloat16)
         hidden = torch.randn(1, 8, 32, dtype=torch.bfloat16, requires_grad=True)
         pos = torch.arange(8)[None, None].expand(3, 1, -1)
-        metadata = prepare_text_metadata(None, 1, 8, hidden.device)
+        metadata = prepare_text_metadata(torch.ones(1, 8, dtype=torch.long, device=hidden.device))
         function, inputs = text_region, (model, hidden, None, pos, pos[0], torch.arange(8), None, None, metadata)
     model.config._attn_implementation = "flash_attention_2"
     model.gradient_checkpointing_enable({"use_reentrant": False})

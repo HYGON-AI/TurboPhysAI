@@ -137,15 +137,16 @@ class CompileState:
         # None deliberately avoids asking DeepCompile to run an extra profiling pass.
 
     def check_forward_coverage(self):
+        if self.coverage_checked:
+            return
         missing = self.expected - self.captured
         if missing:
             names = [n for n, p in self.engine.module.named_parameters() if getattr(p, "ds_id", None) in missing]
             raise RuntimeError("trainable parameters bypassed compiled gradient reduction: " + ", ".join(names))
         if not all(self.executions[x] > 0 for x in ("encoder", "qwen", "embedding", "lm_head")):
             raise RuntimeError("one of the required compiled regions was not executed")
-        if not self.coverage_checked:
-            self.coverage_checked = True
-            self.emit("all_trainable_parameters_covered", count=len(self.expected))
+        self.coverage_checked = True
+        self.emit("all_trainable_parameters_covered", count=len(self.expected))
 
 
 def deepspeed_config_wrapper(original, options):

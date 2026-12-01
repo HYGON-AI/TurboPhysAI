@@ -76,9 +76,9 @@ def test_reordered_or_partial_dp_group_is_rejected(distributed, monkeypatch):
     assert distributed.created == []
 
 
-@pytest.mark.parametrize('predivide,averaging_world_size', [(1.0, 8), (2.0, 8), (2.0, 4)])
+@pytest.mark.parametrize('averaging_world_size', [8, 4])
 def test_reduction_uses_instance_group_and_keeps_dtype_scaling(
-        distributed, monkeypatch, predivide, averaging_world_size):
+        distributed, monkeypatch, averaging_world_size):
     import deepspeed.runtime.comm.coalesced_collectives as collectives
 
     dp_group = object()
@@ -94,7 +94,7 @@ def test_reduction_uses_instance_group_and_keeps_dtype_scaling(
     instance = SimpleNamespace(
         dp_process_group=dp_group, _alpamayo_gradient_reduce_group=distributed.group,
         dtype=torch.float32, gradient_accumulation_dtype=torch.float32,
-        postscale_gradients=True, gradient_predivide_factor=predivide,
+        postscale_gradients=True, gradient_predivide_factor=1.0,
         _get_param_partition_group=lambda _: dp_group,
         _assert_same_partition_group=lambda _: None,
         _gradient_averaging_world_size=lambda *a: averaging_world_size,

@@ -10,7 +10,6 @@ import copy
 from functools import wraps
 import os
 
-from turbo_physai.engine.definitions import group, wrap
 
 
 def config_init_wrapper(original, options):
@@ -19,19 +18,11 @@ def config_init_wrapper(original, options):
         if os.environ.get("TURBO_PHYSAI_DISABLE_TORCH_COMPILE") == "1":
             return original(instance, config_file_or_dict)
         if not isinstance(config_file_or_dict, dict):
-            raise TypeError("remove_redundant_param_gather requires a DeepSpeed configuration dictionary")
+            from accelerate.utils.deepspeed import HfDeepSpeedConfig
+
+            config_file_or_dict = HfDeepSpeedConfig(config_file_or_dict).config
         config = copy.deepcopy(config_file_or_dict)
         config.setdefault("zero_optimization", {})["stage3_param_persistence_threshold"] = 0
         return original(instance, config)
 
     return wrapped
-
-
-REMOVE_REDUNDANT_PARAM_GATHER = group(
-    "alpamayo2.remove_redundant_param_gather",
-    wrap(
-        target="transformers.integrations.deepspeed.HfDeepSpeedConfig.__init__",
-        replacement="turbo_physai.optimizations.models.alpamayo2.remove_redundant_param_gather.config_init_wrapper",
-    ),
-    depends_on=("alpamayo2.zero3_module_compile",),
-)

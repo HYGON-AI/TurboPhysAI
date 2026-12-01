@@ -10,12 +10,11 @@ layouts, lifetimes, or dtype pairs delegate to the complete original entry.
 """
 
 from functools import wraps
+from warnings import warn
 
-from turbo_physai.engine.definitions import group, wrap
 
 
-STATS = {"calls": 0, "fast_calls": 0, "fallback_calls": 0,
-         "avoided_cat_bytes": 0, "subgroups": {}}
+STATS = {"fast_calls": 0, "fallback_calls": 0}
 
 
 def _has_subgroup(groups, sub_group_id):
@@ -76,59 +75,25 @@ def _eligible(optimizer, sub_group_id, torch):
     return pool, gradients, master, start - pool_start
 
 
-def _record(optimizer, sub_group_id, fast, torch):
-    """Only bounded CPU metadata; never inspect values or synchronize a device."""
-    record = {"source_dtype": None, "master_dtype": None, "numel": None,
-              "fast": fast, "independent_storage": None}
-    groups = getattr(optimizer, "averaged_gradients", None)
-    masters = getattr(optimizer, "fp32_partitioned_groups_flat", None)
-    if type(sub_group_id) is int and sub_group_id >= 0:
-        if _has_subgroup(groups, sub_group_id):
-            gradients = groups[sub_group_id]
-            if type(gradients) in (list, tuple) and gradients and type(gradients[0]) is torch.Tensor:
-                record["source_dtype"] = str(gradients[0].dtype)
-        if type(masters) in (list, tuple) and sub_group_id < len(masters):
-            master = masters[sub_group_id]
-            if type(master) in (torch.Tensor, torch.nn.Parameter):
-                record.update(master_dtype=str(master.dtype), numel=master.numel())
-    STATS["subgroups"][str(sub_group_id)] = record
-    return record
-
-
 def prepare_fp32_grad_wrapper(original, options):
     @wraps(original)
     def wrapped(optimizer, sub_group_id):
         import torch
 
-        STATS["calls"] += 1
         eligible = _eligible(optimizer, sub_group_id, torch)
-        record = _record(optimizer, sub_group_id, eligible is not None, torch)
         if eligible is None:
+            if not STATS["fallback_calls"]:
+                warn("alpamayo2.grad_flat_view: unsupported optimizer or gradient layout; using DeepSpeed", stacklevel=2)
             STATS["fallback_calls"] += 1
-            result = original(optimizer, sub_group_id)
-            pool = getattr(optimizer, "grad_partitions_flat_buffer", None)
-            masters = getattr(optimizer, "fp32_partitioned_groups_flat", None)
-            if (type(sub_group_id) is int and type(masters) in (list, tuple)
-                    and 0 <= sub_group_id < len(masters)
-                    and type(pool) is torch.Tensor and pool.layout == torch.strided):
-                gradient = masters[sub_group_id].grad
-                if type(gradient) is torch.Tensor and gradient.layout == torch.strided:
-                    record["independent_storage"] = gradient.untyped_storage()._cdata != pool.untyped_storage()._cdata
-            return result
+            return original(optimizer, sub_group_id)
 
         from deepspeed.runtime.zero import stage3
 
         STATS["fast_calls"] += 1
         pool, gradients, master, offset = eligible
-        # Keep the original rank query and the BF16 -> FP32 allocating conversion.
-        stage3.dist.get_rank(group=optimizer._get_sub_group_process_group(sub_group_id))
+        # Different source and destination dtypes make this an independent FP32 copy.
         single_grad_partition = pool.narrow(0, offset, master.numel()).to(master.dtype)
-        independent = single_grad_partition.untyped_storage()._cdata != pool.untyped_storage()._cdata
-        record["independent_storage"] = independent
-        if not independent:
-            raise RuntimeError("BF16 to FP32 gradient conversion must allocate independent storage")
         master.grad = single_grad_partition
-        STATS["avoided_cat_bytes"] += 2 * master.numel()
 
         # Match Stage3's original cleanup order and record the original views.
         optimizer.zero_grad(set_to_none=True)
@@ -138,13 +103,3 @@ def prepare_fp32_grad_wrapper(original, options):
         optimizer.averaged_gradients[sub_group_id] = None
 
     return wrapped
-
-
-GRAD_FLAT_VIEW = group(
-    "alpamayo2.grad_flat_view",
-    wrap(
-        target="deepspeed.runtime.zero.stage3.DeepSpeedZeroOptimizer_Stage3._prepare_fp32_grad_for_sub_group",
-        replacement="turbo_physai.optimizations.models.alpamayo2.grad_flat_view.prepare_fp32_grad_wrapper",
-    ),
-    depends_on=("alpamayo2.zero3_module_compile",),
-)

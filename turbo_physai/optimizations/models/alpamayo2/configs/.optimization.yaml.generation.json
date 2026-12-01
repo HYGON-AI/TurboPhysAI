@@ -4,44 +4,20 @@
   "model_commit": "622f9d23ff9e4961ba8c6aac71367776cdf6b016",
   "config": {
     "path": "optimization.yaml",
-    "sha256": "5000272a6df7271e1f76ace4287994dcf699f418a3cfa46e62128872a28c9dc6"
+    "sha256": "64c39107b34845b9ed417574aa133cd9238d85fa083ab8f44bbdc37d82b2ea8a"
   },
   "inputs": [
     {
       "role": "recipe",
       "base": "package",
       "path": "optimizations/models/alpamayo2/configs/recipe.yaml",
-      "sha256": "e297783ea81036f7cb12a2ff207d33f5960e683f7581667cccb617cdbb5fe624"
+      "sha256": "400d6d07955d86e57d93c20d9d87d097be23ab0c4a0832dee00bc09a6857ef6d"
     },
     {
       "role": "catalog",
       "base": "package",
       "path": "optimizations/models/alpamayo2/catalog.py",
-      "sha256": "36ef742654360b062621a4bcb9de268dd1d116afc62b5d7ed48efd7189f5164b"
-    },
-    {
-      "role": "catalog",
-      "base": "package",
-      "path": "optimizations/models/alpamayo2/loss_only_lm_head.py",
-      "sha256": "24ca4a8484df988da02666796d15bcab8490578668f8b6b0bf7605e2ffb65eda"
-    },
-    {
-      "role": "catalog",
-      "base": "package",
-      "path": "optimizations/models/alpamayo2/grad_norm_compile.py",
-      "sha256": "09cd49b463826f9636ae04445a35f9354c5db255113739d4c368d69692e74dd6"
-    },
-    {
-      "role": "catalog",
-      "base": "package",
-      "path": "optimizations/models/alpamayo2/grad_flat_view.py",
-      "sha256": "a4f8f6fe6706fdd1cf2bbe79338ade5119acde96a82d59999a4fe48f144659e1"
-    },
-    {
-      "role": "catalog",
-      "base": "package",
-      "path": "optimizations/models/alpamayo2/remove_redundant_param_gather.py",
-      "sha256": "d080cdda4fb53389ed6e808debe58a5c0900f058921883faee3109cc28884416"
+      "sha256": "1ab5b9c56a584df15ff49577ddd8103b01c8951d5f628010e1b9f6ff3fadb8ae"
     }
   ]
 }

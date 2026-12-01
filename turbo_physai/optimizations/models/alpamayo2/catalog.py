@@ -10,8 +10,9 @@ DATALOADER_PADDING_CROP = group(
     "alpamayo2.padding_crop",
     wrap(
         target="alpamayo2_sft.trainer.Alpamayo2SuperTrainer.get_train_dataloader",
-        replacement="turbo_physai.optimizations.models.alpamayo2.dataloader.train_dataloader_wrapper",
+        replacement="turbo_physai.optimizations.models.alpamayo2.padding_crop.train_dataloader_wrapper",
     ),
+    depends_on=("alpamayo2.loss_only_lm_head",),
 )
 
 FLASH_ATTENTION = group(
@@ -29,15 +30,6 @@ NON_BLOCKING_H2D = group(
         replacement="turbo_physai.optimizations.models.alpamayo2.non_blocking.non_blocking_wrapper",
     ),
 )
-
-DISABLE_CPU_OFFLOAD = group(
-    "alpamayo2.disable_cpu_offload",
-    wrap(
-        target="transformers.integrations.deepspeed.HfTrainerDeepSpeedConfig.__init__",
-        replacement="turbo_physai.optimizations.models.alpamayo2.cpu_offload.disable_cpu_offload_wrapper",
-    ),
-)
-
 
 CHANNELS_LAST_VISION = group(
     "alpamayo2.channels_last_vision",
@@ -159,4 +151,43 @@ ZERO3_MODULE_COMPILE = group(
         replacement="turbo_physai.optimizations.models.alpamayo2.qwen_regions.parameter_forward_wrapper",
     ),
     depends_on=("alpamayo2.flash_attention",),
+)
+
+
+LOSS_ONLY_LM_HEAD = group(
+    "alpamayo2.loss_only_lm_head",
+    wrap(
+        target="alpamayo2_sft.models.trainable_alpamayo2_super.TrainableAlpamayo2Super.forward",
+        replacement="turbo_physai.optimizations.models.alpamayo2.loss_only_lm_head.forward_wrapper",
+    ),
+)
+
+
+GRAD_NORM_COMPILE = group(
+    "alpamayo2.grad_norm_compile",
+    wrap(
+        target="deepspeed.runtime.zero.stage3.DeepSpeedZeroOptimizer_Stage3.get_grad_norm_direct",
+        replacement="turbo_physai.optimizations.models.alpamayo2.grad_norm_compile.compile_grad_norm",
+    ),
+    depends_on=("alpamayo2.zero3_module_compile",),
+)
+
+
+GRAD_FLAT_VIEW = group(
+    "alpamayo2.grad_flat_view",
+    wrap(
+        target="deepspeed.runtime.zero.stage3.DeepSpeedZeroOptimizer_Stage3._prepare_fp32_grad_for_sub_group",
+        replacement="turbo_physai.optimizations.models.alpamayo2.grad_flat_view.prepare_fp32_grad_wrapper",
+    ),
+    depends_on=("alpamayo2.zero3_module_compile",),
+)
+
+
+REMOVE_REDUNDANT_PARAM_GATHER = group(
+    "alpamayo2.remove_redundant_param_gather",
+    wrap(
+        target="transformers.integrations.deepspeed.HfDeepSpeedConfig.__init__",
+        replacement="turbo_physai.optimizations.models.alpamayo2.remove_redundant_param_gather.config_init_wrapper",
+    ),
+    depends_on=("alpamayo2.zero3_module_compile",),
 )

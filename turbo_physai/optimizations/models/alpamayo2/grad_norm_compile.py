@@ -11,9 +11,8 @@ from functools import wraps
 import json
 import os
 
-from turbo_physai.engine.definitions import group, wrap
 
-STATS = {'captures': [], 'executions': 0, 'norm_executions': 0, 'calls': 0, 'last_output_dtype': None}
+STATS = {'captures': [], 'norm_executions': 0}
 
 
 def compile_grad_norm(original, options):
@@ -34,34 +33,25 @@ def compile_grad_norm(original, options):
         print('ALPA_GRAD_NORM_COMPILE '+json.dumps(record), flush=True)
 
         def execute(*args):
-            STATS['executions'] += 1
             STATS['norm_executions'] += norm_ops
             return executable(*args)
 
         return execute
 
-    compiled = torch.compile(original, backend=backend, fullgraph=False, dynamic=False)
+    compiled = None
 
     @wraps(original)
     def wrapped(optimizer, gradients, params, norm_type=2):
-        if float(norm_type) != 2 or optimizer.model_parallel_rank != 0 or not gradients:
+        nonlocal compiled
+        if (os.environ.get('TURBO_PHYSAI_DISABLE_TORCH_COMPILE') == '1'
+                or float(norm_type) != 2 or optimizer.model_parallel_rank != 0 or not gradients):
             return original(optimizer, gradients, params, norm_type)
+        if compiled is None:
+            compiled = torch.compile(original, backend=backend, fullgraph=False, dynamic=False)
         before = STATS['norm_executions']
         result = compiled(optimizer, gradients, params, norm_type)
         if STATS['norm_executions']-before < len(gradients):
             raise RuntimeError('the gradient norm loop did not execute in compiled graphs')
-        STATS['calls'] += 1
-        STATS['last_output_dtype'] = str(result.dtype)
         return result
 
     return wrapped
-
-
-GRAD_NORM_COMPILE = group(
-    "alpamayo2.grad_norm_compile",
-    wrap(
-        target="deepspeed.runtime.zero.stage3.DeepSpeedZeroOptimizer_Stage3.get_grad_norm_direct",
-        replacement="turbo_physai.optimizations.models.alpamayo2.grad_norm_compile.compile_grad_norm",
-    ),
-    depends_on=("alpamayo2.zero3_module_compile",),
-)

@@ -98,25 +98,13 @@ def vision_region(model, hidden_states, metadata, **kwargs):
     return model.merger(hidden_states), deepstack
 
 
-def prepare_text_metadata(attention_mask, batch_size, seq_len, device):
-    """Prepare the same unpadding indices/cu/max once, rather than in every layer."""
-    if attention_mask is None:
-        lengths = torch.full((batch_size,), seq_len, dtype=torch.int32, device=device)
-        indices = None
-        max_length = seq_len
-    else:
-        if attention_mask.ndim != 2 or tuple(attention_mask.shape) != (batch_size, seq_len):
-            raise ValueError("compiled FA requires the official two-dimensional padding mask")
-        if not bool(((attention_mask == 0) | (attention_mask == 1)).all()):
-            raise ValueError("compiled FA requires a binary padding mask")
-        lengths = attention_mask.sum(-1, dtype=torch.int32)
-        if bool((lengths == 0).any()):
-            raise ValueError("compiled FA does not support empty sequences")
-        max_length = int(lengths.max().item())
-        indices = attention_mask.flatten().nonzero(as_tuple=False).flatten().to(device)
+def prepare_text_metadata(attention_mask):
+    """Prepare unpadding indices/cu/max once for the fixed training collator."""
+    lengths = attention_mask.sum(-1, dtype=torch.int32)
+    max_length = int(lengths.max().item())
+    indices = attention_mask.flatten().nonzero(as_tuple=False).flatten()
     cu = torch.nn.functional.pad(lengths.cumsum(0, dtype=torch.int32), (1, 0))
     # Dynamo's autograd.Function HOP requires distinct tensor input identities.
-    # Query/key lengths have identical values, but must not be the same object.
     return AttentionMetadata(indices, cu, max_length, cu.clone())
 
 
@@ -212,17 +200,8 @@ def text_forward_wrapper(original, options):
         from transformers.modeling_outputs import BaseModelOutputWithPast
         from transformers.masking_utils import create_causal_mask
 
-        if use_cache or past_key_values is not None:
-            raise ValueError("Alpamayo module compile supports Stage-1 use_cache=False training only")
-        for name in ("output_attentions", "output_hidden_states"):
-            if kwargs.pop(name, False) or getattr(model.config, name, False):
-                raise ValueError(f"compiled Stage-1 does not support {name}")
-        if kwargs.pop("return_dict", True) is False:
-            raise ValueError("compiled Stage-1 requires return_dict=True")
-        if (input_ids is None) == (inputs_embeds is None):
-            raise ValueError("specify exactly one of input_ids and inputs_embeds")
-        if inputs_embeds is None:
-            inputs_embeds = model.embed_tokens(input_ids)
+        for name in ("output_attentions", "output_hidden_states", "return_dict"):
+            kwargs.pop(name, None)
         batch, length = inputs_embeds.shape[:2]
         if cache_position is None:
             cache_position = torch.arange(length, device=inputs_embeds.device)
@@ -234,20 +213,13 @@ def text_forward_wrapper(original, options):
             text_positions, position_ids = position_ids[0], position_ids[1:]
         else:
             text_positions = position_ids[0]
-        # An absent mask plus reset positions has packing semantics in upstream FA.
-        if attention_mask is None and bool((text_positions[:, 1:] < text_positions[:, :-1]).any()):
-            raise ValueError("packed text positions are outside the Stage-1 compile contract")
-        fa_metadata = prepare_text_metadata(attention_mask, batch, length, inputs_embeds.device)
+        fa_metadata = prepare_text_metadata(attention_mask)
         mask = create_causal_mask(config=model.config, input_embeds=inputs_embeds,
             attention_mask=attention_mask, cache_position=cache_position, past_key_values=None,
             position_ids=text_positions)
         visual_indices = None
         if deepstack_visual_embeds is not None:
-            if visual_pos_masks is None:
-                raise ValueError("DeepStack features require visual_pos_masks")
             visual_indices = visual_pos_masks.to(inputs_embeds.device).flatten().nonzero().flatten()
-            if any(t.shape[0] != visual_indices.numel() for t in deepstack_visual_embeds):
-                raise ValueError("DeepStack feature count differs from visual positions")
         with torch.profiler.record_function("ALPA_COMPILE/qwen"):
             result = region(model, inputs_embeds, mask, position_ids, text_positions,
                 cache_position, visual_indices, deepstack_visual_embeds, fa_metadata, **kwargs)

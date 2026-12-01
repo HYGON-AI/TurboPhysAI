@@ -10,6 +10,16 @@ compatibility:
   commits:
   - 622f9d23ff9e4961ba8c6aac71367776cdf6b016
 optimization_groups:
+- id: alpamayo2.loss_only_lm_head
+  enabled: true
+  options: {}
+  trust:
+    source_hashes:
+      alpamayo2_sft.models.trainable_alpamayo2_super.TrainableAlpamayo2Super.forward:
+      - source-v1:de607cfcbea754a73bc7bd79041f749d723a1a235bc345a917615f6ca04bc865
+    ast_hashes:
+      alpamayo2_sft.models.trainable_alpamayo2_super.TrainableAlpamayo2Super.forward:
+      - ast-v1:536bffef344f7970ee41e904b8c18e655b152c4bef4583beaf1b92be611c0042
 - id: alpamayo2.padding_crop
   enabled: true
   options:
@@ -41,16 +51,6 @@ optimization_groups:
     ast_hashes:
       transformers.trainer.Trainer.create_accelerator_and_postprocess:
       - ast-v1:7b234d4a01131cf8a035575276c276fd68c5032f38ff1d8f8a600634ed5f4e79
-- id: alpamayo2.disable_cpu_offload
-  enabled: true
-  options: {}
-  trust:
-    source_hashes:
-      transformers.integrations.deepspeed.HfTrainerDeepSpeedConfig.__init__:
-      - source-v1:4ffba25da8d77cd496b533649ef9abf29d7e698c7df82361310ddf79fcb3bc83
-    ast_hashes:
-      transformers.integrations.deepspeed.HfTrainerDeepSpeedConfig.__init__:
-      - ast-v1:5c8a79f77bb7ec9e893d07cc8b07ea88e32365a58954f8c64768b8e165a17b88
 - id: alpamayo2.channels_last_vision
   enabled: true
   options: {}
@@ -176,20 +176,6 @@ optimization_groups:
       - ast-v1:d060c4e01d52dd0ed365cb76d6501140fce79dd8e5f3ce888f7480bb4a504d7a
       torch.nn.modules.linear.Linear.forward:
       - ast-v1:07fc2c98c4d70c8ba518887e5d6a3690be56e6da7976457dd4c6b2b372f30b68
-- id: alpamayo2.loss_only_lm_head
-  enabled: true
-  options: {}
-  trust:
-    source_hashes:
-      alpamayo2_sft.trainer.Alpamayo2SuperTrainer.compute_loss:
-      - source-v1:a632e3220093cdfe4aaebc20aed84a54896a5e19ec5fc75090d421267044f34c
-      alpamayo2_sft.models.trainable_alpamayo2_super.TrainableAlpamayo2Super.forward:
-      - source-v1:de607cfcbea754a73bc7bd79041f749d723a1a235bc345a917615f6ca04bc865
-    ast_hashes:
-      alpamayo2_sft.trainer.Alpamayo2SuperTrainer.compute_loss:
-      - ast-v1:7fb0284daf63c916c3ce98448b7876bdad004d304ae9ca712b1a1df68088e1a1
-      alpamayo2_sft.models.trainable_alpamayo2_super.TrainableAlpamayo2Super.forward:
-      - ast-v1:536bffef344f7970ee41e904b8c18e655b152c4bef4583beaf1b92be611c0042
 - id: alpamayo2.grad_norm_compile
   enabled: true
   options: {}
@@ -222,7 +208,3 @@ optimization_groups:
       - ast-v1:fc4fe4fd08fc44de2c21d2cce71846b910d05b3982592b2dfe5fdfb967b4af18
 optimization_modules:
 - turbo_physai.optimizations.models.alpamayo2.catalog
-- turbo_physai.optimizations.models.alpamayo2.loss_only_lm_head
-- turbo_physai.optimizations.models.alpamayo2.grad_norm_compile
-- turbo_physai.optimizations.models.alpamayo2.grad_flat_view
-- turbo_physai.optimizations.models.alpamayo2.remove_redundant_param_gather

@@ -7,18 +7,23 @@ import torch
 from turbo_physai.optimizations.models.alpamayo2 import channels_last
 
 
-def test_mark_vision_projection_and_require_runtime_settings(monkeypatch):
-    module = SimpleNamespace()
-    def initialize(obj):
-        obj.proj = torch.nn.Conv3d(3, 4, 2)
-    wrapped = channels_last.patch_embed_init_wrapper(initialize, {})
-    monkeypatch.delenv('MIOPEN_FIND_MODE', raising=False)
-    with pytest.raises(RuntimeError, match='MIOPEN_FIND_MODE'):
-        wrapped(module)
-    monkeypatch.setenv('MIOPEN_FIND_MODE', '1')
-    monkeypatch.setenv('PYTORCH_MIOPEN_SUGGEST_NHWC', '1')
-    wrapped(module)
+@pytest.mark.parametrize("find_mode, nhwc", [(None, None), ("3", "0"), ("1", "1")])
+def test_vision_projection_uses_channels_last_without_env_guards(monkeypatch, find_mode, nhwc):
+    from transformers.models.qwen3_vl.configuration_qwen3_vl import Qwen3VLVisionConfig
+    from transformers.models.qwen3_vl.modeling_qwen3_vl import Qwen3VLVisionPatchEmbed
+
+    for name, value in (("MIOPEN_FIND_MODE", find_mode), ("PYTORCH_MIOPEN_SUGGEST_NHWC", nhwc)):
+        if value is None:
+            monkeypatch.delenv(name, raising=False)
+        else:
+            monkeypatch.setenv(name, value)
+    config = Qwen3VLVisionConfig(hidden_size=8, patch_size=2, temporal_patch_size=2, in_channels=3)
+    module = Qwen3VLVisionPatchEmbed.__new__(Qwen3VLVisionPatchEmbed)
+    channels_last.patch_embed_init_wrapper(Qwen3VLVisionPatchEmbed.__init__, {})(module, config)
     assert module.proj._alpamayo_channels_last_3d is True
+    x = torch.randn(2, 3, 2, 2, 2)
+    convert = channels_last.conv3d_forward_wrapper(lambda _module, value: value, {})
+    assert convert(module.proj, x).is_contiguous(memory_format=torch.channels_last_3d)
 
 
 def test_only_marked_conv_receives_channels_last_and_gradients():

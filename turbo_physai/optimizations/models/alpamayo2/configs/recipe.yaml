@@ -8,10 +8,6 @@ model:
   name: alpamayo2
 optimization_modules:
 - turbo_physai.optimizations.models.alpamayo2.catalog
-- turbo_physai.optimizations.models.alpamayo2.loss_only_lm_head
-- turbo_physai.optimizations.models.alpamayo2.grad_norm_compile
-- turbo_physai.optimizations.models.alpamayo2.grad_flat_view
-- turbo_physai.optimizations.models.alpamayo2.remove_redundant_param_gather
 extends: []
 compatibility: {}
 optimization_groups:
@@ -22,8 +18,6 @@ optimization_groups:
 - id: alpamayo2.flash_attention
   enabled: true
 - id: alpamayo2.non_blocking_h2d
-  enabled: true
-- id: alpamayo2.disable_cpu_offload
   enabled: true
 - id: alpamayo2.channels_last_vision
   enabled: true
