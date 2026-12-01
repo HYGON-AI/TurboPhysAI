@@ -1,37 +1,47 @@
-# Copyright 2026 Hygon Information Technology Co., Ltd.
-# SPDX-License-Identifier: BSD-3-Clause
-
 schema_version: turbophysai/optimization-config/v1
 kind: OptimizationConfig
 metadata:
   id: model.alpamayo2.hcu
-  version: "0.1.0"
+  version: 0.1.0
   description: Alpamayo 2 Super Stage 1 HCU optimizations
 model:
   name: alpamayo2
 optimization_modules:
-  - turbo_physai.optimizations.models.alpamayo2.catalog
+- turbo_physai.optimizations.models.alpamayo2.catalog
+- turbo_physai.optimizations.models.alpamayo2.loss_only_lm_head
+- turbo_physai.optimizations.models.alpamayo2.grad_norm_compile
+- turbo_physai.optimizations.models.alpamayo2.grad_flat_view
+- turbo_physai.optimizations.models.alpamayo2.remove_redundant_param_gather
 extends: []
 compatibility: {}
 optimization_groups:
-  - id: alpamayo2.dataloader_workers_omp
-    enabled: true
-    options:
-      num_workers: 2
-      omp_num_threads: 4
-  - id: alpamayo2.flash_attention
-    enabled: true
-  - id: alpamayo2.non_blocking_h2d
-    enabled: true
-  - id: alpamayo2.disable_cpu_offload
-    enabled: true
-  - id: alpamayo2.channels_last_vision
-    enabled: true
-  - id: alpamayo2.bf16_communication
-    enabled: true
-  - id: alpamayo2.zero3_comm_overlap
-    enabled: true
-  - id: alpamayo2.zero3_module_compile
-    enabled: true
-    options:
-      dynamic: true
+- id: alpamayo2.dataloader_workers_omp
+  enabled: true
+  options:
+    num_workers: 2
+    omp_num_threads: 4
+    trim_train_padding_multiple: 128
+- id: alpamayo2.flash_attention
+  enabled: true
+- id: alpamayo2.non_blocking_h2d
+  enabled: true
+- id: alpamayo2.disable_cpu_offload
+  enabled: true
+- id: alpamayo2.channels_last_vision
+  enabled: true
+- id: alpamayo2.bf16_communication
+  enabled: true
+- id: alpamayo2.zero3_comm_overlap
+  enabled: true
+- id: alpamayo2.zero3_module_compile
+  enabled: true
+  options:
+    dynamic: true
+- id: alpamayo2.loss_only_lm_head
+  enabled: true
+- id: alpamayo2.grad_norm_compile
+  enabled: true
+- id: alpamayo2.grad_flat_view
+  enabled: true
+- id: alpamayo2.remove_redundant_param_gather
+  enabled: true
