@@ -207,6 +207,7 @@ set -o pipefail
     data.train_dataset.chunk_ids="0-1" \
     data.val_dataset.local_dir="$PAI_DIR" \
     data.val_dataset.chunk_ids="0-1" \
+    trainer.deepspeed=configs/deepspeed/zero3.json \
     trainer.dataloader_num_workers="$NUM_WORKERS" \
     trainer.gradient_accumulation_steps="$GRADIENT_ACCUMULATION_STEPS" \
     trainer.max_steps="$MAX_STEPS" \
@@ -215,7 +216,7 @@ set -o pipefail
     2>&1 | tee "/workspace/logs/alpamayo2-stage1-${STAMP}.log"
 ```
 
-根据实际目录修改 `MODEL_DIR` 和 `PAI_DIR`；命令通过 `NUM_WORKERS` 设置每个 rank 的 DataLoader worker 数，通过 `OMP_NUM_THREADS` 设置 CPU 线程数；当前分别为 2 和 4。通过 `GRADIENT_ACCUMULATION_STEPS` 和 `MAX_STEPS` 分别调整梯度累积次数和优化器更新步数。调整梯度累积次数会改变有效全局 batch size。`+trainer.save_strategy=no` 禁止保存 checkpoint；训练日志位于容器内 `/workspace/logs/`，对应宿主机 `$ALPA_WORKSPACE/logs/`。运行时配置设置 `HIP_BUFFER_EXTRA_SIZE=0`、`MIOPEN_FIND_MODE=1` 和 `PYTORCH_MIOPEN_SUGGEST_NHWC=1`。模型、数据和参数的实际使用以运行日志和生成的配置为准。
+默认使用 `configs/deepspeed/zero3.json`，不启用 CPU offload。根据实际目录修改 `MODEL_DIR` 和 `PAI_DIR`；命令通过 `NUM_WORKERS` 设置每个 rank 的 DataLoader worker 数，通过 `OMP_NUM_THREADS` 设置 CPU 线程数；当前分别为 2 和 4。通过 `GRADIENT_ACCUMULATION_STEPS` 和 `MAX_STEPS` 分别调整梯度累积次数和优化器更新步数。调整梯度累积次数会改变有效全局 batch size。`+trainer.save_strategy=no` 禁止保存 checkpoint；训练日志位于容器内 `/workspace/logs/`，对应宿主机 `$ALPA_WORKSPACE/logs/`。运行时配置设置 `HIP_BUFFER_EXTRA_SIZE=0`、`MIOPEN_FIND_MODE=1` 和 `PYTORCH_MIOPEN_SUGGEST_NHWC=1`。模型、数据和参数的实际使用以运行日志和生成的配置为准。
 
 旧版自定义配置使用 `alpamayo2.dataloader_workers_omp` 的，需改为 `alpamayo2.padding_crop` 并重新生成配置；worker 和 OMP 线程数在上述启动命令中设置。
 
