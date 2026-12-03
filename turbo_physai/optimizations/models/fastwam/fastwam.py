@@ -6,6 +6,7 @@
 from typing import Any, Optional, Sequence, Union
 
 import torch
+from .compile import inference_compile
 import torch.nn as nn
 import torch.nn.functional as F
 from PIL import Image
@@ -197,6 +198,11 @@ class FastWAM(torch.nn.Module):
         if self.text_encoder is not None:
             self.text_encoder.to(*args, **kwargs)
         self.vae.to(*args, **kwargs)
+        device, dtype, _, _ = torch._C._nn._parse_to(*args, **kwargs)
+        if device is not None:
+            self.device = device
+        if dtype is not None:
+            self.torch_dtype = dtype
         return self
 
     @staticmethod
@@ -737,6 +743,7 @@ class FastWAM(torch.nn.Module):
         return self.action_expert.post_dit(action_tokens, action_pre)
 
     @torch.no_grad()
+    @inference_compile
     def infer_joint(
         self,
         prompt: Optional[str],
@@ -773,6 +780,7 @@ class FastWAM(torch.nn.Module):
                 rand_device=rand_device,
                 tiled=tiled,
                 proprio=proprio.clone() if proprio is not None else None,
+                compile_action_infer=compile_action_infer,
             )["action"]
 
         if input_image.ndim == 3:
@@ -918,6 +926,7 @@ class FastWAM(torch.nn.Module):
         }
 
     @torch.no_grad()
+    @inference_compile
     def infer_action(
         self,
         prompt: Optional[str],
@@ -1076,7 +1085,6 @@ class FastWAM(torch.nn.Module):
         context_mask: Optional[torch.Tensor] = None,
         negative_prompt: Optional[str] = None,
         text_cfg_scale: float = 5.0,
-        action_cfg_scale: float = 1.0,
         num_inference_steps: int = 20,
         sigma_shift: Optional[float] = None,
         seed: Optional[int] = None,
@@ -1114,7 +1122,7 @@ class FastWAM(torch.nn.Module):
         torch.save(payload, path)
 
     def load_checkpoint(self, path, optimizer=None):
-        payload = torch.load(path, map_location="cpu")
+        payload = torch.load(path, map_location="cpu", weights_only=True)
         if "mot" in payload:
             self.mot.load_state_dict(payload["mot"], strict=False)
         elif "dit" in payload:

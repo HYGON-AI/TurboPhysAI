@@ -94,8 +94,14 @@ class Wan22Core(torch.nn.Module):
     def to(self, *args, **kwargs):
         super().to(*args, **kwargs)
         self.dit.to(*args, **kwargs)
-        self.text_encoder.to(*args, **kwargs)
+        if self.text_encoder is not None:
+            self.text_encoder.to(*args, **kwargs)
         self.vae.to(*args, **kwargs)
+        device, dtype, _, _ = torch._C._nn._parse_to(*args, **kwargs)
+        if device is not None:
+            self.device = device
+        if dtype is not None:
+            self.torch_dtype = dtype
         return self
 
     @staticmethod
@@ -195,6 +201,8 @@ class Wan22Core(torch.nn.Module):
         if num_frames % 4 != 1:
             raise ValueError(f"Video T must satisfy T % 4 == 1, got T={num_frames}")
 
+        if "action" in sample and num_frames <= 1:
+            raise ValueError("Video with action must contain more than one frame.")
         input_video = video.to(device=self.device, dtype=self.torch_dtype)
         input_latents = self._encode_video_latents(input_video, tiled=tiled) # [B, C, Latent_T, H', W']
 

@@ -6,6 +6,7 @@
 from typing import Any, Optional
 
 import torch
+from .compile import inference_compile
 
 from fastwam.utils.logging_config import get_logger
 
@@ -54,6 +55,7 @@ class FastWAMJoint(FastWAM):
         return mask
 
     @torch.no_grad()
+    @inference_compile
     def infer_joint(
         self,
         prompt: Optional[str],
@@ -96,9 +98,11 @@ class FastWAMJoint(FastWAM):
             rand_device=rand_device,
             tiled=tiled,
             test_action_with_infer_action=False,
+            compile_action_infer=compile_action_infer,
         )
 
     @torch.no_grad()
+    @inference_compile
     def infer_action(
         self,
         prompt: Optional[str],

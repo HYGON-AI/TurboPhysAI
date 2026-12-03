@@ -292,3 +292,171 @@ def test_cli_bootstraps_fastwam_training_ranks(tmp_path, distributed):
     assert result.returncode == 0, result.stdout + result.stderr
     for rank in range(2 if distributed else 1):
         assert (tmp_path / f"rank-{rank}").read_text() == "applied"
+
+
+def tiny_inference_model(variant, cls_name):
+    video, action = experts(OPT)
+    mot = module(OPT, "mot").MoT({"video": video, "action": action}, False)
+    vae = torch.nn.Module()
+    vae.temporal_downsample_factor = 4
+    vae.upsampling_factor = 8
+    vae.model = SimpleNamespace(z_dim=4)
+    model = getattr(module(OPT, variant), cls_name)(video, action, mot, vae, text_dim=12)
+    model._encode_input_image_latents_tensor = lambda **kwargs: torch.zeros(1, 4, 1, 2, 2)
+    return model
+
+
+def inference_kwargs():
+    return dict(prompt=None, input_image=torch.zeros(1, 3, 16, 16),
+                action_horizon=4, context=torch.zeros(1, 3, 12),
+                context_mask=torch.ones(1, 3, dtype=torch.bool),
+                num_inference_steps=2, seed=31)
+
+
+@pytest.mark.parametrize("variant,cls_name", [
+    ("fastwam_idm", "FastWAMIDM"),
+    ("fastwam_optional_idm", "FastWAMOptionalIDM"),
+])
+def test_idm_action_contract_and_decode_count(variant, cls_name):
+    model = tiny_inference_model(variant, cls_name)
+    kwargs = dict(inference_kwargs(), num_video_frames=5)
+    with patch.object(model, "_decode_latents", return_value="decoded") as decode:
+        action = model.infer_action(**kwargs)
+        assert set(action) == {"action", "video_latents"}
+        assert action["video_latents"].shape == (1, 4, 2, 2, 2)
+        decode.assert_not_called()
+        joint = model.infer_joint(**kwargs)
+        assert set(joint) == {"action", "video"}
+        assert joint["video"] == "decoded"
+        decode.assert_called_once()
+        torch.testing.assert_close(action["action"], joint["action"])
+        torch.testing.assert_close(action["video_latents"], decode.call_args.args[0])
+
+
+@pytest.mark.parametrize("variant,cls_name", [
+    ("fastwam", "FastWAM"), ("fastwam_joint", "FastWAMJoint"),
+    ("fastwam_idm", "FastWAMIDM"),
+    ("fastwam_optional_idm", "FastWAMOptionalIDM"),
+])
+@pytest.mark.parametrize("entry", ["infer_action", "infer_joint"])
+def test_inference_compile_flag_and_global_override(monkeypatch, variant, cls_name, entry):
+    from turbo_physai.optimizations.models.fastwam.compile import compile_hotpath
+    mot_cls = module(OPT, "mot").MoT
+    for name in ("_mixed_attention", "_build_expert_attention_io", "_apply_post_with_optional_checkpoint"):
+        original = getattr(mot_cls, name).__wrapped__
+        monkeypatch.setattr(mot_cls, name, compile_hotpath(original))
+    monkeypatch.setenv("TURBO_PHYSAI_DISABLE_TORCH_COMPILE", "0")
+    model = tiny_inference_model(variant, cls_name)
+    kwargs = inference_kwargs()
+    if entry == "infer_joint" or variant != "fastwam":
+        kwargs["num_video_frames"] = 5
+    if entry == "infer_joint":
+        kwargs["test_action_with_infer_action"] = False
+    compiled_calls = []
+
+    def compiler(fn, **options):
+        def compiled(*args, **kwargs):
+            compiled_calls.append(fn.__name__)
+            return fn(*args, **kwargs)
+        return compiled
+
+    with patch.object(model, "_decode_latents", side_effect=lambda z, **kw: z), patch.object(
+        torch, "compile", side_effect=compiler
+    ) as compiler:
+        eager_result = getattr(model, entry)(**kwargs, compile_action_infer=False)
+        compiler.assert_not_called()
+        compiled_result = getattr(model, entry)(**kwargs, compile_action_infer=True)
+        assert compiler.call_count > 0
+        calls = compiler.call_count
+        getattr(model, entry)(**kwargs, compile_action_infer=True)
+        assert compiler.call_count == calls
+        executions = len(compiled_calls)
+        assert executions > 0
+        getattr(model, entry)(**kwargs, compile_action_infer=False)
+        assert len(compiled_calls) == executions
+        monkeypatch.setenv("TURBO_PHYSAI_DISABLE_TORCH_COMPILE", "1")
+        getattr(model, entry)(**kwargs, compile_action_infer=True)
+        assert len(compiled_calls) == executions
+        assert compiler.call_count == calls
+        torch.testing.assert_close(eager_result["action"], compiled_result["action"])
+
+
+def test_vae38_fp32_tensor_scales_preserve_bf16():
+    from turbo_physai.optimizations.models.fastwam.vae import encode_vae38
+
+    class TinyVAE:
+        z_dim = 2
+
+        def clear_cache(self):
+            self._enc_feat_map = []
+
+        def encoder(self, x, feat_cache, feat_idx):
+            return x[:, :4], feat_cache, feat_idx
+
+        def conv1(self, x):
+            return x
+
+    x = torch.randn(2, 3, 5, 4, 4, dtype=torch.bfloat16)
+    scale = [torch.randn(2, dtype=torch.float32), torch.rand(2, dtype=torch.float32)]
+    actual = encode_vae38(TinyVAE(), x, scale)
+    expected = module(UP, "wan_video_vae").VideoVAE38_.encode(TinyVAE(), x, scale)
+    assert actual.dtype == torch.bfloat16
+    torch.testing.assert_close(actual, expected)
+
+
+@pytest.mark.parametrize("meta", [None, [], "invalid"])
+def test_action_checkpoint_rejects_invalid_meta(tmp_path, meta):
+    action = experts(OPT)[1]
+    config = dict(hidden_dim=16, ffn_dim=32, text_dim=12, freq_dim=8,
+                  eps=1e-6, num_heads=2, attn_head_dim=12, num_layers=1, action_dim=3)
+    path = tmp_path / "action.pt"
+    payload = {} if meta is None else {"meta": meta}
+    torch.save(payload, path)
+    with pytest.raises(ValueError, match="meta.*must be a dict"):
+        type(action).from_pretrained(config, str(path), device="cpu", torch_dtype=torch.float32)
+
+
+@pytest.mark.parametrize("kind", ["core", "fastwam"])
+def test_to_updates_cached_device_and_dtype(kind):
+    if kind == "core":
+        model = module(OPT, "wan22").Wan22Core(
+            torch.nn.Linear(2, 2), torch.nn.Identity(), None, None)
+    else:
+        model = tiny_inference_model("fastwam", "FastWAM")
+    # Tensor overload also carries both device and dtype. Meta permits checking
+    # a real device transition on CPU-only CI without allocating accelerator RAM.
+    model.to(torch.empty(0, device="meta", dtype=torch.bfloat16))
+    assert model.device == torch.device("meta")
+    assert model.torch_dtype == torch.bfloat16
+    assert next(model.parameters()).device == model.device
+    model.to(dtype=torch.float32)
+    assert model.device == torch.device("meta")
+    assert model.torch_dtype == torch.float32
+
+
+def test_single_frame_with_action_fails_before_encoding():
+    core = module(OPT, "wan22").Wan22Core(
+        torch.nn.Identity(), torch.nn.Identity(), None, None)
+    with patch.object(core, "_encode_video_latents") as encode:
+        with pytest.raises(ValueError, match="more than one frame"):
+            core.build_inputs(dict(video=torch.zeros(1, 3, 1, 16, 16),
+                                   prompt="test", action=torch.zeros(1, 4, 3)))
+        encode.assert_not_called()
+
+
+def test_checkpoint_weight_only_roundtrip(tmp_path):
+    model = tiny_inference_model("fastwam", "FastWAM")
+    optimizer = torch.optim.Adam(model.parameters())
+    path = tmp_path / "checkpoint.pt"
+    model.save_checkpoint(path, optimizer=optimizer, step=3)
+    with patch.object(torch, "load", wraps=torch.load) as load:
+        payload = model.load_checkpoint(path, optimizer=optimizer)
+    assert payload["step"] == 3
+    assert load.call_args.kwargs["weights_only"] is True
+
+
+def test_infer_rejects_unsupported_action_cfg_scale():
+    model = tiny_inference_model("fastwam", "FastWAM")
+    with pytest.raises(TypeError, match="action_cfg_scale"):
+        model.infer(prompt=None, input_image=torch.zeros(1, 3, 16, 16),
+                    num_frames=5, action_cfg_scale=2.0)

@@ -6,6 +6,7 @@
 from typing import Any, Optional
 
 import torch
+from .compile import inference_compile
 import torch.nn.functional as F
 
 from fastwam.utils.logging_config import get_logger
@@ -243,6 +244,7 @@ class FastWAMIDM(FastWAMJoint):
         return loss_total, loss_dict
 
     @torch.no_grad()
+    @inference_compile
     def infer_action(
         self,
         prompt: Optional[str],
@@ -261,8 +263,8 @@ class FastWAMIDM(FastWAMJoint):
         tiled: bool = False,
         compile_action_infer: bool = False,
     ) -> dict[str, Any]:
-        # Reuse infer_joint pipeline and keep infer_action output contract.
-        out = self.infer_joint(
+        # Return action and denoised video latents without decoding video.
+        out = self._infer_latents(
             prompt=prompt,
             input_image=input_image,
             num_video_frames=num_video_frames,
@@ -279,11 +281,50 @@ class FastWAMIDM(FastWAMJoint):
             rand_device=rand_device,
             tiled=tiled,
             test_action_with_infer_action=False,
+            compile_action_infer=compile_action_infer,
         )
-        return {"action": out["action"]}
+        return out
 
     @torch.no_grad()
+    @inference_compile
     def infer_joint(
+        self,
+        prompt: Optional[str],
+        input_image: torch.Tensor,
+        num_video_frames: int,
+        action_horizon: int,
+        action: Optional[torch.Tensor] = None,
+        proprio: Optional[torch.Tensor] = None,
+        context: Optional[torch.Tensor] = None,
+        context_mask: Optional[torch.Tensor] = None,
+        negative_prompt: Optional[str] = None,
+        text_cfg_scale: float = 1.0,
+        num_inference_steps: int = 20,
+        sigma_shift: Optional[float] = None,
+        seed: Optional[int] = None,
+        rand_device: str = "cpu",
+        tiled: bool = False,
+        test_action_with_infer_action: bool = True,
+        compile_action_infer: bool = False,
+    ) -> dict[str, Any]:
+        out = self._infer_latents(
+            prompt=prompt, input_image=input_image,
+            num_video_frames=num_video_frames, action_horizon=action_horizon,
+            action=action, proprio=proprio, context=context, context_mask=context_mask,
+            negative_prompt=negative_prompt, text_cfg_scale=text_cfg_scale,
+            num_inference_steps=num_inference_steps, sigma_shift=sigma_shift,
+            seed=seed, rand_device=rand_device, tiled=tiled,
+            test_action_with_infer_action=test_action_with_infer_action,
+            compile_action_infer=compile_action_infer,
+        )
+        return {
+            "video": self._decode_latents(out["video_latents"], tiled=tiled),
+            "action": out["action"],
+        }
+
+    @torch.no_grad()
+    @inference_compile
+    def _infer_latents(
         self,
         prompt: Optional[str],
         input_image: torch.Tensor,
@@ -465,6 +506,6 @@ class FastWAMIDM(FastWAMJoint):
             latents_action = self.infer_action_scheduler.step(pred_action, step_delta_action, latents_action)
 
         return {
-            "video": self._decode_latents(latents_video, tiled=tiled),
+            "video_latents": latents_video,
             "action": latents_action[0].detach().to(device="cpu", dtype=torch.float32),
         }

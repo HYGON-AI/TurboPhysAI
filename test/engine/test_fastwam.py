@@ -50,3 +50,24 @@ def test_compile_failure_is_propagated():
 
         with pytest.raises(RuntimeError, match="backend failure"):
             compile_hotpath(lambda: None)()
+
+
+def test_inference_compile_scope_is_restored_after_error(monkeypatch):
+    import pytest
+    import torch
+    from turbo_physai.optimizations.models.fastwam.compile import inference_compile
+
+    monkeypatch.setenv("TURBO_PHYSAI_DISABLE_TORCH_COMPILE", "0")
+    hotpath = compile_hotpath(lambda: 1)
+
+    @inference_compile
+    def infer(compile_action_infer=False):
+        assert hotpath() == 1
+        raise ValueError("invalid inference input")
+
+    with patch.object(torch, "compile", side_effect=lambda fn, **kw: lambda: 2) as compiler:
+        with pytest.raises(ValueError, match="invalid inference input"):
+            infer()
+        compiler.assert_not_called()
+        assert hotpath() == 2
+        compiler.assert_called_once()

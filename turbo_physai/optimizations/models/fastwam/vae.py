@@ -40,10 +40,9 @@ def encode_vae38(self, x, scale):
             out = torch.cat([out, out_], 2)
     mu, log_var = self.conv1(out).chunk(2, dim=1)
     if isinstance(scale[0], torch.Tensor):
-        mu = (mu - scale[0].view(1, self.z_dim, 1, 1, 1)) * scale[1].view(
+        mu = (mu - scale[0].to(dtype=mu.dtype, device=mu.device).view(1, self.z_dim, 1, 1, 1)) * scale[1].to(dtype=mu.dtype, device=mu.device).view(
             1, self.z_dim, 1, 1, 1)
     else:
-        scale = scale.to(dtype=mu.dtype, device=mu.device)
         mu = (mu - scale[0]) * scale[1]
     self.clear_cache()
     return mu

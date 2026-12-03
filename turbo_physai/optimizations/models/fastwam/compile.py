@@ -4,8 +4,30 @@
 """Compile the same four hot paths as optimized FastWAM, on first use."""
 
 import functools
+import inspect
+from contextvars import ContextVar
 import os
 import threading
+
+
+_compile_enabled = ContextVar("fastwam_compile_enabled", default=True)
+
+
+def inference_compile(original):
+    """Apply the per-call inference flag without changing training compilation."""
+    signature = inspect.signature(original)
+
+    @functools.wraps(original)
+    def wrapped(*args, **kwargs):
+        bound = signature.bind(*args, **kwargs)
+        enabled = bound.arguments.get("compile_action_infer", False)
+        token = _compile_enabled.set(bool(enabled))
+        try:
+            return original(*args, **kwargs)
+        finally:
+            _compile_enabled.reset(token)
+
+    return wrapped
 
 
 def compile_hotpath(original):
@@ -15,7 +37,7 @@ def compile_hotpath(original):
     @functools.wraps(original)
     def wrapped(*args, **kwargs):
         nonlocal compiled
-        if os.getenv("TURBO_PHYSAI_DISABLE_TORCH_COMPILE", "0") == "1":
+        if not _compile_enabled.get() or os.getenv("TURBO_PHYSAI_DISABLE_TORCH_COMPILE", "0") == "1":
             return original(*args, **kwargs)
         if compiled is None:
             with lock:

@@ -181,7 +181,7 @@ class ActionDiT(nn.Module):
         action_state = action_expert.state_dict()
         expected_backbone_keys = cls.backbone_key_set(action_state.keys())
 
-        payload = torch.load(action_dit_pretrained_path, map_location="cpu")
+        payload = torch.load(action_dit_pretrained_path, map_location="cpu", weights_only=True)
         if not isinstance(payload, dict):
             raise ValueError(
                 f"Invalid action backbone payload type from {action_dit_pretrained_path}: {type(payload)}"
@@ -192,6 +192,10 @@ class ActionDiT(nn.Module):
             logger.info(f"ActionDiT backbone payload policy: {policy}")
 
         meta = payload.get("meta")
+        if not isinstance(meta, dict):
+            raise ValueError(
+                f"`meta` must be a dict in {action_dit_pretrained_path}, got {type(meta)}"
+            )
         expected_meta = {
             "hidden_dim": int(action_cfg["hidden_dim"]),
             "ffn_dim": int(action_cfg["ffn_dim"]),

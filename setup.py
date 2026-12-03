@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 from torch.utils.cpp_extension import BuildExtension, CUDAExtension, ROCM_HOME
 from setuptools import find_packages, setup
 from setuptools.command.build_ext import build_ext
-from pkg_resources import packaging
+import packaging.version
 from get_version import get_version, get_dtk_version
 
 
