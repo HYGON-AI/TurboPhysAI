@@ -189,5 +189,4 @@ REMOVE_REDUNDANT_PARAM_GATHER = group(
         target="transformers.integrations.deepspeed.HfDeepSpeedConfig.__init__",
         replacement="turbo_physai.optimizations.models.alpamayo2.remove_redundant_param_gather.config_init_wrapper",
     ),
-    depends_on=("alpamayo2.zero3_module_compile",),
 )
