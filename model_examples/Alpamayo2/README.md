@@ -92,8 +92,7 @@ git clone --branch alpamayo2 --single-branch \
 当前默认配置共启用 11 个优化组，包含 LM-head 仅计算 loss 所需的后缀、按 128 对齐
 裁剪训练 padding、FlashAttention 2、non-blocking H2D、视觉卷积布局、BF16 通信、
 ZeRO-3 通信重叠、四区域 compile、梯度范数编译、梯度视图和避免重复参数 gather。
-runtime 设置 `GPU_MAX_HW_QUEUES=8`，并复用 `/workspace/alpamayo2-compile/` 下的
-Inductor 与 Triton 缓存。当前配置未指定自定义 rocBLAS 选优库。
+runtime 复用 `/workspace/alpamayo2-compile/` 下的 Inductor 与 Triton 缓存。当前配置未指定自定义 rocBLAS 选优库。
 
 padding 裁剪的短跑对照曾出现 loss 和梯度范数数值差异；尚未通过完整任务精度评测，
 不能据此认定最终精度一致。
