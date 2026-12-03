@@ -25,10 +25,6 @@ optimization_groups:
   enabled: true
 - id: alpamayo2.zero3_comm_overlap
   enabled: true
-- id: alpamayo2.zero3_module_compile
-  enabled: true
-  options:
-    dynamic: true
 - id: alpamayo2.loss_only_lm_head
   enabled: true
 - id: alpamayo2.grad_norm_compile

@@ -78,31 +78,24 @@ source /opt/dtk/env.sh
 继续使用容器内的 `/usr/local/bin/python3` 执行：
 
 ```bash
-git clone --branch alpamayo2 --single-branch \
+git clone --branch alpamayo2-no-compile --single-branch \
   https://github.com/Coulsonq/TurboPhysAI.git /workspace/TurboPhysAI
 
 /usr/local/bin/python3 -m pip install --no-build-isolation /workspace/TurboPhysAI
 ```
 
-当前完整配置启用了四区域 ZeRO-3 compile。TurboPhysAI 的
-`alpamayo2.zero3_module_compile` 组负责 DeepSpeed 编译兼容与 native 扩展加载：
-保留普通输入的动态形状、补齐调度器 keyword tensor 依赖，并将编译图的梯度归约
-接入 `zero3_comm_overlap` 的独立通信组。
-
-当前默认配置共启用 11 个优化组，包含 LM-head 仅计算 loss 所需的后缀、按 128 对齐
+当前配置共启用 10 个优化组：LM-head 仅计算 loss 所需的后缀、按 128 对齐
 裁剪训练 padding、FlashAttention 2、non-blocking H2D、视觉卷积布局、BF16 通信、
-ZeRO-3 通信重叠、四区域 compile、梯度范数编译、梯度视图和避免重复参数 gather。
-runtime 复用 `/workspace/alpamayo2-compile/` 下的 Inductor 与 Triton 缓存。当前配置未指定自定义 rocBLAS 选优库。
+ZeRO-3 通信重叠、梯度范数编译、梯度视图和避免重复参数 gather。
+
+本分支不包含四区域 ZeRO-3 compile 及其 DeepCompile 兼容层、Alpamayo2 native 实现。
+梯度范数编译独立使用普通 `torch.compile`，不依赖四区域 compile；独立梯度通信组
+继续由 `alpamayo2.zero3_comm_overlap` 在 Python 层管理。
+runtime 继续复用 `/workspace/alpamayo2-compile/` 下的 Inductor 与 Triton 缓存。
+当前配置未指定自定义 rocBLAS 选优库。
 
 padding 裁剪的短跑对照曾出现 loss 和梯度范数数值差异；尚未通过完整任务精度评测，
-不能据此认定最终精度一致。
-
-首次使用时，Turbo 使用随包交付的 C++ 实现和已安装 DeepSpeed 的其余源码、头文件，在
-`${XDG_CACHE_HOME:-~/.cache}/turbo_physai/alpamayo2/deepcompile/` 下构建并缓存扩展。
-此步骤需要镜像的 DTK 工具链、C++ 编译器和 `ninja`；后续复用缓存。
-不需要手工应用 DeepSpeed 补丁、运行额外构建脚本或设置 DeepSpeed 副本的
-`PYTHONPATH`；已安装的 DeepSpeed 源文件保持原样。
-
+不能据此认定最终精度一致。本分支移除四区域 compile 后的八卡吞吐尚未重新测量。
 
 ## 5. 数据集与权重
 
@@ -164,8 +157,6 @@ cd /workspace/alpamayo-recipes
 └── outputs/                                         # 训练时生成，保存训练配置和运行输出
 ```
 
-native 扩展缓存由 Turbo 自动管理。
-
 ## 6. 单节点八卡 Stage 1 训练
 
 | 配置 | 节点 / 卡数 | 相机 / 帧数 | 精度 | 每卡 batch size | 梯度累积 | 每进程 worker | 重计算 | DeepSpeed | 训练步数 | checkpoint |
@@ -175,7 +166,7 @@ native 扩展缓存由 Turbo 自动管理。
 
 训练和验证均使用 chunk 0，样本是否重叠取决于数据集划分；此配置用于调试，不能代表完整数据集训练或独立验证。
 
-八卡训练命令显式覆盖 `PYTHONPATH`，指向第 3 节确定的 `/workspace/deepspeed` 安装目录及模型、recipes 源码目录，避免继承旧 DeepSpeed 副本路径而导致 `zero3_module_compile` 的 `source.identity` 检查失败。
+八卡训练命令显式覆盖 `PYTHONPATH`，指向第 3 节确定的 `/workspace/deepspeed` 安装目录及模型、recipes 源码目录，确保使用指定的海光版 DeepSpeed。
 
 ```bash
 # 模型权重目录与数据集目录
@@ -242,4 +233,3 @@ set -o pipefail
 | checkpoint | 默认保存，每 500 步 | 不保存 |
 
 本文八卡命令使用海光镜像及其 PyTorch/DTK 环境，和官方 CUDA/H100 环境不同；启用第 4 节所述的完整优化组及 runtime 配置。路径、卡数、checkpoint 策略和可调整的 worker 以命令为准，其他未覆盖的训练参数由对应官方配置提供。
-

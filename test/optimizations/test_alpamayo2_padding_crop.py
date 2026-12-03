@@ -3,8 +3,8 @@
 """CPU-only contracts for opt-in training padding cropping.
 
 Oracles are installed HF Trainer/DataLoader, HF get_rope_index, the two-layer
-HF decoder/checkpoint implementation, Turbo text_region/flash_metadata_wrapper
-and the recipe next-token loss. Only vendor FA is replaced by CPU SDPA math.
+HF decoder/checkpoint implementation and the recipe next-token loss.
+The decoder uses its official SDPA implementation on CPU.
 No proposed crop implementation is reproduced as a reference.
 """
 
@@ -27,7 +27,7 @@ from transformers.models.qwen3_vl.configuration_qwen3_vl import Qwen3VLTextConfi
 from alpamayo2_sft.models.trainable_alpamayo2_super import TrainableAlpamayo2Super
 from alpamayo2_sft.trainer import Alpamayo2SuperTrainer
 from alpamayo2_super.models.utils import compute_next_token_loss
-from turbo_physai.optimizations.models.alpamayo2 import loss_only_lm_head, qwen_regions as regions
+from turbo_physai.optimizations.models.alpamayo2 import loss_only_lm_head
 
 
 HERE = Path(__file__).resolve().parent
@@ -141,26 +141,23 @@ def collate(batch, multiple=128):
 
 
 @pytest.mark.parametrize("multiple", [0, None])
-def test_disabled_keeps_original_collator_and_loader_settings(multiple):
-    raw = batch_with_leftpad()
-    trainer = make_trainer(raw)
+def test_disabling_uses_group_switch_not_multiple(multiple):
+    trainer = make_trainer(batch_with_leftpad())
     original_collator = trainer.data_collator
     args_before = vars(trainer.args).copy()
-    loader = loader_for(trainer, multiple)
-    assert loader is trainer.accelerator.prepared
-    assert loader.collate_fn is original_collator
-    assert loader.num_workers == 1 and loader.persistent_workers is False
+    with pytest.raises(ValueError, match="trim_train_padding_multiple"):
+        loader_for(trainer, multiple)
     assert trainer.data_collator is original_collator
     assert vars(trainer.args) == args_before
-    assert loader.collate_fn([0]) is raw
 
 
-def test_default_without_option_is_unchanged():
+def test_default_without_option_uses_128():
     raw = batch_with_leftpad()
     trainer = make_trainer(raw)
+    original = trainer.data_collator
     result = candidate.train_dataloader_wrapper(Trainer.get_train_dataloader, {})(trainer)
-    assert result.collate_fn is trainer.data_collator
-    assert result.collate_fn([0]) is raw
+    assert trainer.data_collator is original
+    assert result.collate_fn([0])["labels_mask"].shape[-1] == 5504
 
 
 def test_training_loader_before_model_train_crops_without_changing_model_mode():
@@ -220,21 +217,13 @@ def test_per_batch_and_common_batch_prefix_are_not_cached_from_first_call():
     assert second["labels_mask"].shape == (2, 256), "RED: recompute crop256 per batch"
 
 
-@pytest.mark.parametrize("case", ["rightpad", "internal_zero", "nonbinary", "allpad",
-    "short_prefix", "supervised_removed", "supervised_at_crop"])
-def test_ineligible_batch_preserves_original_object(case):
+@pytest.mark.parametrize("case", ["short_prefix", "no_supervision", "supervised_removed", "supervised_at_crop"])
+def test_supervision_and_short_prefix_preserve_original_batch(case):
     raw = batch_with_leftpad(384, (145,))
-    tok = raw["tokenized_data"]
-    if case == "rightpad":
-        tok["attention_mask"] = tok["attention_mask"].flip(-1)
-    elif case == "internal_zero":
-        tok["attention_mask"][0, 200] = 0
-    elif case == "nonbinary":
-        tok["attention_mask"][0, 200] = 2
-    elif case == "allpad":
-        tok["attention_mask"].zero_()
-    elif case == "short_prefix":
+    if case == "short_prefix":
         raw = batch_with_leftpad(384, (17,))
+    elif case == "no_supervision":
+        raw["labels_mask"].zero_()
     elif case == "supervised_removed":
         raw["labels_mask"][0, 64] = True
     elif case == "supervised_at_crop":
@@ -331,57 +320,31 @@ def test_actual_hf_multimodal_rope_valid_positions_and_delta_contract():
     torch.testing.assert_close(after_delta, before_delta + 128, rtol=0, atol=0)
 
 
-def packed_math(q, k, v, attention_mask, query_length, is_causal, **kwargs):
-    """Independent GQA SDPA with per-segment causal mask, including prefix K/V."""
-    qf, kf, vf = (x.flatten(0, 1) for x in (q, k, v))
-    qi, ki = torch.arange(qf.shape[0]), torch.arange(kf.shape[0])
-    qs = torch.bucketize(qi, kwargs["cu_seq_lens_q"][1:], right=True)
-    ks = torch.bucketize(ki, kwargs["cu_seq_lens_k"][1:], right=True)
-    allowed = (qs[:, None] == ks[None, :]) & (qi[:, None] >= ki[None, :])
-    result = F.scaled_dot_product_attention(qf.transpose(0, 1)[None], kf.transpose(0, 1)[None],
-        vf.transpose(0, 1)[None], attn_mask=allowed[None, None], dropout_p=0.0,
-        scale=kwargs.get("softmax_scale"), enable_gqa=True)
-    return result[0].transpose(0, 1).reshape(q.shape)
-
-
-ATTENTION = regions.flash_metadata_wrapper(packed_math, {})
-
-
-def install_cpu_attention(monkeypatch):
-    def adapter(module, q, k, v, attention_mask, dropout=0.0, scaling=None, **kwargs):
-        result = ATTENTION(q.transpose(1, 2), k.transpose(1, 2), v.transpose(1, 2), None,
-            q.shape[-2], True, softmax_scale=scaling, _alpamayo_fa_metadata=kwargs["_alpamayo_fa_metadata"])
-        return result, None
-    monkeypatch.setattr(hf, "eager_attention_forward", adapter)
-
-
 def make_text_pair():
     torch.manual_seed(17)
     config = Qwen3VLTextConfig(vocab_size=32, hidden_size=32, intermediate_size=64,
         num_hidden_layers=2, num_attention_heads=4, num_key_value_heads=2, head_dim=8,
         rope_scaling={"rope_type": "default", "mrope_section": [1, 1, 2]})
-    config._attn_implementation = "eager"
+    config._attn_implementation = "sdpa"
     model = hf.Qwen3VLTextModel(config).double().train()
     model.gradient_checkpointing_enable({"use_reentrant": False, "preserve_rng_state": True})
     return model, copy.deepcopy(model)
 
 
-def text_forward(model, batch, features, region):
+def text_forward(model, batch, features):
     tokens = batch["tokenized_data"]
     positions, delta = rope(tokens)
     x = model.embed_tokens(tokens["input_ids"])
     x.retain_grad()
-    model._alpamayo_compiled_region = region
-    result = regions.text_forward_wrapper(hf.Qwen3VLTextModel.forward, {})(model,
+    result = model(
         inputs_embeds=x, attention_mask=tokens["attention_mask"], position_ids=positions,
         use_cache=False, visual_pos_masks=tokens["input_ids"] == 29,
         deepstack_visual_embeds=features)
     return result.last_hidden_state, x
 
 
-@pytest.mark.parametrize("pads,fullgraph", [((17,), False), ((17, 25), False), ((17, 25), True)])
-def test_actual_two_layer_checkpoint_text_loss_and_all_valid_gradients(monkeypatch, pads, fullgraph):
-    install_cpu_attention(monkeypatch)
+@pytest.mark.parametrize("pads", [(17,), (17, 25)])
+def test_actual_two_layer_checkpoint_text_loss_and_all_valid_gradients(pads):
     raw = batch_with_leftpad(48, pads)
     output, _, _ = collate(raw, 8)
     reference, optimized = make_text_pair()
@@ -390,13 +353,8 @@ def test_actual_two_layer_checkpoint_text_loss_and_all_valid_gradients(monkeypat
     opt_features = [x.detach().clone().requires_grad_() for x in ref_features]
     head = torch.nn.Linear(32, 32, bias=False).double()
     other_head = copy.deepcopy(head)
-    graphs = []
-    def backend(gm, example_inputs):
-        graphs.append(gm)
-        return gm.forward
-    opt_region = torch.compile(regions.text_region, backend=backend, fullgraph=True, dynamic=True) if fullgraph else regions.text_region
-    expected, ref_x = text_forward(reference, raw, ref_features, regions.text_region)
-    actual, opt_x = text_forward(optimized, output, opt_features, opt_region)
+    expected, ref_x = text_forward(reference, raw, ref_features)
+    actual, opt_x = text_forward(optimized, output, opt_features)
     ref_mask = raw["tokenized_data"]["attention_mask"].bool()
     opt_mask = output["tokenized_data"]["attention_mask"].bool()
     torch.testing.assert_close(actual[opt_mask], expected[ref_mask], rtol=2e-10, atol=2e-11)
@@ -420,14 +378,10 @@ def test_actual_two_layer_checkpoint_text_loss_and_all_valid_gradients(monkeypat
     torch.testing.assert_close(other_head.weight.grad, head.weight.grad, rtol=2e-8, atol=2e-9)
     for a, b in zip(ref_features, opt_features):
         torch.testing.assert_close(b.grad, a.grad, rtol=2e-8, atol=2e-9)
-    if fullgraph:
-        assert len(graphs) == 1
-        assert sum("tag_activation_checkpoint" in str(n.target) for n in graphs[0].graph.nodes) == 2
     assert output["labels_mask"].shape[-1] == 32, "RED: real loss/grad oracle passed; CPU crop absent"
 
 
-def test_two_forwards_different_crop_before_checkpoint_backward(monkeypatch):
-    install_cpu_attention(monkeypatch)
+def test_two_forwards_different_crop_before_checkpoint_backward():
     reference, optimized = make_text_pair()
     head = torch.nn.Linear(32, 32, bias=False).double()
     other_head = copy.deepcopy(head)
@@ -441,8 +395,8 @@ def test_two_forwards_different_crop_before_checkpoint_backward(monkeypatch):
         observed_lengths.append(output["labels_mask"].shape[-1])
         a = [torch.randn(4, 32, dtype=torch.float64, requires_grad=True) for _ in range(2)]
         b = [x.detach().clone().requires_grad_() for x in a]
-        expected, _ = text_forward(reference, raw, a, regions.text_region)
-        actual, _ = text_forward(optimized, output, b, regions.text_region)
+        expected, _ = text_forward(reference, raw, a)
+        actual, _ = text_forward(optimized, output, b)
         lm = raw["labels_mask"]
         om = output["labels_mask"]
         expected_losses.append(compute_next_token_loss(head(expected),

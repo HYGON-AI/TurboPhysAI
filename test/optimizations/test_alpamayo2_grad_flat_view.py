@@ -243,7 +243,7 @@ class GradFlatViewTests(unittest.TestCase):
         self.assertIsNone(WRAPPED(subject, 0))
         self.assertEqual(subject.events, [("zero_grad", (), {"set_to_none": True})])
 
-    def test_fallback_contracts_match_actual_original(self):
+    def test_unsupported_config_and_layout_fail_before_mutation(self):
         def gap(f):
             f.averaged_gradients[0][1] = f.grad_partitions_flat_buffer.narrow(0, 6, 4)
         def reversed_order(f):
@@ -256,22 +256,25 @@ class GradFlatViewTests(unittest.TestCase):
             f.averaged_gradients[0][1] = f.grad_partitions_flat_buffer.narrow(0, 5, 8)[::2]
         def multidimensional(f):
             f.averaged_gradients[0][1] = f.averaged_gradients[0][1].view(2, 2)
-        def outside_pool(f):
-            f.grad_partitions_flat_buffer = f.backing.narrow(0, 8, 20)
-        def offload(f):
-            f.offload_optimizer = True
-        def swap(f):
-            f.swap_optimizer = True
-        def ga2(f):
-            f.gradient_accumulation_steps = 2
-        def custom_flatten(f):
-            f.flatten = lambda values: _flatten_dense_tensors(values)
+        def before_pool(f):
+            f.averaged_gradients[0] = [f.backing.narrow(0, 1, 3), f.backing.narrow(0, 4, 4)]
+        def pool_2d(f):
+            f.grad_partitions_flat_buffer = f.grad_partitions_flat_buffer.view(5, 6)
+        def pool_noncontiguous(f):
+            f.grad_partitions_flat_buffer = f.backing[::2]
+        def wrong_total(f):
+            f.fp32_partitioned_groups_flat[0] = torch.nn.Parameter(torch.ones(8))
+        def empty(f):
+            f.averaged_gradients[0] = []
+        def missing(f):
+            f.averaged_gradients[0] = None
         cases = {
             "gap": (Fixture, gap), "reordered": (Fixture, reversed_order),
             "separate_storage": (Fixture, separate_storage), "frozen_zero": (Fixture, frozen_zero),
             "noncontiguous": (Fixture, noncontiguous), "two_dimensional": (Fixture, multidimensional),
-            "outside_pool": (Fixture, outside_pool), "offload": (Fixture, offload),
-            "swap": (Fixture, swap), "ga2": (Fixture, ga2), "custom_flatten": (Fixture, custom_flatten),
+            "before_pool": (Fixture, before_pool), "pool_2d": (Fixture, pool_2d),
+            "pool_noncontiguous": (Fixture, pool_noncontiguous),
+            "wrong_total": (Fixture, wrong_total), "empty": (Fixture, empty), "missing": (Fixture, missing),
             "fp32_same_dtype": (lambda: Fixture(torch.float32, torch.float32), lambda f: None),
             "bf16_same_dtype": (lambda: Fixture(torch.bfloat16, torch.bfloat16), lambda f: None),
             "fp16_source": (lambda: Fixture(torch.float16, torch.float32), lambda f: None),
@@ -279,95 +282,52 @@ class GradFlatViewTests(unittest.TestCase):
         }
         for name, (factory, mutate) in cases.items():
             with self.subTest(case=name):
-                oracle, subject = factory(), factory()
-                mutate(oracle)
+                subject = factory()
                 mutate(subject)
-                _, oracle_cats = run_prepare(ORIGINAL, oracle)
-                _, candidate_cats = run_prepare(WRAPPED, subject)
-                self.assert_same_result(oracle, subject)
-                self.assertEqual(oracle_cats, 1)
-                self.assertEqual(candidate_cats, oracle_cats, "ineligible input must delegate")
-
-    def test_wrong_total_numel_preserves_original_failure_and_cleanup(self):
-        for method in (ORIGINAL, WRAPPED):
-            subject = Fixture()
-            subject.fp32_partitioned_groups_flat[0] = torch.nn.Parameter(torch.ones(8))
-            with self.assertRaisesRegex(AssertionError, "different number of elements"):
-                method(subject, 0)
-            self.assertIsNone(subject.fp32_partitioned_groups_flat[0].grad)
-            self.assertIsNotNone(subject.averaged_gradients[0])
-            self.assertEqual(subject.events, [])
-
-    def test_empty_and_missing_gradients_preserve_original_exception(self):
-        for value in ([], None):
-            errors = []
-            for method in (ORIGINAL, WRAPPED):
-                subject = Fixture()
-                subject.averaged_gradients[0] = value
-                try:
-                    method(subject, 0)
-                except Exception as error:
-                    errors.append((type(error), str(error)))
-                else:
-                    self.fail("actual original should reject malformed gradients")
+                previous_gradients = subject.averaged_gradients[0]
+                with self.assertRaisesRegex(RuntimeError, "alpamayo2.grad_flat_view"):
+                    WRAPPED(subject, 0)
+                self.assertIsNone(subject.fp32_partitioned_groups_flat[0].grad)
+                self.assertIs(subject.averaged_gradients[0], previous_gradients)
                 self.assertEqual(subject.events, [])
-            self.assertEqual(errors[0], errors[1])
 
-    def test_original_return_exception_and_signature_delegation(self):
-        token = object()
+    def test_wrapper_preserves_signature_without_delegating(self):
         seen = []
         def original(optimizer, sub_group_id):
             seen.append((optimizer, sub_group_id))
-            return token
-        optimizer = object()
         wrapped = candidate.prepare_fp32_grad_wrapper(original, {})
-        self.assertIs(wrapped(optimizer, sub_group_id=4), token)
-        self.assertEqual(seen, [(optimizer, 4)])
         self.assertEqual(inspect.signature(wrapped), inspect.signature(original))
-        def failing(optimizer, sub_group_id):
-            raise RuntimeError("original-failure")
-        with self.assertRaisesRegex(RuntimeError, "original-failure"):
-            candidate.prepare_fp32_grad_wrapper(failing, {})(optimizer, 4)
+        self.assertIsNone(wrapped(Fixture(), sub_group_id=0))
+        self.assertEqual(seen, [])
 
-    def test_fast_and_fallback_calls_remain_observable(self):
-        before = dict(candidate.STATS)
+    def test_successful_fast_calls_remain_observable(self):
+        before = candidate.STATS["fast_calls"]
         _, cats = run_prepare(WRAPPED, Fixture(), 1)
         self.assertEqual(cats, 0)
-        self.assertEqual(candidate.STATS["fast_calls"] - before["fast_calls"], 1)
-        self.assertEqual(candidate.STATS["fallback_calls"] - before["fallback_calls"], 0)
-        run_prepare(WRAPPED, Fixture(torch.float32, torch.float32), 1)
-        self.assertEqual(candidate.STATS["fallback_calls"] - before["fallback_calls"], 1)
+        self.assertEqual(candidate.STATS["fast_calls"] - before, 1)
+        with self.assertRaisesRegex(RuntimeError, "alpamayo2.grad_flat_view"):
+            run_prepare(WRAPPED, Fixture(torch.float32, torch.float32), 1)
+        self.assertEqual(candidate.STATS["fast_calls"] - before, 1)
 
-    def test_additional_ineligible_pool_and_view_boundaries_delegate(self):
-        def overlap(f):
-            f.averaged_gradients[0][1] = f.grad_partitions_flat_buffer.narrow(0, 4, 4)
-        def before_pool(f):
-            f.averaged_gradients[0] = [f.backing.narrow(0, 1, 3), f.backing.narrow(0, 4, 4)]
-        def pool_2d(f):
-            f.grad_partitions_flat_buffer = f.grad_partitions_flat_buffer.view(5, 6)
-        def pool_noncontiguous(f):
-            f.grad_partitions_flat_buffer = f.backing[::2]
-        def empty_view(f):
-            f.averaged_gradients[0] = [f.grad_partitions_flat_buffer.narrow(0, 2, 0),
-                                       f.grad_partitions_flat_buffer.narrow(0, 2, 7)]
-        def source_requires_grad(f):
-            f.averaged_gradients[0][0] = f.averaged_gradients[0][0].detach().requires_grad_()
-        def pool_requires_grad(f):
-            f.grad_partitions_flat_buffer.requires_grad_()
-        def missing_pool(f):
-            del f.grad_partitions_flat_buffer
-        for mutate in (overlap, before_pool, pool_2d, pool_noncontiguous, empty_view,
-                       source_requires_grad, pool_requires_grad, missing_pool):
-            with self.subTest(case=mutate.__name__):
-                oracle, subject = Fixture(), Fixture()
-                mutate(oracle)
-                mutate(subject)
-                run_prepare(ORIGINAL, oracle)
-                _, count = run_prepare(WRAPPED, subject)
-                self.assert_same_result(oracle, subject)
-                self.assertEqual(count, 1, "ineligible storage/layout must delegate to original")
+    def test_accumulated_gradients_match_original(self):
+        oracle, subject = Fixture(), Fixture()
+        oracle.gradient_accumulation_steps = subject.gradient_accumulation_steps = 2
+        _, oracle_cats = run_prepare(ORIGINAL, oracle)
+        _, subject_cats = run_prepare(WRAPPED, subject)
+        self.assert_same_result(oracle, subject)
+        self.assertEqual(oracle_cats, 1)
+        self.assertEqual(subject_cats, 0)
 
-    def test_group_declares_only_prepare_target_and_compile_dependency(self):
+    def test_unsupported_layout_fails_before_modifying_gradients(self):
+        subject = Fixture()
+        subject.averaged_gradients[0][1] = subject.grad_partitions_flat_buffer.narrow(0, 6, 4)
+        with self.assertRaisesRegex(RuntimeError, "grad_flat_view.*layout"):
+            WRAPPED(subject, 0)
+        self.assertIsNone(subject.fp32_partitioned_groups_flat[0].grad)
+        self.assertIsNotNone(subject.averaged_gradients[0])
+        self.assertEqual(subject.events, [])
+
+    def test_group_declares_only_prepare_target_without_compile_dependency(self):
         import ast
         tree = ast.parse(Path(importlib.util.find_spec("turbo_physai.optimizations.models.alpamayo2.catalog").origin).read_text())
         assignment = next(node for node in tree.body if isinstance(node, ast.Assign)
@@ -381,8 +341,7 @@ class GradFlatViewTests(unittest.TestCase):
             "target": "deepspeed.runtime.zero.stage3.DeepSpeedZeroOptimizer_Stage3._prepare_fp32_grad_for_sub_group",
             "replacement": "turbo_physai.optimizations.models.alpamayo2.grad_flat_view.prepare_fp32_grad_wrapper",
         })
-        self.assertEqual({item.arg: ast.literal_eval(item.value) for item in call.keywords},
-                         {"depends_on": ("alpamayo2.zero3_module_compile",)})
+        self.assertEqual(call.keywords, [])
 
 
 if __name__ == "__main__":
