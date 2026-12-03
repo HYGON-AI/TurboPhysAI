@@ -1,0 +1,23 @@
+{
+  "schema_version": "turbophysai/generation-record/v2",
+  "generator": "turbo-physai optimization generate",
+  "model_commit": "0bdcad41fcf274bffadad6e9af4f2aadfc4cde61",
+  "config": {
+    "path": "optimization.yaml",
+    "sha256": "2f29ab7a7d8eb3e0c44f223e69b151d94576dc83afd331ec41969a786847c20b"
+  },
+  "inputs": [
+    {
+      "role": "recipe",
+      "base": "package",
+      "path": "optimizations/models/loopwam/configs/recipe.yaml",
+      "sha256": "db7529b3b8682ea0b1f58a0d3ce625521ac5e6589eac3fc3a40e186730cbb850"
+    },
+    {
+      "role": "catalog",
+      "base": "package",
+      "path": "optimizations/models/loopwam/catalog.py",
+      "sha256": "9b10ce93a2045379f9645bbcad280cbe47a21bdde331936dbf721627368f8bdc"
+    }
+  ]
+}

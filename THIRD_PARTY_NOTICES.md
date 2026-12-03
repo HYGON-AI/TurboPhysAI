@@ -102,6 +102,29 @@ The bundled `kernel/sparse_conv/include/prettyprint.h` file is registered separa
 
 The full Apache-2.0 text is in [third_party/licenses/Apache-2.0.txt](third_party/licenses/Apache-2.0.txt).
 
+### LoopWAM bundled LeRobot dataset
+
+- Repository: <https://github.com/loop-wam/LoopWAM>
+- Fixed commit: `0bdcad41fcf274bffadad6e9af4f2aadfc4cde61`
+- License: Apache-2.0 (HuggingFace, as stated in the upstream file)
+
+| Local file | Upstream file | HYGON modification |
+| --- | --- | --- |
+| `turbo_physai/optimizations/models/loopwam/data.py` | `src/fastwam/datasets/lerobot/lerobot/lerobot_dataset.py` | Modified |
+
+### LoopWAM / DeepSpeed
+
+- Repository: <https://github.com/deepspeedai/DeepSpeed>
+- Fixed commits: `b35d9eb01bc04e774cc05dc43713f2a41423da5c` (0.18.4) and `b919284ab1ad6dbc1cb0e06b10386ff74160b586` (0.19.2)
+- License: Apache-2.0
+
+| Local file | Upstream file | HYGON modification |
+| --- | --- | --- |
+| `turbo_physai/optimizations/models/loopwam/grad_overlap.py` | `deepspeed/runtime/zero/stage_1_and_2.py` | Modified |
+| `turbo_physai/optimizations/models/loopwam/zero1_sharding.py` | `deepspeed/runtime/zero/stage_1_and_2.py` | Modified |
+
+The intermediate HCU delivery revision for `deferred_gather.py`, `grad_overlap.py`, `zero1_sharding.py` and `zero1_compat.py` is `0a610c7093e78059720e9088294481b40aa5d085`.
+
 ## Confirmed BSD-3-Clause derivations
 
 | Component | turbo_physai paths | Upstream repository and fixed commit | Upstream paths | License | NOTICE |
@@ -136,6 +159,20 @@ The complete Pillow 12.3.0 license text is in [third_party/licenses/Pillow-MIT-C
 | cxx-prettyprint | `kernel/sparse_conv/include/prettyprint.h` | <https://github.com/mit-han-lab/bevfusion> @ `326653dc06e0938edf1aae7d01efcd158ba83de5` | `mmdet3d/ops/spconv/include/prettyprint.h` | Boost-1.0 | No `NOTICE` file at the fixed baseline. |
 
 The complete Boost Software License 1.0 text is in [third_party/licenses/Boost-1.0.txt](third_party/licenses/Boost-1.0.txt). The source file retains Louis Delacroix's original copyright and license notice.
+
+## Derivations pending license confirmation
+
+### LoopWAM model and trainer
+
+- Repository: <https://github.com/loop-wam/LoopWAM>
+- Fixed commit: `0bdcad41fcf274bffadad6e9af4f2aadfc4cde61`
+- License: Unconfirmed. The pinned revision contains no root license file. Redistribution terms for these adaptations remain unconfirmed.
+
+| Local file | Upstream file | HYGON modification |
+| --- | --- | --- |
+| `turbo_physai/optimizations/models/loopwam/training.py` | `src/fastwam/trainer.py` | Modified |
+| `turbo_physai/optimizations/models/loopwam/mot_fusion.py` | `src/fastwam/models/wan22/mot.py` | Modified |
+| `turbo_physai/optimizations/models/loopwam/operators.py` | `src/fastwam/models/wan22/wan_video_vae.py` | Modified |
 
 ## Provenance policy for future additions
 
