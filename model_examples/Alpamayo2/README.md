@@ -149,7 +149,7 @@ cd /workspace/alpamayo-recipes
 | `MAX_STEPS` | `100000` | 目标总步数，包含续训前已完成的步数 |
 | `SAVE_STEPS` | `500` | 每隔多少个优化器更新步保存一次完整 checkpoint |
 | `RESUME_CHECKPOINT` | `null` | 从头训练；续训时改为已有完整 checkpoint 目录的绝对路径 |
-| `data.*.chunk_ids` | `0-1` | 训练和验证均使用 chunk 0 |
+| `data.*.chunk_ids` | `0-1` | 数据分块范围，格式为 `起始-结束`（左闭右开）；训练集和验证集可分别配置 |
 | `trainer.deepspeed` | `configs/deepspeed/zero3.json` | 相对训练配方目录的 ZeRO-3 配置 |
 | `OUTPUT_DIR` | `/workspace/outputs/alpamayo2-stage1-${STAMP}` | 本次运行输出目录；`STAMP` 为启动时间戳 |
 | checkpoint 目录 | `$OUTPUT_DIR/checkpoint-<step>/` | 保存模型权重和完整续训状态 |
