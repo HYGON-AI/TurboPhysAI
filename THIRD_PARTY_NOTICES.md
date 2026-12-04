@@ -106,10 +106,17 @@ The bundled `kernel/sparse_conv/include/prettyprint.h` file is registered separa
 - Fixed commit: `0b8d6afe36f9d1e1c045449a3d16121aea4f69b3`
 - License: Apache-2.0
 
-| Local file | Upstream file | HYGON modification |
-| --- | --- | --- |
-| `turbo_physai/optimizations/models/alpamayo2/zero3_overlap.py` | `deepspeed/runtime/zero/stage3.py` (`DeepSpeedZeroOptimizer_Stage3.__avg_scatter_grads`) | Modified: preserve gradient scaling and casts while using a dedicated gradient process group. |
-| `turbo_physai/optimizations/models/alpamayo2/grad_flat_view.py` | `deepspeed/runtime/zero/stage3.py` (`DeepSpeedZeroOptimizer_Stage3._prepare_fp32_grad_for_sub_group`) | Modified: replace gradient concatenation with a contiguous BF16 pool view, retaining an independent FP32 master-gradient copy and the gradient/stream lifecycle. |
+Both files below are adapted from
+[`deepspeed/runtime/zero/stage3.py`](https://github.com/HYGON-AI/Deepspeed-das/blob/0b8d6afe36f9d1e1c045449a3d16121aea4f69b3/deepspeed/runtime/zero/stage3.py),
+class `DeepSpeedZeroOptimizer_Stage3`:
+
+- [`zero3_overlap.py`](turbo_physai/optimizations/models/alpamayo2/zero3_overlap.py):
+  adapts `__avg_scatter_grads` to use a dedicated gradient process group while
+  preserving gradient scaling and casts.
+- [`grad_flat_view.py`](turbo_physai/optimizations/models/alpamayo2/grad_flat_view.py):
+  adapts `_prepare_fp32_grad_for_sub_group` to replace gradient concatenation with
+  a contiguous BF16 pool view, retaining an independent FP32 master-gradient copy
+  and the gradient/stream lifecycle.
 
 The full Apache-2.0 text is in [third_party/licenses/Apache-2.0.txt](third_party/licenses/Apache-2.0.txt).
 
