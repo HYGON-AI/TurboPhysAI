@@ -140,15 +140,6 @@ cd /workspace/alpamayo-recipes
 
 ## 6. 单节点八卡 Stage 1 训练
 
-| 配置 | 节点 / 卡数 | 相机 / 帧数 | 精度 | 每卡 batch size | 梯度累积 | 每进程 worker | 重计算 | DeepSpeed | 训练步数 | checkpoint |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 官方配置 | 4 节点 × 8 卡 | 7 路 / 每路 4 帧 | BF16 | 1 | 16 | 4 | 开启 | ZeRO-3 | 100000 | 默认保存 |
-| 当前配置 | 1 节点 × 8 卡 | 7 路 / 每路 4 帧 | BF16 | 1 | 1（可调整） | 2 | 开启 | ZeRO-3 | 100000（可调整） | 每 500 步保存（可调整） |
-
-训练和验证均使用 chunk 0，样本是否重叠取决于数据集划分；此配置用于调试，不能代表完整数据集训练或独立验证。
-
-从头训练和断点续训使用下面同一份命令，通过开头的变量设置梯度累积、保存间隔、目标总步数和恢复路径：
-
 ```bash
 # 模型权重目录与数据集目录
 export MODEL_DIR=/workspace/alpamayo2-super
@@ -203,34 +194,3 @@ set -o pipefail
     paths.output_dir="$OUTPUT_DIR" \
     2>&1 | tee "$LOG_FILE"
 ```
-
-`GRADIENT_ACCUMULATION_STEPS` 默认是 1；当前每卡 batch size 为 1，八卡有效全局 batch size 为 `8 × GRADIENT_ACCUMULATION_STEPS`。`SAVE_STEPS` 按优化器更新步计数，不是每次梯度累积中的 micro-step。默认使用 `configs/deepspeed/zero3.json`，不启用 CPU offload；worker 和 OMP 线程数分别为 2 和 4。
-
-### 6.1 断点续训
-
-续训时，将同一份启动命令开头的 `RESUME_CHECKPOINT` 从 `null` 改为实际保存的完整 checkpoint 目录；其他训练参数、环境设置和启动命令继续使用上面的配置。例如从第 20 步恢复并训练到总步数 300，将变量设为：
-
-```bash
-RESUME_CHECKPOINT="/workspace/outputs/alpamayo2-stage1-YYYYMMDD_HHMMSS/checkpoint-20"
-MAX_STEPS=300
-```
-
-将示例时间戳替换为原运行的实际值。框架从 checkpoint 自动恢复计数器、权重、优化器、学习率调度器和各 rank 的 RNG 状态，接着执行第 21 步，并在总步数 300 时停止，即再执行 280 步；若希望额外训练 300 步，应设为 320。续训时仍由 `SAVE_STEPS` 控制新 checkpoint 的保存间隔。
-
-模型、数据集、卡数、batch/梯度累积和优化配置应与保存时保持一致。runtime 配置继续复用 `/workspace/alpamayo2-compile/` 下的 Inductor/Triton 缓存，但新进程仍可能需要重新构建编译图。
-
-### 6.2 权重、checkpoint 和日志位置
-
-每次启动会创建新的 `OUTPUT_DIR` 和 `LOG_FILE`；续训读取原 checkpoint，新产生的配置、checkpoint 和日志写入本次运行的目录。
-
-| 内容 | 容器内位置 |
-| --- | --- |
-| 模型权重和完整续训状态 | `$OUTPUT_DIR/checkpoint-<step>/`，例如 `checkpoint-500/` |
-| 训练配置 | `$OUTPUT_DIR/config.yaml` |
-| 终端训练日志 | `$LOG_FILE`，即 `/workspace/logs/alpamayo2-stage1-<本次时间戳>.log` |
-
-`OUTPUT_DIR` 默认为 `/workspace/outputs/alpamayo2-stage1-<本次时间戳>`。按第 1 节的挂载方式，宿主机对应目录为 `$ALPA_WORKSPACE/outputs/alpamayo2-stage1-<本次时间戳>/`，日志位于 `$ALPA_WORKSPACE/logs/`。
-
-ZeRO-3 的模型和优化器状态按 rank 分片保存。请保留整个 `checkpoint-<step>/` 目录，包括模型/优化器分片、Trainer 进度和 RNG 状态；仅复制一个权重文件无法完整恢复训练。
-
-旧版自定义配置使用 `alpamayo2.dataloader_workers_omp` 的，需改为 `alpamayo2.padding_crop` 并重新生成配置；worker 和 OMP 线程数在上述启动命令中设置。
