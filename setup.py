@@ -448,7 +448,6 @@ setup(
     packages=find_packages(),
     include_package_data=True,
     package_data={
-        "test": ["optimizations/source_manifest.json"],
         "turbo_physai": [
             "optimizations/common/configs/*.yaml",
             "optimizations/common/*/configs/*.yaml",
