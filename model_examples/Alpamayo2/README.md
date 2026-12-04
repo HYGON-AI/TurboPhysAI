@@ -97,7 +97,7 @@ runtime 继续复用 `/workspace/alpamayo2-compile/` 下的 Inductor 与 Triton 
 当前配置未指定自定义 rocBLAS 选优库。
 
 padding 裁剪的短跑对照曾出现 loss 和梯度范数数值差异；尚未通过完整任务精度评测，
-不能据此认定最终精度一致。本分支的“默认通信器 + 四区域 compile”组合尚未完成八卡训练和吞吐验证。
+不能据此认定最终精度一致。本分支已完成八卡短训和 checkpoint-20 恢复后第 21–25 步的续训功能验证；这些短训结果不代表完整训练稳定性或最终精度等价。
 
 ## 5. 数据集与权重
 
@@ -220,6 +220,27 @@ set -o pipefail
 默认使用 `configs/deepspeed/zero3.json`，不启用 CPU offload。根据实际目录修改 `MODEL_DIR` 和 `PAI_DIR`；命令通过 `NUM_WORKERS` 设置每个 rank 的 DataLoader worker 数，通过 `OMP_NUM_THREADS` 设置 CPU 线程数；当前分别为 2 和 4。通过 `GRADIENT_ACCUMULATION_STEPS` 和 `MAX_STEPS` 分别调整梯度累积次数和优化器更新步数。调整梯度累积次数会改变有效全局 batch size。`+trainer.save_strategy=no` 禁止保存 checkpoint；训练日志位于容器内 `/workspace/logs/`，对应宿主机 `$ALPA_WORKSPACE/logs/`。运行时配置设置 `HIP_BUFFER_EXTRA_SIZE=0`、`MIOPEN_FIND_MODE=1` 和 `PYTORCH_MIOPEN_SUGGEST_NHWC=1`。模型、数据和参数的实际使用以运行日志和生成的配置为准。
 
 旧版自定义配置使用 `alpamayo2.dataloader_workers_omp` 的，需改为 `alpamayo2.padding_crop` 并重新生成配置；worker 和 OMP 线程数在上述启动命令中设置。
+
+### 6.1 保存 checkpoint 与断点续训
+
+第 6 节命令默认不保存 checkpoint。需要后续续训时，将训练命令中的 `+trainer.save_strategy=no` 替换为以下两个参数，仍放在 `2>&1 | tee` 之前：
+
+```bash
+    +trainer.save_strategy=steps \
+    trainer.save_steps=20 \
+```
+
+这会每 20 个优化器更新步保存一次，生成 `${paths.output_dir}/checkpoint-20`、`checkpoint-40` 等目录。ZeRO-3 续训需要保留完整 checkpoint 目录，其中包含模型和优化器分片、学习率调度器、Trainer 进度及各 rank 的 RNG 状态；仅保留模型权重无法完整恢复训练。
+
+续训时重新使用第 6 节的环境设置和八卡命令，将 `MAX_STEPS` 设为目标总步数，例如 `MAX_STEPS=300`，并在 `torchrun` 的训练参数中、`2>&1 | tee` 之前增加：
+
+```bash
+    trainer.resume_from_checkpoint="/workspace/outputs/alpamayo2-stage1-YYYYMMDD_HHMMSS/checkpoint-20" \
+```
+
+将 `YYYYMMDD_HHMMSS` 替换为原运行的实际时间戳，也可以直接指定其他已存在的完整 checkpoint 路径。框架从 checkpoint 读取 `global_step=20`，接着执行第 21 步；不需要手动设置计数器。`MAX_STEPS=300` 表示训练到总步数 300，因此从第 20 步恢复后还会执行 280 步；若需要额外训练 300 步，应设为 320。
+
+模型、数据集、卡数、batch/梯度累积和优化配置应与保存时保持一致。现有 runtime 配置继续复用 Inductor/Triton 缓存，但新进程恢复后仍可能需要重新构建编译图。是否继续保存新的 checkpoint，由本次启动的保存策略决定。
 
 ## 7. 与官方配置的区别
 
