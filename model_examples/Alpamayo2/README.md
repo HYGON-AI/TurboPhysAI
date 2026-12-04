@@ -149,14 +149,8 @@ cd /workspace/alpamayo-recipes
 | `MAX_STEPS` | `100000` | 目标总步数，包含续训前已完成的步数 |
 | `SAVE_STEPS` | `500` | 每隔多少个优化器更新步保存一次完整 checkpoint |
 | `RESUME_CHECKPOINT` | `null` | 从头训练；续训时改为已有完整 checkpoint 目录的绝对路径 |
-| `OMP_NUM_THREADS` | `4` | 每个训练进程的 CPU 线程数 |
-| `HIP_VISIBLE_DEVICES` | `0,1,2,3,4,5,6,7` | 参与训练的八张 HCU |
-| DTK 环境脚本 | `/opt/dtk/env.sh` | 加载海光 DTK 环境 |
-| `LD_LIBRARY_PATH` | 在原值前添加 `/opt/hyhal/lib` | 海光动态库搜索路径 |
 | `data.*.chunk_ids` | `0-1` | 训练和验证均使用 chunk 0 |
 | `trainer.deepspeed` | `configs/deepspeed/zero3.json` | 相对训练配方目录的 ZeRO-3 配置 |
-| `--optimization-config` | [optimization.yaml](../../turbo_physai/optimizations/models/alpamayo2/configs/optimization.yaml) | Turbo 优化配置 |
-| `--runtime-config` | [runtime.yaml](../../turbo_physai/optimizations/models/alpamayo2/configs/runtime.yaml) | 运行环境、NUMA 及编译缓存配置 |
 | `OUTPUT_DIR` | `/workspace/outputs/alpamayo2-stage1-${STAMP}` | 本次运行输出目录；`STAMP` 为启动时间戳 |
 | checkpoint 目录 | `$OUTPUT_DIR/checkpoint-<step>/` | 保存模型权重和完整续训状态 |
 | `LOG_FILE` | `/workspace/logs/alpamayo2-stage1-${STAMP}.log` | 本次训练日志 |
