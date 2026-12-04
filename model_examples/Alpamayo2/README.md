@@ -122,7 +122,7 @@ cd /workspace/alpamayo-recipes
   --output-dir "$PAI_DIR"
 ```
 
-准备与训练涉及的主要一级目录及用途如下；训练时生成的目录已在备注中注明：
+准备与训练涉及的主要一级目录及用途如下：
 
 ```text
 /workspace/
