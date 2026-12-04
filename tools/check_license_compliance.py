@@ -8,6 +8,10 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 APACHE_FILES = {
     "test/msda_reference.py",
+    *{
+        f"turbo_physai/optimizations/models/loopwam/{name}.py"
+        for name in ("data", "grad_overlap", "zero1_sharding")
+    },
     "turbo_physai/optimizations/common/mmcv/msda.py",
     *{
         f"turbo_physai/optimizations/models/bevformer/{name}.py"
