@@ -3,7 +3,7 @@ kind: OptimizationConfig
 metadata:
   id: model.alpamayo2.hcu
   version: 0.1.0
-  description: Alpamayo 2 Super Stage 1 HCU optimizations
+  description: Alpamayo 2 Super four-region DeepCompile with the default communication group
 model:
   name: alpamayo2
 optimization_modules:
@@ -23,8 +23,10 @@ optimization_groups:
   enabled: true
 - id: alpamayo2.bf16_communication
   enabled: true
-- id: alpamayo2.zero3_comm_overlap
+- id: alpamayo2.zero3_module_compile
   enabled: true
+  options:
+    dynamic: true
 - id: alpamayo2.loss_only_lm_head
   enabled: true
 - id: alpamayo2.grad_norm_compile

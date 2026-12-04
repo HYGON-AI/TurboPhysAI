@@ -78,7 +78,7 @@ source /opt/dtk/env.sh
 继续使用容器内的 `/usr/local/bin/python3` 执行：
 
 ```bash
-git clone --branch alpamayo2-no-compile --single-branch \
+git clone --branch alpamayo2-no-comm-overlap --single-branch \
   https://github.com/Coulsonq/TurboPhysAI.git /workspace/TurboPhysAI
 
 /usr/local/bin/python3 -m pip install --no-build-isolation /workspace/TurboPhysAI
@@ -86,16 +86,18 @@ git clone --branch alpamayo2-no-compile --single-branch \
 
 当前配置共启用 10 个优化组：LM-head 仅计算 loss 所需的后缀、按 128 对齐
 裁剪训练 padding、FlashAttention 2、non-blocking H2D、视觉卷积布局、BF16 通信、
-ZeRO-3 通信重叠、梯度范数编译、梯度视图和避免重复参数 gather。
+四区域 DeepCompile、梯度范数编译、梯度视图和避免重复参数 gather。
 
-本分支不包含四区域 ZeRO-3 compile 及其 DeepCompile 兼容层、Alpamayo2 native 实现。
-梯度范数编译独立使用普通 `torch.compile`，不依赖四区域 compile；独立梯度通信组
-继续由 `alpamayo2.zero3_comm_overlap` 在 Python 层管理。
+本分支通过海光 DeepSpeed 的 ZeRO-3 编译后端，对 Embedding、视觉 Encoder、
+Qwen 文本主干和 LM head 启用四区域 `fullgraph=True` 编译，并保留非重入 checkpoint
+及 RNG 状态。参数 AllGather 和梯度 ReduceScatter 使用 DeepCompile 默认通信器。
+DeepCompile 扩展由 `/workspace/deepspeed` 中的海光 DeepSpeed 提供；Turbo 侧提供区域拆分、
+输入元数据准备及 Python 兼容处理。梯度范数编译继续独立使用普通 `torch.compile`。
 runtime 继续复用 `/workspace/alpamayo2-compile/` 下的 Inductor 与 Triton 缓存。
 当前配置未指定自定义 rocBLAS 选优库。
 
 padding 裁剪的短跑对照曾出现 loss 和梯度范数数值差异；尚未通过完整任务精度评测，
-不能据此认定最终精度一致。本分支移除四区域 compile 后的八卡吞吐尚未重新测量。
+不能据此认定最终精度一致。本分支的“默认通信器 + 四区域 compile”组合尚未完成八卡训练和吞吐验证。
 
 ## 5. 数据集与权重
 

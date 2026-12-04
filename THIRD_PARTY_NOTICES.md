@@ -108,8 +108,18 @@ The bundled `kernel/sparse_conv/include/prettyprint.h` file is registered separa
 
 | Local file | Upstream file | HYGON modification |
 | --- | --- | --- |
-| `turbo_physai/optimizations/models/alpamayo2/zero3_overlap.py` | `deepspeed/runtime/zero/stage3.py` | Modified |
+| `turbo_physai/optimizations/models/alpamayo2/deepspeed_compat.py` | `deepspeed/compile/patch_fake_tensor.py`; `deepspeed/compile/list_schedule.py` | Modified |
 | `turbo_physai/optimizations/models/alpamayo2/grad_flat_view.py` | `deepspeed/runtime/zero/stage3.py` | Modified |
+
+### HuggingFace Transformers
+
+- Repository: <https://github.com/huggingface/transformers>
+- Fixed commit: `8cb5963cc22174954e7dca2c0a3320b7dc2f4edc` (v4.57.1)
+- License: Apache-2.0
+
+| Local file | Upstream file | HYGON modification |
+| --- | --- | --- |
+| `turbo_physai/optimizations/models/alpamayo2/qwen_regions.py` | `src/transformers/models/qwen3_vl/modeling_qwen3_vl.py` | Modified |
 
 ### NVIDIA Alpamayo recipes
 
