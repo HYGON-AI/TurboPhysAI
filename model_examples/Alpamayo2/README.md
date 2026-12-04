@@ -164,24 +164,30 @@ cd /workspace/alpamayo-recipes
 | 配置 | 节点 / 卡数 | 相机 / 帧数 | 精度 | 每卡 batch size | 梯度累积 | 每进程 worker | 重计算 | DeepSpeed | 训练步数 | checkpoint |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 官方配置 | 4 节点 × 8 卡 | 7 路 / 每路 4 帧 | BF16 | 1 | 16 | 4 | 开启 | ZeRO-3 | 100000 | 默认保存 |
-| 当前配置 | 1 节点 × 8 卡 | 7 路 / 每路 4 帧 | BF16 | 1 | 1 | 2 | 开启 | ZeRO-3 | 100000 | 不保存 |
+| 当前配置 | 1 节点 × 8 卡 | 7 路 / 每路 4 帧 | BF16 | 1 | 1（可调整） | 2 | 开启 | ZeRO-3 | 100000（可调整） | 每 500 步保存（可调整） |
 
 训练和验证均使用 chunk 0，样本是否重叠取决于数据集划分；此配置用于调试，不能代表完整数据集训练或独立验证。
 
-八卡训练命令显式覆盖 `PYTHONPATH`，指向第 3 节确定的 `/workspace/deepspeed` 安装目录及模型、recipes 源码目录，确保使用指定的海光版 DeepSpeed。
+从头训练和断点续训使用下面同一份命令，通过开头的变量设置梯度累积、保存间隔、目标总步数和恢复路径：
 
 ```bash
 # 模型权重目录与数据集目录
 export MODEL_DIR=/workspace/alpamayo2-super
 export PAI_DIR=/workspace/PhysicalAI-Autonomous-Vehicles-stage1-7cam
-# 每个训练进程的 DataLoader worker 数，官方完整训练默认为 4
+# 每个训练进程的 DataLoader worker 数
 NUM_WORKERS=2
-# 梯度累积次数，官方完整训练默认为 16
+# 梯度累积次数，默认 1
 GRADIENT_ACCUMULATION_STEPS=1
-# 训练 step 数，官方完整训练默认为 100000
+# 目标总训练步数；续训时也表示包含已完成步数的总数
 MAX_STEPS=100000
+# 每隔多少个优化器更新步保存一次完整 checkpoint
+SAVE_STEPS=500
+# 从头训练保留 null；续训时改成已有 checkpoint 目录的完整路径
+RESUME_CHECKPOINT=null
+# 续训示例：将原运行时间戳替换为实际值，并使用上面相同的启动命令
+# RESUME_CHECKPOINT="/workspace/outputs/alpamayo2-stage1-YYYYMMDD_HHMMSS/checkpoint-500"
+
 source /opt/dtk/env.sh
-# 启动 Python 训练进程前设置每进程 CPU 线程数
 export OMP_NUM_THREADS=4
 # 固定使用 workspace 中的海光版 DeepSpeed，覆盖旧 PYTHONPATH
 export PYTHONPATH="/workspace/deepspeed:/workspace/alpamayo2/src:/workspace/alpamayo-recipes/recipes"
@@ -189,8 +195,10 @@ export HIP_VISIBLE_DEVICES=0,1,2,3,4,5,6,7
 export LD_LIBRARY_PATH="/opt/hyhal/lib:${LD_LIBRARY_PATH:-}"
 
 cd /workspace/alpamayo-recipes/recipes/alpamayo2_sft
-mkdir -p /workspace/logs /workspace/outputs
 STAMP="$(date +%Y%m%d_%H%M%S)"
+OUTPUT_DIR="/workspace/outputs/alpamayo2-stage1-${STAMP}"
+LOG_FILE="/workspace/logs/alpamayo2-stage1-${STAMP}.log"
+mkdir -p /workspace/logs "$OUTPUT_DIR"
 set -o pipefail
 
 /usr/local/bin/turbo-physai run \
@@ -212,47 +220,40 @@ set -o pipefail
     trainer.dataloader_num_workers="$NUM_WORKERS" \
     trainer.gradient_accumulation_steps="$GRADIENT_ACCUMULATION_STEPS" \
     trainer.max_steps="$MAX_STEPS" \
-    paths.output_dir="/workspace/outputs/alpamayo2-stage1-${STAMP}" \
-    +trainer.save_strategy=no \
-    2>&1 | tee "/workspace/logs/alpamayo2-stage1-${STAMP}.log"
+    trainer.save_steps="$SAVE_STEPS" \
+    +trainer.save_strategy=steps \
+    trainer.resume_from_checkpoint="$RESUME_CHECKPOINT" \
+    paths.output_dir="$OUTPUT_DIR" \
+    2>&1 | tee "$LOG_FILE"
 ```
 
-默认使用 `configs/deepspeed/zero3.json`，不启用 CPU offload。根据实际目录修改 `MODEL_DIR` 和 `PAI_DIR`；命令通过 `NUM_WORKERS` 设置每个 rank 的 DataLoader worker 数，通过 `OMP_NUM_THREADS` 设置 CPU 线程数；当前分别为 2 和 4。通过 `GRADIENT_ACCUMULATION_STEPS` 和 `MAX_STEPS` 分别调整梯度累积次数和优化器更新步数。调整梯度累积次数会改变有效全局 batch size。`+trainer.save_strategy=no` 禁止保存 checkpoint；训练日志位于容器内 `/workspace/logs/`，对应宿主机 `$ALPA_WORKSPACE/logs/`。运行时配置设置 `HIP_BUFFER_EXTRA_SIZE=0`、`MIOPEN_FIND_MODE=1` 和 `PYTORCH_MIOPEN_SUGGEST_NHWC=1`。模型、数据和参数的实际使用以运行日志和生成的配置为准。
+`GRADIENT_ACCUMULATION_STEPS` 默认是 1；当前每卡 batch size 为 1，八卡有效全局 batch size 为 `8 × GRADIENT_ACCUMULATION_STEPS`。`SAVE_STEPS` 按优化器更新步计数，不是每次梯度累积中的 micro-step。默认使用 `configs/deepspeed/zero3.json`，不启用 CPU offload；worker 和 OMP 线程数分别为 2 和 4。
+
+### 6.1 断点续训
+
+续训时，将同一份启动命令开头的 `RESUME_CHECKPOINT` 从 `null` 改为实际保存的完整 checkpoint 目录；其他训练参数、环境设置和启动命令继续使用上面的配置。例如从第 20 步恢复并训练到总步数 300，将变量设为：
+
+```bash
+RESUME_CHECKPOINT="/workspace/outputs/alpamayo2-stage1-YYYYMMDD_HHMMSS/checkpoint-20"
+MAX_STEPS=300
+```
+
+将示例时间戳替换为原运行的实际值。框架从 checkpoint 自动恢复计数器、权重、优化器、学习率调度器和各 rank 的 RNG 状态，接着执行第 21 步，并在总步数 300 时停止，即再执行 280 步；若希望额外训练 300 步，应设为 320。续训时仍由 `SAVE_STEPS` 控制新 checkpoint 的保存间隔。
+
+模型、数据集、卡数、batch/梯度累积和优化配置应与保存时保持一致。runtime 配置继续复用 `/workspace/alpamayo2-compile/` 下的 Inductor/Triton 缓存，但新进程仍可能需要重新构建编译图。
+
+### 6.2 权重、checkpoint 和日志位置
+
+每次启动会创建新的 `OUTPUT_DIR` 和 `LOG_FILE`；续训读取原 checkpoint，新产生的配置、checkpoint 和日志写入本次运行的目录。
+
+| 内容 | 容器内位置 |
+| --- | --- |
+| 模型权重和完整续训状态 | `$OUTPUT_DIR/checkpoint-<step>/`，例如 `checkpoint-500/` |
+| 训练配置 | `$OUTPUT_DIR/config.yaml` |
+| 终端训练日志 | `$LOG_FILE`，即 `/workspace/logs/alpamayo2-stage1-<本次时间戳>.log` |
+
+`OUTPUT_DIR` 默认为 `/workspace/outputs/alpamayo2-stage1-<本次时间戳>`。按第 1 节的挂载方式，宿主机对应目录为 `$ALPA_WORKSPACE/outputs/alpamayo2-stage1-<本次时间戳>/`，日志位于 `$ALPA_WORKSPACE/logs/`。
+
+ZeRO-3 的模型和优化器状态按 rank 分片保存。请保留整个 `checkpoint-<step>/` 目录，包括模型/优化器分片、Trainer 进度和 RNG 状态；仅复制一个权重文件无法完整恢复训练。
 
 旧版自定义配置使用 `alpamayo2.dataloader_workers_omp` 的，需改为 `alpamayo2.padding_crop` 并重新生成配置；worker 和 OMP 线程数在上述启动命令中设置。
-
-### 6.1 保存 checkpoint 与断点续训
-
-第 6 节命令默认不保存 checkpoint。需要后续续训时，将训练命令中的 `+trainer.save_strategy=no` 替换为以下两个参数，仍放在 `2>&1 | tee` 之前：
-
-```bash
-    +trainer.save_strategy=steps \
-    trainer.save_steps=20 \
-```
-
-这会每 20 个优化器更新步保存一次，生成 `${paths.output_dir}/checkpoint-20`、`checkpoint-40` 等目录。ZeRO-3 续训需要保留完整 checkpoint 目录，其中包含模型和优化器分片、学习率调度器、Trainer 进度及各 rank 的 RNG 状态；仅保留模型权重无法完整恢复训练。
-
-续训时重新使用第 6 节的环境设置和八卡命令，将 `MAX_STEPS` 设为目标总步数，例如 `MAX_STEPS=300`，并在 `torchrun` 的训练参数中、`2>&1 | tee` 之前增加：
-
-```bash
-    trainer.resume_from_checkpoint="/workspace/outputs/alpamayo2-stage1-YYYYMMDD_HHMMSS/checkpoint-20" \
-```
-
-将 `YYYYMMDD_HHMMSS` 替换为原运行的实际时间戳，也可以直接指定其他已存在的完整 checkpoint 路径。框架从 checkpoint 读取 `global_step=20`，接着执行第 21 步；不需要手动设置计数器。`MAX_STEPS=300` 表示训练到总步数 300，因此从第 20 步恢复后还会执行 280 步；若需要额外训练 300 步，应设为 320。
-
-模型、数据集、卡数、batch/梯度累积和优化配置应与保存时保持一致。现有 runtime 配置继续复用 Inductor/Triton 缓存，但新进程恢复后仍可能需要重新构建编译图。是否继续保存新的 checkpoint，由本次启动的保存策略决定。
-
-## 7. 与官方配置的区别
-
-| 项目 | 官方完整 Stage 1 | 本文八卡命令 |
-| --- | --- | --- |
-| 卡数 | 4 节点 × 8 卡 | 1 节点 × 8 卡 |
-| 相机 / 帧 | 7 路 / 每路 4 帧 | 同官方完整配置 |
-| 数据 chunk | 训练 0–98；验证 99 | 训练和验证均为 0 |
-| 每卡 batch / 梯度累积 | 1 / 16 | 1 / 1 |
-| 每进程 worker | 4 | 2；通过 `NUM_WORKERS` 调整 |
-| 训练步数 | 100000 | 100000 |
-| DeepSpeed | ZeRO-3 | ZeRO-3 |
-| checkpoint | 默认保存，每 500 步 | 不保存 |
-
-本文八卡命令使用海光镜像及其 PyTorch/DTK 环境，和官方 CUDA/H100 环境不同；启用第 4 节所述的完整优化组及 runtime 配置。路径、卡数、checkpoint 策略和可调整的 worker 以命令为准，其他未覆盖的训练参数由对应官方配置提供。
