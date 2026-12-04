@@ -14,7 +14,7 @@ TurboPhysAI 的 LoopWAM 优化基于官方仓库 commit
 
 ### 3.1 创建容器并安装 TurboPhysAI
 
-按[安装指南](../../docs/zh/get_started/installation.md#使用配套镜像)使用 DTK 26.04、PyTorch 2.10 的 VLA 镜像创建容器并安装 TurboPhysAI。以下命令在容器内执行。
+按[安装指南](../../docs/zh/get_started/installation.md#使用配套镜像)使用 VLA 镜像创建容器并安装 TurboPhysAI。以下命令在容器内执行。
 
 ### 3.2 安装 LoopWAM 训练依赖
 
