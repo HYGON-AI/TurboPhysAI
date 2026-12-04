@@ -16,10 +16,13 @@ def patch_embed_init_wrapper(original, options):
     return wrapped
 
 
+def is_patch_projection(self, input):
+    return bool(getattr(self, '_alpamayo_channels_last_3d', False))
+
+
 def conv3d_forward_wrapper(original, options):
     @wraps(original)
-    def wrapped(module, input, *args, **kwargs):
-        if getattr(module, '_alpamayo_channels_last_3d', False):
-            input = input.contiguous(memory_format=torch.channels_last_3d)
-        return original(module, input, *args, **kwargs)
+    def wrapped(self, input):
+        input = input.contiguous(memory_format=torch.channels_last_3d)
+        return original(self, input)
     return wrapped

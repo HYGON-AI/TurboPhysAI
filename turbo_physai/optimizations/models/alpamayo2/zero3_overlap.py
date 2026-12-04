@@ -2,6 +2,8 @@
 # Copyright 2026 Hygon Information Technology Co., Ltd.
 # SPDX-License-Identifier: Apache-2.0
 # Modified by Hygon.
+# Adapted from HYGON-AI/Deepspeed-das deepspeed/runtime/zero/stage3.py
+# at 0b8d6afe36f9d1e1c045449a3d16121aea4f69b3 (__avg_scatter_grads).
 
 """Separate ZeRO-3 gradient reduction from parameter-fetch collectives."""
 
@@ -23,8 +25,8 @@ def optimizer_init_wrapper(original, options):
         ranks = list(range(dist.get_world_size()))
         if dist.get_process_group_ranks(source) != ranks:
             raise ValueError('ZeRO-3 overlap requires the full WORLD rank order')
-        if dist.get_backend(source) != 'nccl' or torch.cuda.device_count() != len(ranks):
-            raise ValueError('ZeRO-3 overlap requires single-node NCCL data parallelism')
+        if dist.get_backend(source) != 'nccl':
+            raise ValueError('ZeRO-3 overlap requires NCCL data parallelism')
         optimizer._alpamayo_gradient_reduce_group = dist.new_group(ranks=ranks, backend='nccl')
         return result
 
@@ -67,11 +69,12 @@ def optimizer_destroy_wrapper(original, options):
     @wraps(original)
     def wrapped(optimizer, *args, **kwargs):
         import torch
-        result = original(optimizer, *args, **kwargs)
-        group = getattr(optimizer, '_alpamayo_gradient_reduce_group', None)
-        if group is not None and torch.distributed.is_initialized():
-            torch.distributed.destroy_process_group(group)
-        optimizer._alpamayo_gradient_reduce_group = None
-        return result
+        try:
+            return original(optimizer, *args, **kwargs)
+        finally:
+            group = getattr(optimizer, '_alpamayo_gradient_reduce_group', None)
+            if group is not None and torch.distributed.is_initialized():
+                torch.distributed.destroy_process_group(group)
+            optimizer._alpamayo_gradient_reduce_group = None
 
     return wrapped

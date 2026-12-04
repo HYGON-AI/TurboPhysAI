@@ -10,16 +10,6 @@ compatibility:
   commits:
   - 622f9d23ff9e4961ba8c6aac71367776cdf6b016
 optimization_groups:
-- id: alpamayo2.loss_only_lm_head
-  enabled: true
-  options: {}
-  trust:
-    source_hashes:
-      alpamayo2_sft.models.trainable_alpamayo2_super.TrainableAlpamayo2Super.forward:
-      - source-v1:de607cfcbea754a73bc7bd79041f749d723a1a235bc345a917615f6ca04bc865
-    ast_hashes:
-      alpamayo2_sft.models.trainable_alpamayo2_super.TrainableAlpamayo2Super.forward:
-      - ast-v1:536bffef344f7970ee41e904b8c18e655b152c4bef4583beaf1b92be611c0042
 - id: alpamayo2.padding_crop
   enabled: true
   options:
@@ -93,6 +83,16 @@ optimization_groups:
       - ast-v1:4778614e9d24e2932bea51d5388ec5db42b825b30df4d3d37a73c624c775377e
       deepspeed.runtime.zero.stage3.DeepSpeedZeroOptimizer_Stage3.destroy:
       - ast-v1:48579763706e4be5eba7b3bfad1f9741f24a7564140e8a25e92c56c798b3940e
+- id: alpamayo2.loss_only_lm_head
+  enabled: true
+  options: {}
+  trust:
+    source_hashes:
+      alpamayo2_sft.models.trainable_alpamayo2_super.TrainableAlpamayo2Super.forward:
+      - source-v1:de607cfcbea754a73bc7bd79041f749d723a1a235bc345a917615f6ca04bc865
+    ast_hashes:
+      alpamayo2_sft.models.trainable_alpamayo2_super.TrainableAlpamayo2Super.forward:
+      - ast-v1:536bffef344f7970ee41e904b8c18e655b152c4bef4583beaf1b92be611c0042
 - id: alpamayo2.grad_norm_compile
   enabled: true
   options: {}

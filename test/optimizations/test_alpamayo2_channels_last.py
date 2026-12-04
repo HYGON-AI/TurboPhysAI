@@ -4,7 +4,8 @@
 from types import SimpleNamespace
 import pytest
 import torch
-from turbo_physai.optimizations.models.alpamayo2 import channels_last
+from turbo_physai.optimizations.models.alpamayo2 import catalog, channels_last
+from turbo_physai.engine.execution.replacements.base import prepare_runtime_condition
 
 
 @pytest.mark.parametrize("find_mode, nhwc", [(None, None), ("3", "0"), ("1", "1")])
@@ -28,7 +29,9 @@ def test_vision_projection_uses_channels_last_without_env_guards(monkeypatch, fi
 
 def test_only_marked_conv_receives_channels_last_and_gradients():
     x = torch.randn(5, 3, 2, 16, 16, requires_grad=True)
-    conv = channels_last.conv3d_forward_wrapper(lambda obj, t: t, {})
+    original = lambda obj, input: input
+    conv, _ = prepare_runtime_condition(catalog.CHANNELS_LAST_VISION.replacements[1], original,
+        channels_last.conv3d_forward_wrapper(original, {}))
     assert conv(SimpleNamespace(), x) is x
     assert conv(SimpleNamespace(), input=x) is x
     output = conv(SimpleNamespace(_alpamayo_channels_last_3d=True), x)

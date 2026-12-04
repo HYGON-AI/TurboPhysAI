@@ -4,7 +4,7 @@
   "model_commit": "622f9d23ff9e4961ba8c6aac71367776cdf6b016",
   "config": {
     "path": "optimization.yaml",
-    "sha256": "c92f93fc8417bb60e423a6948b4a17eae821d357a8f8900f1b00a5d768417b73"
+    "sha256": "a5aa5351e48be906e82458c44221d86bff0237c605e30e16662537c4bd192f6c"
   },
   "inputs": [
     {
@@ -17,7 +17,7 @@
       "role": "catalog",
       "base": "package",
       "path": "optimizations/models/alpamayo2/catalog.py",
-      "sha256": "791ca2fd583cf060e28bbd64f11cf5371b202062f73183a3dfe03d259de2eb97"
+      "sha256": "80b97f780dbbc40da32a9b9f793ebec2a852e35620092f2b8fdd2d15fc013e2e"
     }
   ]
 }

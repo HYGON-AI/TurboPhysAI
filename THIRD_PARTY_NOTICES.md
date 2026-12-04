@@ -109,6 +109,7 @@ The bundled `kernel/sparse_conv/include/prettyprint.h` file is registered separa
 | Local file | Upstream file | HYGON modification |
 | --- | --- | --- |
 | `turbo_physai/optimizations/models/alpamayo2/zero3_overlap.py` | `deepspeed/runtime/zero/stage3.py` (`DeepSpeedZeroOptimizer_Stage3.__avg_scatter_grads`) | Modified: preserve gradient scaling and casts while using a dedicated gradient process group. |
+| `turbo_physai/optimizations/models/alpamayo2/grad_flat_view.py` | `deepspeed/runtime/zero/stage3.py` (`DeepSpeedZeroOptimizer_Stage3._prepare_fp32_grad_for_sub_group`) | Modified: replace gradient concatenation with a contiguous BF16 pool view, retaining an independent FP32 master-gradient copy and the gradient/stream lifecycle. |
 
 The full Apache-2.0 text is in [third_party/licenses/Apache-2.0.txt](third_party/licenses/Apache-2.0.txt).
 
@@ -223,5 +224,5 @@ Where Apache-2.0 source code was modified, the source file retains the upstream 
 - Local file: `turbo_physai/optimizations/models/alpamayo2/loss_only_lm_head.py`.
 - Upstream: <https://github.com/NVlabs/alpamayo-recipes> at `622f9d23ff9e4961ba8c6aac71367776cdf6b016`, `recipes/alpamayo2_sft/models/trainable_alpamayo2_super.py` (`TrainableAlpamayo2Super.forward`).
 - License: Apache-2.0; the full text is in [third_party/licenses/Apache-2.0.txt](third_party/licenses/Apache-2.0.txt).
-- Modified by Hygon: retain the two weighted masked losses while computing only the supervised suffix through Qwen's existing `logits_to_keep` API. Full-output, evaluation, expert, custom-loss, smoothing and past-cache paths retain the original forward.
+- Modified by Hygon: retain the two weighted masked losses while computing only the supervised suffix through Qwen's existing `logits_to_keep` API. This replacement targets the fixed Stage-1 VLM training path; it does not implement evaluation, expert-stage or full-output fallbacks.
 - The fixed upstream repository contains no root `NOTICE` file.

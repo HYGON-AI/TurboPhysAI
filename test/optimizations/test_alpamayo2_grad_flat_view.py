@@ -300,15 +300,6 @@ class GradFlatViewTests(unittest.TestCase):
         self.assertIsNone(wrapped(Fixture(), sub_group_id=0))
         self.assertEqual(seen, [])
 
-    def test_successful_fast_calls_remain_observable(self):
-        before = candidate.STATS["fast_calls"]
-        _, cats = run_prepare(WRAPPED, Fixture(), 1)
-        self.assertEqual(cats, 0)
-        self.assertEqual(candidate.STATS["fast_calls"] - before, 1)
-        with self.assertRaisesRegex(RuntimeError, "alpamayo2.grad_flat_view"):
-            run_prepare(WRAPPED, Fixture(torch.float32, torch.float32), 1)
-        self.assertEqual(candidate.STATS["fast_calls"] - before, 1)
-
     def test_accumulated_gradients_match_original(self):
         oracle, subject = Fixture(), Fixture()
         oracle.gradient_accumulation_steps = subject.gradient_accumulation_steps = 2

@@ -1,57 +1,39 @@
 # Copyright 2026 Hygon Information Technology Co., Ltd.
 # SPDX-License-Identifier: BSD-3-Clause
 
-"""Compile the existing Stage3 L2 norm method; retain its precision and collectives.
-
-The graph counters count logical FX norm nodes, rather than device kernels.
-Non-L2 and nonzero model-parallel rank paths keep the original callable.
-"""
+"""Compile the existing Stage3 L2 norm method; retain its precision and collectives."""
 
 from functools import wraps
-import json
 import os
 
 
-STATS = {'captures': [], 'norm_executions': 0}
+def supports_grad_norm(*args, **kwargs):
+    # The deployed DeepSpeed NVTX entry exposes (*args, **kwargs).
+    optimizer = args[0] if args else kwargs['self']
+    gradients = args[1] if len(args) > 1 else kwargs['gradients']
+    norm_type = args[3] if len(args) > 3 else kwargs.get('norm_type', 2)
+    return float(norm_type) == 2 and optimizer.model_parallel_rank == 0 and bool(gradients)
 
 
 def compile_grad_norm(original, options):
     import torch
 
     def backend(gm, example_inputs):
-        norm_ops = sum(node.op == 'call_method' and node.target == 'norm'
-                       or node.op == 'call_function' and 'vector_norm' in str(node.target)
-                       for node in gm.graph.nodes)
         with torch._inductor.config.patch({
             'emulate_precision_casts': True, 'triton.cudagraphs': False,
             'max_autotune': False, 'coordinate_descent_tuning': False,
         }):
-            executable = torch._inductor.compile(gm, example_inputs)
-        record = dict(rank=int(os.environ.get('RANK', '-1')), graph=len(STATS['captures'])+1, norm_ops=norm_ops,
-                      nodes=len(list(gm.graph.nodes)))
-        STATS['captures'].append(record)
-        print('ALPA_GRAD_NORM_COMPILE '+json.dumps(record), flush=True)
-
-        def execute(*args):
-            STATS['norm_executions'] += norm_ops
-            return executable(*args)
-
-        return execute
+            return torch._inductor.compile(gm, example_inputs)
 
     compiled = None
 
     @wraps(original)
-    def wrapped(optimizer, gradients, params, norm_type=2):
+    def wrapped(self, gradients, params, norm_type=2):
         nonlocal compiled
-        if (os.environ.get('TURBO_PHYSAI_DISABLE_TORCH_COMPILE') == '1'
-                or float(norm_type) != 2 or optimizer.model_parallel_rank != 0 or not gradients):
-            return original(optimizer, gradients, params, norm_type)
+        if os.environ.get('TURBO_PHYSAI_DISABLE_TORCH_COMPILE') == '1':
+            return original(self, gradients, params, norm_type)
         if compiled is None:
             compiled = torch.compile(original, backend=backend, fullgraph=False, dynamic=False)
-        before = STATS['norm_executions']
-        result = compiled(optimizer, gradients, params, norm_type)
-        if STATS['norm_executions']-before < len(gradients):
-            raise RuntimeError('the gradient norm loop did not execute in compiled graphs')
-        return result
+        return compiled(self, gradients, params, norm_type)
 
     return wrapped

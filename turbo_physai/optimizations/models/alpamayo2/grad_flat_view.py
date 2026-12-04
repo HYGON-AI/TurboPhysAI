@@ -2,13 +2,12 @@
 # Copyright 2026 Hygon Information Technology Co., Ltd.
 # SPDX-License-Identifier: Apache-2.0
 # Modified by Hygon.
+# Adapted from HYGON-AI/Deepspeed-das deepspeed/runtime/zero/stage3.py
+# at 0b8d6afe36f9d1e1c045449a3d16121aea4f69b3 (_prepare_fp32_grad_for_sub_group).
 
 """Use a contiguous BF16 gradient view before copying to the FP32 master."""
 
 from functools import wraps
-
-
-STATS = {"fast_calls": 0}
 
 
 def prepare_fp32_grad_wrapper(original, options):
@@ -50,6 +49,5 @@ def prepare_fp32_grad_wrapper(original, options):
                 if accelerator.on_accelerator(gradient):
                     gradient.record_stream(accelerator.current_stream())
         optimizer.averaged_gradients[sub_group_id] = None
-        STATS["fast_calls"] += 1
 
     return wrapped

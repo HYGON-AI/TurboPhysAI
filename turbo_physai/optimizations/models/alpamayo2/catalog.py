@@ -12,7 +12,6 @@ DATALOADER_PADDING_CROP = group(
         target="alpamayo2_sft.trainer.Alpamayo2SuperTrainer.get_train_dataloader",
         replacement="turbo_physai.optimizations.models.alpamayo2.padding_crop.train_dataloader_wrapper",
     ),
-    depends_on=("alpamayo2.loss_only_lm_head",),
 )
 
 FLASH_ATTENTION = group(
@@ -40,6 +39,7 @@ CHANNELS_LAST_VISION = group(
     wrap(
         target="torch.nn.modules.conv.Conv3d.forward",
         replacement="turbo_physai.optimizations.models.alpamayo2.channels_last.conv3d_forward_wrapper",
+        runtime_condition="turbo_physai.optimizations.models.alpamayo2.channels_last.is_patch_projection",
     ),
 )
 
@@ -84,6 +84,7 @@ GRAD_NORM_COMPILE = group(
     wrap(
         target="deepspeed.runtime.zero.stage3.DeepSpeedZeroOptimizer_Stage3.get_grad_norm_direct",
         replacement="turbo_physai.optimizations.models.alpamayo2.grad_norm_compile.compile_grad_norm",
+        runtime_condition="turbo_physai.optimizations.models.alpamayo2.grad_norm_compile.supports_grad_norm",
     ),
 )
 

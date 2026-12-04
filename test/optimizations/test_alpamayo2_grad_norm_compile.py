@@ -57,7 +57,29 @@ class OptimizerContext:
 
 
 @pytest.fixture(scope='module')
-def methods():
+def norm_graphs():
+    # Keep coverage instrumentation in tests, outside the production callable.
+    import torch._inductor
+    stats = {'captures': [], 'norm_executions': 0}
+    original_compile = torch._inductor.compile
+    patch = pytest.MonkeyPatch()
+    def compile_graph(gm, example_inputs):
+        norms = sum(node.op == 'call_method' and node.target == 'norm'
+                    or node.op == 'call_function' and 'vector_norm' in str(node.target)
+                    for node in gm.graph.nodes)
+        executable = original_compile(gm, example_inputs)
+        stats['captures'].append(norms)
+        def execute(*args):
+            stats['norm_executions'] += norms
+            return executable(*args)
+        return execute
+    patch.setattr(torch._inductor, 'compile', compile_graph)
+    yield stats
+    patch.undo()
+
+
+@pytest.fixture(scope='module')
+def methods(norm_graphs):
     torch.set_num_threads(1)
     original = reference_method()
     return original, candidate.compile_grad_norm(original, {})
@@ -69,11 +91,11 @@ def inputs():
     return grads, [SimpleNamespace(model_parallel=False) for _ in grads]
 
 
-def test_heavy_norm_computation_actually_runs_in_compiled_graph(methods):
+def test_heavy_norm_computation_actually_runs_in_compiled_graph(methods, norm_graphs):
     _, compiled = methods
     grads, params = inputs()
     compiled(OptimizerContext(), grads, params)
-    assert candidate.STATS['norm_executions'] >= len(grads)
+    assert norm_graphs['norm_executions'] >= len(grads)
 
 
 @pytest.mark.parametrize('kind', ['normal', 'zero', 'nan', 'inf'])
@@ -111,16 +133,16 @@ def test_three_clipped_adamw_updates_preserve_gradients_weights_and_states(metho
             torch.testing.assert_close(opt_a.state[a][key], opt_b.state[b][key], rtol=0, atol=0)
 
 
-def test_no_recompile_for_same_gradient_shapes(methods):
+def test_no_recompile_for_same_gradient_shapes(methods, norm_graphs):
     _, compiled = methods
     grads, params = inputs()
     compiled(OptimizerContext(), grads, params)
-    count = len(candidate.STATS['captures'])
+    count = len(norm_graphs['captures'])
     compiled(OptimizerContext(), grads, params)
-    assert len(candidate.STATS['captures']) == count
+    assert len(norm_graphs['captures']) == count
 
 
-def test_deployed_deepspeed_method_and_helper_functions(monkeypatch):
+def test_deployed_deepspeed_method_and_helper_functions(monkeypatch, norm_graphs):
     import deepspeed.runtime.zero.stage3 as stage3
 
     if stage3.get_accelerator().device_name() != 'cpu':
@@ -130,9 +152,9 @@ def test_deployed_deepspeed_method_and_helper_functions(monkeypatch):
     compiled = candidate.compile_grad_norm(original, {})
     grads, params = inputs()
     expected = original(OptimizerContext(), grads, params)
-    before = candidate.STATS['norm_executions']
+    before = norm_graphs['norm_executions']
     actual = compiled(OptimizerContext(), grads, params)
-    assert candidate.STATS['norm_executions']-before >= len(grads)
+    assert norm_graphs['norm_executions']-before >= len(grads)
     torch.testing.assert_close(actual, expected, rtol=1e-12, atol=1e-12)
 
 
@@ -189,7 +211,6 @@ def test_compile_resumes_after_env_cleared(monkeypatch):
         compile_calls.append(True)
 
         def execute(optimizer, gradients, params, norm_type):
-            candidate.STATS['norm_executions'] += len(gradients)
             return fn(optimizer, gradients, params, norm_type)
 
         return execute
@@ -216,7 +237,6 @@ def test_disable_torch_compile_bypasses_existing_compiled_wrapper(monkeypatch):
     def fake_compile(fn, **kwargs):
         def execute(optimizer, gradients, params, norm_type):
             compiled_calls.append(True)
-            candidate.STATS['norm_executions'] += len(gradients)
             return fn(optimizer, gradients, params, norm_type)
         return execute
 

@@ -42,8 +42,8 @@ def test_training_loader_crops_without_a_compute_loss_marker():
     torch.testing.assert_close(cropped["labels_mask"], labels[:, 128:])
 
 
-def test_loss_only_is_single_forward_target_and_crop_declares_dependency():
+def test_loss_only_is_single_forward_target_and_crop_is_independent():
     replacement, = catalog.LOSS_ONLY_LM_HEAD.replacements
     assert replacement.target == "alpamayo2_sft.models.trainable_alpamayo2_super.TrainableAlpamayo2Super.forward"
     assert replacement.runtime_condition is None
-    assert "alpamayo2.loss_only_lm_head" in catalog.DATALOADER_PADDING_CROP.definition.depends_on
+    assert not catalog.DATALOADER_PADDING_CROP.definition.depends_on
