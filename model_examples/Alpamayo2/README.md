@@ -84,31 +84,9 @@ git clone --branch alpamayo2-no-comm-overlap --single-branch \
 /usr/local/bin/python3 -m pip install --no-build-isolation /workspace/TurboPhysAI
 ```
 
-当前配置共启用 10 个优化组：LM-head 仅计算 loss 所需的后缀、按 128 对齐
-裁剪训练 padding、FlashAttention 2、non-blocking H2D、视觉卷积布局、BF16 通信、
-四区域 DeepCompile、梯度范数编译、梯度视图和避免重复参数 gather。
-
-本分支通过海光 DeepSpeed 的 ZeRO-3 编译后端，对 Embedding、视觉 Encoder、
-Qwen 文本主干和 LM head 启用四区域 `fullgraph=True` 编译，并保留非重入 checkpoint
-及 RNG 状态。参数 AllGather 和梯度 ReduceScatter 使用 DeepCompile 默认通信器。
-DeepCompile 扩展由 `/workspace/deepspeed` 中的海光 DeepSpeed 提供；Turbo 侧提供区域拆分、
-输入元数据准备及 Python 兼容处理。梯度范数编译继续独立使用普通 `torch.compile`。
-runtime 继续复用 `/workspace/alpamayo2-compile/` 下的 Inductor 与 Triton 缓存。
-当前配置未指定自定义 rocBLAS 选优库。
-
-padding 裁剪的短跑对照曾出现 loss 和梯度范数数值差异；尚未通过完整任务精度评测，
-不能据此认定最终精度一致。本分支已完成八卡短训和 checkpoint-20 恢复后第 21–25 步的续训功能验证；这些短训结果不代表完整训练稳定性或最终精度等价。
-
 ## 5. 数据集与权重
 
-模型权重和数据集需要 Hugging Face 访问权限。请先在[模型页面](https://huggingface.co/nvidia/Alpamayo2-Super)和[数据集页面](https://huggingface.co/datasets/nvidia/PhysicalAI-Autonomous-Vehicles)阅读并确认许可条款，并按页面要求申请访问权限。然后在容器内登录：
-
-```bash
-hf auth login
-hf auth whoami
-```
-
-登录时按提示输入 Hugging Face 访问令牌，不要将令牌写入命令、日志或文档。
+模型权重和数据集需要 Hugging Face 访问权限。请先在[模型页面](https://huggingface.co/nvidia/Alpamayo2-Super)和[数据集页面](https://huggingface.co/datasets/nvidia/PhysicalAI-Autonomous-Vehicles)阅读并确认许可条款，并按页面要求申请访问权限。
 
 ### 5.1 下载模型权重
 
