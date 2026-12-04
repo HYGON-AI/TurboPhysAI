@@ -111,6 +111,16 @@ The bundled `kernel/sparse_conv/include/prettyprint.h` file is registered separa
 | `turbo_physai/optimizations/models/alpamayo2/zero3_overlap.py` | `deepspeed/runtime/zero/stage3.py` | Modified |
 | `turbo_physai/optimizations/models/alpamayo2/grad_flat_view.py` | `deepspeed/runtime/zero/stage3.py` | Modified |
 
+### NVIDIA Alpamayo recipes
+
+- Repository: <https://github.com/NVlabs/alpamayo-recipes>
+- Fixed commit: `622f9d23ff9e4961ba8c6aac71367776cdf6b016`
+- License: Apache-2.0
+
+| Local file | Upstream file | HYGON modification |
+| --- | --- | --- |
+| `turbo_physai/optimizations/models/alpamayo2/loss_only_lm_head.py` | `recipes/alpamayo2_sft/models/trainable_alpamayo2_super.py` | Modified |
+
 The full Apache-2.0 text is in [third_party/licenses/Apache-2.0.txt](third_party/licenses/Apache-2.0.txt).
 
 ### LingBot-VLA-V2
@@ -218,11 +228,3 @@ All previously identified source files now have a direct upstream path and a fix
 ## Hygon modification notice
 
 Where Apache-2.0 source code was modified, the source file retains the upstream copyright and license notice, then adds Hygon copyright and `Modified by Hygon.`. The notice does not change the upstream license.
-
-## NVIDIA Alpamayo recipes: Stage-1 loss-only LM head
-
-- Local file: `turbo_physai/optimizations/models/alpamayo2/loss_only_lm_head.py`.
-- Upstream: <https://github.com/NVlabs/alpamayo-recipes> at `622f9d23ff9e4961ba8c6aac71367776cdf6b016`, `recipes/alpamayo2_sft/models/trainable_alpamayo2_super.py` (`TrainableAlpamayo2Super.forward`).
-- License: Apache-2.0; the full text is in [third_party/licenses/Apache-2.0.txt](third_party/licenses/Apache-2.0.txt).
-- Modified by Hygon: retain the two weighted masked losses while computing only the supervised suffix through Qwen's existing `logits_to_keep` API. This replacement targets the fixed Stage-1 VLM training path; it does not implement evaluation, expert-stage or full-output fallbacks.
-- The fixed upstream repository contains no root `NOTICE` file.
