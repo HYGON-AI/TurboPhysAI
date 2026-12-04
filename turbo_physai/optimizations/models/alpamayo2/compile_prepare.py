@@ -118,17 +118,17 @@ def _vendor_flash_varlen(*args, **kwargs):
 
 
 def flash_import_wrapper(original, options):
-    from .zero3_module_regions import disabled
+    from .compile_main import disabled
 
     @wraps(original)
     def wrapped(implementation=None, *args, **kwargs):
         result = original(implementation, *args, **kwargs)
-        if disabled():
+        if disabled() or implementation not in (None, "flash_attention_2"):
             return result
         from flash_attn import flash_attn_varlen_func
         (padded, varlen, pad, unpad), process_kwargs = result
         if varlen is not flash_attn_varlen_func:
-            return result
+            raise RuntimeError("four-region compile requires FA2 flash_attn.flash_attn_varlen_func")
         # Preserve signature-derived kwargs from the actual installed FA library.
         return (padded, _vendor_flash_varlen, pad, unpad), process_kwargs
     return wrapped
@@ -168,7 +168,7 @@ def text_region(model, hidden_states, attention_mask, position_ids, text_positio
         if deepstack_visual_embeds is not None and index < len(deepstack_visual_embeds):
             features = deepstack_visual_embeds[index].to(hidden_states.device, hidden_states.dtype)
             flat = hidden_states.flatten(0, 1)
-            updates = flat.index_select(0, visual_indices).clone() + features
+            updates = flat.index_select(0, visual_indices) + features
             hidden_states = flat.index_copy(0, visual_indices, updates).reshape(hidden_states.shape)
     return model.norm(hidden_states)
 
@@ -181,8 +181,7 @@ def vision_forward_wrapper(original, options):
             return original(model, hidden_states, grid_thw, **kwargs)
         metadata = prepare_vision_metadata(model, grid_thw, hidden_states.device,
                                            model._alpamayo_region_dtype)
-        with torch.profiler.record_function("ALPA_COMPILE/encoder"):
-            return region(model, hidden_states, metadata, **kwargs)
+        return region(model, hidden_states, metadata, **kwargs)
     return wrapped
 
 
@@ -220,9 +219,8 @@ def text_forward_wrapper(original, options):
         visual_indices = None
         if deepstack_visual_embeds is not None:
             visual_indices = visual_pos_masks.to(inputs_embeds.device).flatten().nonzero().flatten()
-        with torch.profiler.record_function("ALPA_COMPILE/qwen"):
-            result = region(model, inputs_embeds, mask, position_ids, text_positions,
-                cache_position, visual_indices, deepstack_visual_embeds, fa_metadata, **kwargs)
+        result = region(model, inputs_embeds, mask, position_ids, text_positions,
+            cache_position, visual_indices, deepstack_visual_embeds, fa_metadata, **kwargs)
         return BaseModelOutputWithPast(last_hidden_state=result, past_key_values=None)
     return wrapped
 

@@ -108,7 +108,7 @@ The bundled `kernel/sparse_conv/include/prettyprint.h` file is registered separa
 
 | Local file | Upstream file | HYGON modification |
 | --- | --- | --- |
-| `turbo_physai/optimizations/models/alpamayo2/deepspeed_compat.py` | `deepspeed/compile/patch_fake_tensor.py`; `deepspeed/compile/list_schedule.py` | Modified |
+| `turbo_physai/optimizations/models/alpamayo2/compile_compat.py` | `deepspeed/compile/patch_fake_tensor.py`; `deepspeed/compile/list_schedule.py` | Modified |
 | `turbo_physai/optimizations/models/alpamayo2/grad_flat_view.py` | `deepspeed/runtime/zero/stage3.py` | Modified |
 
 ### HuggingFace Transformers
@@ -119,7 +119,7 @@ The bundled `kernel/sparse_conv/include/prettyprint.h` file is registered separa
 
 | Local file | Upstream file | HYGON modification |
 | --- | --- | --- |
-| `turbo_physai/optimizations/models/alpamayo2/qwen_regions.py` | `src/transformers/models/qwen3_vl/modeling_qwen3_vl.py` | Modified |
+| `turbo_physai/optimizations/models/alpamayo2/compile_prepare.py` | `src/transformers/models/qwen3_vl/modeling_qwen3_vl.py` | Modified |
 
 ### NVIDIA Alpamayo recipes
 
@@ -129,7 +129,7 @@ The bundled `kernel/sparse_conv/include/prettyprint.h` file is registered separa
 
 | Local file | Upstream file | HYGON modification |
 | --- | --- | --- |
-| `turbo_physai/optimizations/models/alpamayo2/loss_only_lm_head.py` | `recipes/alpamayo2_sft/models/trainable_alpamayo2_super.py` | Modified |
+| `turbo_physai/optimizations/models/alpamayo2/lm_head_skip_prefix.py` | `recipes/alpamayo2_sft/models/trainable_alpamayo2_super.py` | Modified |
 
 The full Apache-2.0 text is in [third_party/licenses/Apache-2.0.txt](third_party/licenses/Apache-2.0.txt).
 

@@ -10,13 +10,13 @@ from importlib import import_module
 _ACTIVE = False
 
 def _active():
-    from .zero3_module_regions import disabled
+    from .compile_main import disabled
     return _ACTIVE and not disabled()
 
 def activate_fake_compat_wrapper(original, options):
     @wraps(original)
     def wrapped():
-        from .zero3_module_regions import disabled
+        from .compile_main import disabled
         if disabled():
             return original()
         global _ACTIVE
@@ -56,10 +56,7 @@ def tensor_match_wrapper(original, options):
                 code = f'DeepCompile ZeRO-3 semantic parameter ds_id={expected[-2]} shape={expected[-1]}'
                 manager = self.get_guard_manager(guard)
                 verbose = ds.get_verbose_code_parts(code, guard)
-                try:
-                    manager.add_lambda_guard(matches, verbose, guard.user_stack)
-                except TypeError:
-                    manager.add_lambda_guard(matches, verbose)
+                manager.add_lambda_guard(matches, verbose, guard.user_stack)
                 return
         return original(self, guard, value)
     return wrapped
@@ -92,7 +89,7 @@ def node_requirements(target_node, scheduled):
 def node_requirements_wrapper(original, options):
     @wraps(original)
     def wrapped(target_node, scheduled):
-        from .zero3_module_regions import disabled
+        from .compile_main import disabled
         if disabled():
             return original(target_node, scheduled)
         return node_requirements(target_node,scheduled)

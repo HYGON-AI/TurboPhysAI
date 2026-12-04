@@ -57,73 +57,73 @@ ZERO3_MODULE_COMPILE = group(
     "alpamayo2.zero3_module_compile",
     wrap(
         target='deepspeed.compile.patch_fake_tensor.patch_fake_tensor',
-        replacement='turbo_physai.optimizations.models.alpamayo2.deepspeed_compat.activate_fake_compat_wrapper',
+        replacement='turbo_physai.optimizations.models.alpamayo2.compile_compat.activate_fake_compat_wrapper',
         aliases=('deepspeed.compile.init_z3.patch_fake_tensor',),
     ),
     wrap(
         target='torch._dynamo.variables.builder.wrap_to_fake_tensor_and_record',
-        replacement='turbo_physai.optimizations.models.alpamayo2.deepspeed_compat.fake_record_wrapper',
+        replacement='turbo_physai.optimizations.models.alpamayo2.compile_compat.fake_record_wrapper',
     ),
     wrap(
         target='torch._dynamo.guards.GuardBuilder.TENSOR_MATCH',
-        replacement='turbo_physai.optimizations.models.alpamayo2.deepspeed_compat.tensor_match_wrapper',
+        replacement='turbo_physai.optimizations.models.alpamayo2.compile_compat.tensor_match_wrapper',
     ),
     wrap(
         target='torch._subclasses.fake_tensor.FakeTensorMode.from_tensor',
-        replacement='turbo_physai.optimizations.models.alpamayo2.deepspeed_compat.fake_from_tensor_wrapper',
+        replacement='turbo_physai.optimizations.models.alpamayo2.compile_compat.fake_from_tensor_wrapper',
     ),
     wrap(
         target='deepspeed.compile.list_schedule.get_node_requirements',
-        replacement='turbo_physai.optimizations.models.alpamayo2.deepspeed_compat.node_requirements_wrapper',
+        replacement='turbo_physai.optimizations.models.alpamayo2.compile_compat.node_requirements_wrapper',
     ),
     wrap(
         target="torch._inductor.codegen.triton.TritonKernel.codegen_kernel",
-        replacement="turbo_physai.optimizations.models.alpamayo2.zero3_module_regions.reduction_codegen_wrapper",
+        replacement="turbo_physai.optimizations.models.alpamayo2.compile_main.reduction_codegen_wrapper",
     ),
     wrap(
         target="deepspeed.compile.init_z3._allow_dynamo_dynamic_parameter_shapes_for_z3",
-        replacement="turbo_physai.optimizations.models.alpamayo2.zero3_module_regions.static_parameter_policy_wrapper",
+        replacement="turbo_physai.optimizations.models.alpamayo2.compile_main.static_parameter_policy_wrapper",
     ),
     wrap(
         target="deepspeed.runtime.config.DeepSpeedConfig.__init__",
-        replacement="turbo_physai.optimizations.models.alpamayo2.zero3_module_regions.deepspeed_config_wrapper",
+        replacement="turbo_physai.optimizations.models.alpamayo2.compile_main.deepspeed_config_wrapper",
     ),
     wrap(
         target="accelerate.accelerator.Accelerator._prepare_deepspeed",
-        replacement="turbo_physai.optimizations.models.alpamayo2.zero3_module_regions.accelerator_prepare_wrapper",
+        replacement="turbo_physai.optimizations.models.alpamayo2.compile_main.accelerator_prepare_wrapper",
     ),
     wrap(
         target="alpamayo2_sft.models.trainable_alpamayo2_super.TrainableAlpamayo2Super.compile",
-        replacement="turbo_physai.optimizations.models.alpamayo2.zero3_module_regions.root_compile_wrapper",
+        replacement="turbo_physai.optimizations.models.alpamayo2.compile_main.root_compile_wrapper",
     ),
     wrap(
         target="deepspeed.runtime.engine.DeepSpeedEngine.forward",
-        replacement="turbo_physai.optimizations.models.alpamayo2.zero3_module_regions.engine_forward_wrapper",
+        replacement="turbo_physai.optimizations.models.alpamayo2.compile_main.engine_forward_wrapper",
     ),
     wrap(
         target="transformers.models.qwen3_vl.modeling_qwen3_vl.Qwen3VLVisionModel.forward",
-        replacement="turbo_physai.optimizations.models.alpamayo2.qwen_regions.vision_forward_wrapper",
+        replacement="turbo_physai.optimizations.models.alpamayo2.compile_prepare.vision_forward_wrapper",
     ),
     wrap(
         target="transformers.models.qwen3_vl.modeling_qwen3_vl.Qwen3VLTextModel.forward",
-        replacement="turbo_physai.optimizations.models.alpamayo2.qwen_regions.text_forward_wrapper",
+        replacement="turbo_physai.optimizations.models.alpamayo2.compile_prepare.text_forward_wrapper",
     ),
     wrap(
         target="transformers.modeling_flash_attention_utils.lazy_import_flash_attention",
-        replacement="turbo_physai.optimizations.models.alpamayo2.qwen_regions.flash_import_wrapper",
+        replacement="turbo_physai.optimizations.models.alpamayo2.compile_prepare.flash_import_wrapper",
     ),
     wrap(
         target="transformers.modeling_flash_attention_utils._flash_attention_forward",
         aliases=("transformers.integrations.flash_attention._flash_attention_forward",),
-        replacement="turbo_physai.optimizations.models.alpamayo2.qwen_regions.flash_metadata_wrapper",
+        replacement="turbo_physai.optimizations.models.alpamayo2.compile_prepare.flash_metadata_wrapper",
     ),
     wrap(
         target="torch.nn.modules.sparse.Embedding.forward",
-        replacement="turbo_physai.optimizations.models.alpamayo2.qwen_regions.parameter_forward_wrapper",
+        replacement="turbo_physai.optimizations.models.alpamayo2.compile_prepare.parameter_forward_wrapper",
     ),
     wrap(
         target="torch.nn.modules.linear.Linear.forward",
-        replacement="turbo_physai.optimizations.models.alpamayo2.qwen_regions.parameter_forward_wrapper",
+        replacement="turbo_physai.optimizations.models.alpamayo2.compile_prepare.parameter_forward_wrapper",
     ),
     depends_on=("alpamayo2.flash_attention",),
 )
@@ -133,7 +133,7 @@ LOSS_ONLY_LM_HEAD = group(
     "alpamayo2.loss_only_lm_head",
     wrap(
         target="alpamayo2_sft.models.trainable_alpamayo2_super.TrainableAlpamayo2Super.forward",
-        replacement="turbo_physai.optimizations.models.alpamayo2.loss_only_lm_head.forward_wrapper",
+        replacement="turbo_physai.optimizations.models.alpamayo2.lm_head_skip_prefix.forward_wrapper",
     ),
 )
 
@@ -142,8 +142,8 @@ GRAD_NORM_COMPILE = group(
     "alpamayo2.grad_norm_compile",
     wrap(
         target="deepspeed.runtime.zero.stage3.DeepSpeedZeroOptimizer_Stage3.get_grad_norm_direct",
-        replacement="turbo_physai.optimizations.models.alpamayo2.grad_norm_compile.compile_grad_norm",
-        runtime_condition="turbo_physai.optimizations.models.alpamayo2.grad_norm_compile.supports_grad_norm",
+        replacement="turbo_physai.optimizations.models.alpamayo2.compile_grad_norm.compile_grad_norm",
+        runtime_condition="turbo_physai.optimizations.models.alpamayo2.compile_grad_norm.supports_grad_norm",
     ),
 )
 
