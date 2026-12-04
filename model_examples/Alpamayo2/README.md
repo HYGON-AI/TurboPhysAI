@@ -64,7 +64,7 @@ cd /workspace
 
 source /opt/dtk/env.sh
 /usr/local/bin/python3 -m pip install --no-deps hjson msgpack py-cpuinfo
-/usr/local/bin/python3 -m pip install --target=/workspace/deepspeed --no-deps --only-binary=:all: \
+/usr/local/bin/python3 -m pip install --no-deps --only-binary=:all: \
   --index-url https://pypi.sourcefind.cn/nightly/dtk2610/+simple/ \
   'deepspeed==0.19.7+dtk2610.torch2130.2611241241.g0b8d6a'
 
@@ -72,6 +72,8 @@ source /opt/dtk/env.sh
   -e /workspace/alpamayo-recipes/src \
   -e /workspace/alpamayo-recipes/recipes/alpamayo2_sft
 ```
+
+DeepSpeed 安装到上述 Python 的默认 `site-packages` 目录；`--no-deps` 保留镜像中的 Torch 和已有依赖。模型和 recipes 已通过 editable 方式安装，无需额外设置 `PYTHONPATH`。
 
 ## 4. 获取并安装 TurboPhysAI
 
@@ -127,7 +129,6 @@ cd /workspace/alpamayo-recipes
 ```text
 /workspace/
 ├── TurboPhysAI/                                      # TurboPhysAI 框架、Alpamayo2 优化代码和配置
-├── deepspeed/                                        # 海光版 DeepSpeed 的独立安装目录
 ├── alpamayo2/                                        # Alpamayo2 模型源码
 ├── alpamayo-recipes/                                 # 官方训练配方、训练入口和数据下载工具
 ├── alpamayo2-super/                                  # 预训练权重、模型配置及 tokenizer/processor 文件
@@ -167,8 +168,6 @@ RESUME_CHECKPOINT=null
 
 source /opt/dtk/env.sh
 export OMP_NUM_THREADS=4
-# 固定使用 workspace 中的海光版 DeepSpeed，覆盖旧 PYTHONPATH
-export PYTHONPATH="/workspace/deepspeed:/workspace/alpamayo2/src:/workspace/alpamayo-recipes/recipes"
 export HIP_VISIBLE_DEVICES=0,1,2,3,4,5,6,7
 export LD_LIBRARY_PATH="/opt/hyhal/lib:${LD_LIBRARY_PATH:-}"
 
