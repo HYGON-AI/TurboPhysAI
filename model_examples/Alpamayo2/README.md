@@ -140,22 +140,35 @@ cd /workspace/alpamayo-recipes
 
 ## 6. 单节点八卡 Stage 1 训练
 
+| 变量 / 参数 | 默认值 / 路径 | 用途 |
+| --- | --- | --- |
+| `MODEL_DIR` | `/workspace/alpamayo2-super` | 初始模型权重目录 |
+| `PAI_DIR` | `/workspace/PhysicalAI-Autonomous-Vehicles-stage1-7cam` | 数据集目录 |
+| `NUM_WORKERS` | `2` | 每个训练进程的 DataLoader worker 数 |
+| `GRADIENT_ACCUMULATION_STEPS` | `1` | 梯度累积次数 |
+| `MAX_STEPS` | `100000` | 目标总步数，包含续训前已完成的步数 |
+| `SAVE_STEPS` | `500` | 每隔多少个优化器更新步保存一次完整 checkpoint |
+| `RESUME_CHECKPOINT` | `null` | 从头训练；续训时改为已有完整 checkpoint 目录的绝对路径 |
+| `OMP_NUM_THREADS` | `4` | 每个训练进程的 CPU 线程数 |
+| `HIP_VISIBLE_DEVICES` | `0,1,2,3,4,5,6,7` | 参与训练的八张 HCU |
+| DTK 环境脚本 | `/opt/dtk/env.sh` | 加载海光 DTK 环境 |
+| `LD_LIBRARY_PATH` | 在原值前添加 `/opt/hyhal/lib` | 海光动态库搜索路径 |
+| `data.*.chunk_ids` | `0-1` | 训练和验证均使用 chunk 0 |
+| `trainer.deepspeed` | `configs/deepspeed/zero3.json` | 相对训练配方目录的 ZeRO-3 配置 |
+| `--optimization-config` | [optimization.yaml](../../turbo_physai/optimizations/models/alpamayo2/configs/optimization.yaml) | Turbo 优化配置 |
+| `--runtime-config` | [runtime.yaml](../../turbo_physai/optimizations/models/alpamayo2/configs/runtime.yaml) | 运行环境、NUMA 及编译缓存配置 |
+| `OUTPUT_DIR` | `/workspace/outputs/alpamayo2-stage1-${STAMP}` | 本次运行输出目录；`STAMP` 为启动时间戳 |
+| checkpoint 目录 | `$OUTPUT_DIR/checkpoint-<step>/` | 保存模型权重和完整续训状态 |
+| `LOG_FILE` | `/workspace/logs/alpamayo2-stage1-${STAMP}.log` | 本次训练日志 |
+
 ```bash
-# 模型权重目录与数据集目录
 export MODEL_DIR=/workspace/alpamayo2-super
 export PAI_DIR=/workspace/PhysicalAI-Autonomous-Vehicles-stage1-7cam
-# 每个训练进程的 DataLoader worker 数
 NUM_WORKERS=2
-# 梯度累积次数，默认 1
 GRADIENT_ACCUMULATION_STEPS=1
-# 目标总训练步数；续训时也表示包含已完成步数的总数
 MAX_STEPS=100000
-# 每隔多少个优化器更新步保存一次完整 checkpoint
 SAVE_STEPS=500
-# 从头训练保留 null；续训时改成已有 checkpoint 目录的完整路径
 RESUME_CHECKPOINT=null
-# 续训示例：将原运行时间戳替换为实际值，并使用上面相同的启动命令
-# RESUME_CHECKPOINT="/workspace/outputs/alpamayo2-stage1-YYYYMMDD_HHMMSS/checkpoint-500"
 
 source /opt/dtk/env.sh
 export OMP_NUM_THREADS=4
