@@ -274,8 +274,12 @@ def accelerator_prepare_wrapper(original, options):
 def engine_forward_wrapper(original, options):
     @wraps(original)
     def wrapped(engine, *args, **kwargs):
-        result = original(engine, *args, **kwargs)
         state = getattr(engine.module, "_alpamayo_compile_state", None)
+        if state is not None and not state.coverage_checked:
+            from deepspeed.compile.backend import init_schedule
+            # Checkpoint loading restores global_steps after Accelerator.prepare.
+            init_schedule([(engine.global_steps, [state.zero3_pass])])
+        result = original(engine, *args, **kwargs)
         if state is not None:
             state.check_forward_coverage()
         return result
