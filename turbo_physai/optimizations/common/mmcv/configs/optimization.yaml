@@ -16,5 +16,6 @@ optimization_groups:
   trust:
     source_hashes: {}
     ast_hashes: {}
+  accuracy_only: false
 optimization_modules:
 - turbo_physai.optimizations.common.mmcv.catalog

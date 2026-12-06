@@ -16,6 +16,7 @@ optimization_groups:
   trust:
     source_hashes: {}
     ast_hashes: {}
+  accuracy_only: false
 - id: mmdet3d.gaussian
   enabled: true
   options: {}
@@ -26,6 +27,7 @@ optimization_groups:
     ast_hashes:
       mmdet3d.core.utils.gaussian.gaussian_2d:
       - ast-v1:106c345f0242b3d882d1eaa4a22679553083fa3d48fdbeaf93b0aa62286e2e73
+  accuracy_only: false
 - id: mmdet3d.bev_pool
   enabled: true
   options: {}
@@ -36,6 +38,7 @@ optimization_groups:
     ast_hashes:
       mmdet3d.ops.bev_pool.bev_pool.bev_pool:
       - ast-v1:4aa808a8271184f0788874638503999212feb953f790302992186cc2650fd445
+  accuracy_only: false
 - id: mmdet3d.quick_cumsum
   enabled: true
   options: {}
@@ -50,6 +53,7 @@ optimization_groups:
       - ast-v1:93d46b732c6f1eec4d522d8e257a2f678a78831eb2622b9ed5214d229be40400
       mmdet3d.ops.bev_pool.bev_pool.QuickCumsum.backward:
       - ast-v1:bd2a8b1bd1f8b0ab63919246247d008fe36db34f9436dbced27dce6180092d08
+  accuracy_only: false
 - id: mmdet3d.voxelization
   enabled: true
   options: {}
@@ -60,6 +64,7 @@ optimization_groups:
     ast_hashes:
       mmdet3d.ops.voxel.voxelize._Voxelization.forward:
       - ast-v1:96684f4902cda9fa4fbee955b7f8e9688b046a27c93a942d7245f6694e299d33
+  accuracy_only: false
 - id: mmdet3d.canonical_indice_pairs
   enabled: true
   options: {}
@@ -70,6 +75,7 @@ optimization_groups:
     ast_hashes:
       mmdet3d.ops.spconv.ops.get_indice_pairs:
       - ast-v1:fb9ffd3d6f6a940206d9ffb83321744da7c823e19319c3bcdec634e0dfc21f9b
+  accuracy_only: false
 - id: mmdet3d.sparse_tensor
   enabled: true
   options: {}
@@ -80,6 +86,7 @@ optimization_groups:
     ast_hashes:
       mmdet3d.ops.spconv.structure.SparseConvTensor.sparity:
       - ast-v1:2cf48f4777efa3f5792280628da885a82ec55f83eaffdc4bf8f0ec3ed0aff3b0
+  accuracy_only: false
 optimization_modules:
 - turbo_physai.optimizations.common.mmcv.catalog
 - turbo_physai.optimizations.common.mmdet3d.catalog

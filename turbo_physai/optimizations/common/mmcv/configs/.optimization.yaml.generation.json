@@ -4,7 +4,7 @@
   "model_commit": "326653dc06e0938edf1aae7d01efcd158ba83de5",
   "config": {
     "path": "optimization.yaml",
-    "sha256": "fdd35f3a9a1d7b1801bf6a134b93b6fe31c63346da49a4630e77d592f2c64a2b"
+    "sha256": "49f559eaeb3057ccd3526281d1a0948854e1d5ef645872e8e182332406e8caa4"
   },
   "inputs": [
     {
@@ -17,7 +17,7 @@
       "role": "catalog",
       "base": "package",
       "path": "optimizations/common/mmcv/catalog.py",
-      "sha256": "c77898cab07030b1fb23ba9eec264ab51de92b09c26d938f3cf07c8b1058bbe3"
+      "sha256": "0d8f1e3f32d6a5dc66d5284f2a5a2831a6a9a7757b882f8356a3adcd0e1a9e42"
     }
   ]
 }

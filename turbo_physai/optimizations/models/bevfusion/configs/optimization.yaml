@@ -19,6 +19,7 @@ optimization_groups:
   trust:
     source_hashes: {}
     ast_hashes: {}
+  accuracy_only: false
 - id: mmdet3d.gaussian
   enabled: true
   options: {}
@@ -29,6 +30,7 @@ optimization_groups:
     ast_hashes:
       mmdet3d.core.utils.gaussian.gaussian_2d:
       - ast-v1:106c345f0242b3d882d1eaa4a22679553083fa3d48fdbeaf93b0aa62286e2e73
+  accuracy_only: false
 - id: mmdet3d.bev_pool
   enabled: true
   options: {}
@@ -39,6 +41,7 @@ optimization_groups:
     ast_hashes:
       mmdet3d.ops.bev_pool.bev_pool.bev_pool:
       - ast-v1:4aa808a8271184f0788874638503999212feb953f790302992186cc2650fd445
+  accuracy_only: false
 - id: mmdet3d.quick_cumsum
   enabled: true
   options: {}
@@ -53,6 +56,7 @@ optimization_groups:
       - ast-v1:93d46b732c6f1eec4d522d8e257a2f678a78831eb2622b9ed5214d229be40400
       mmdet3d.ops.bev_pool.bev_pool.QuickCumsum.backward:
       - ast-v1:bd2a8b1bd1f8b0ab63919246247d008fe36db34f9436dbced27dce6180092d08
+  accuracy_only: false
 - id: mmdet3d.voxelization
   enabled: true
   options: {}
@@ -63,6 +67,7 @@ optimization_groups:
     ast_hashes:
       mmdet3d.ops.voxel.voxelize._Voxelization.forward:
       - ast-v1:96684f4902cda9fa4fbee955b7f8e9688b046a27c93a942d7245f6694e299d33
+  accuracy_only: false
 - id: mmdet3d.canonical_indice_pairs
   enabled: true
   options: {}
@@ -73,6 +78,7 @@ optimization_groups:
     ast_hashes:
       mmdet3d.ops.spconv.ops.get_indice_pairs:
       - ast-v1:fb9ffd3d6f6a940206d9ffb83321744da7c823e19319c3bcdec634e0dfc21f9b
+  accuracy_only: false
 - id: mmdet3d.sparse_tensor
   enabled: true
   options: {}
@@ -83,12 +89,14 @@ optimization_groups:
     ast_hashes:
       mmdet3d.ops.spconv.structure.SparseConvTensor.sparity:
       - ast-v1:2cf48f4777efa3f5792280628da885a82ec55f83eaffdc4bf8f0ec3ed0aff3b0
+  accuracy_only: false
 - id: bevfusion.import_compatibility
   enabled: true
   options: {}
   trust:
     source_hashes: {}
     ast_hashes: {}
+  accuracy_only: false
 - id: bevfusion.backbone
   enabled: true
   options: {}
@@ -103,6 +111,7 @@ optimization_groups:
       - ast-v1:be51264303d9c26942806bb79c6437a681142eec99e8a20a8df574e88a3abc20
       mmdet3d.models.fusion_models.bevfusion.BEVFusion.extract_features:
       - ast-v1:51733451b6d5ae28416e40c2c4bfac89435737a36104fd8c2fece00343986573
+  accuracy_only: false
 - id: bevfusion.loss_reduction
   enabled: true
   options: {}
@@ -113,6 +122,7 @@ optimization_groups:
     ast_hashes:
       mmdet3d.models.fusion_models.base.Base3DFusionModel._parse_losses:
       - ast-v1:e604b0fdf88c6458de5b4d861a520fb6fb2f878f4237bf8c0fc225e3f352a4a5
+  accuracy_only: false
 - id: bevfusion.training
   enabled: true
   options:
@@ -131,6 +141,7 @@ optimization_groups:
       - ast-v1:b1e7df6eca71976ac570963e0ee3419fa294faa6501a9c9321613779442bf2a7
       mmcv.parallel.distributed.MMDistributedDataParallel._run_ddp_forward:
       - ast-v1:7d601b5fefa14e6288d8b597d1b68043025af1567dc704226bdd24c17faab5d9
+  accuracy_only: false
 - id: bevfusion.gaussian
   enabled: true
   options: {}
@@ -145,6 +156,7 @@ optimization_groups:
       - ast-v1:b9d160bf97f087574f5f29a784b219e0623e337ca64668b7b7f368ea331c12c4
       mmdet3d.core.utils.gaussian.gaussian_radius:
       - ast-v1:bc329e3ccd9aa76dcb1db9f8a10c0e7ba2972355bb696c4eb0eb7ea71e815457
+  accuracy_only: false
 - id: bevfusion.depth_factorization
   enabled: true
   options: {}
@@ -167,6 +179,7 @@ optimization_groups:
       - ast-v1:a841ee27f6e29185cb508f4c0543ee43fa823d4e2e2d92a4aea1a446388e61ff
       mmdet3d.models.vtransforms.base.BaseTransform.bev_pool:
       - ast-v1:f28bb5f5942e70bd6f9e03c51aa500f0ea0c8e3e2a40242222199ef3ecec9176
+  accuracy_only: false
 - id: bevfusion.bev_geometry
   enabled: true
   options: {}
@@ -177,6 +190,7 @@ optimization_groups:
     ast_hashes:
       mmdet3d.models.vtransforms.base.BaseTransform.get_geometry:
       - ast-v1:0d4b792ea4ba2c316a703d34e9cb7bd2ce9fdf098d46f6d9aba0f7e681857a47
+  accuracy_only: false
 - id: bevfusion.hungarian_transfer
   enabled: true
   options: {}
@@ -203,6 +217,7 @@ optimization_groups:
       - ast-v1:6461880dc17f879bfe337b6c5c80fa534e7568c11e740134708cb50f81b6d756
       mmdet3d.core.bbox.assigners.hungarian_assigner.HungarianAssigner3D.assign:
       - ast-v1:39f631aa6c16f05cc7a2cd7368b6bbae4b61ebf50d4fdbc152ab14f966a44455
+  accuracy_only: false
 - id: bevfusion.transfusion_bbox_coder
   enabled: true
   options: {}
@@ -217,6 +232,7 @@ optimization_groups:
       - ast-v1:b0bcd902de7f7feff79eb6ec3621590f1b6f9cee848b76a11f7fe36c5bb965d2
       mmdet.core.bbox.builder.build_bbox_coder:
       - ast-v1:1f8c8cb77de9fdd409fab14f832d7f3362e6ca8971f3124759eb4e91d62a5fbe
+  accuracy_only: false
 - id: bevfusion.compile.sparse_encoder
   enabled: true
   options:
@@ -228,6 +244,7 @@ optimization_groups:
     ast_hashes:
       mmdet3d.models.backbones.sparse_encoder.SparseEncoder:
       - ast-v1:743a8310d01c5c628dc2f73882eb26516138e51ef1d3777ab7fc2bacf2e0d6d7
+  accuracy_only: false
 - id: bevfusion.compile.camera
   enabled: true
   options:
@@ -239,6 +256,7 @@ optimization_groups:
     ast_hashes:
       mmdet3d.models.necks.generalized_lss.GeneralizedLSSFPN:
       - ast-v1:cb68aa94ef97b47b0f9311bf06064a3a45d2343b1340eb470b964a37a46da226
+  accuracy_only: false
 - id: bevfusion.compile.fuser
   enabled: true
   options:
@@ -250,6 +268,7 @@ optimization_groups:
     ast_hashes:
       mmdet3d.models.fusers.conv.ConvFuser:
       - ast-v1:d1cb9e94e6923e25088d73121773776232b69e5e8f21af3272fa2926ff0ce95d
+  accuracy_only: false
 - id: bevfusion.compile.depth_transform
   enabled: true
   options:
@@ -261,6 +280,7 @@ optimization_groups:
     ast_hashes:
       mmdet3d.models.vtransforms.depth_lss.DepthLSSTransform:
       - ast-v1:e3eee89770a6ce5c2abe16c1713fb1c383b4cb6dd06423d4e301791adbf086c2
+  accuracy_only: false
 - id: bevfusion.compile.transfusion
   enabled: true
   options:
@@ -280,6 +300,7 @@ optimization_groups:
       - ast-v1:0562ff1652f16c86f935ec20f417bb1aefe3dc2b70978bb3b9b48776fcb2d69a
       mmdet3d.models.utils.transformer.FFN.forward:
       - ast-v1:c042ec86d1c4f8540a7bb92f4d7ae216f92a4f18570518e8067e782a0a1aa80c
+  accuracy_only: false
 optimization_modules:
 - turbo_physai.optimizations.common.mmcv.catalog
 - turbo_physai.optimizations.common.mmdet3d.catalog
