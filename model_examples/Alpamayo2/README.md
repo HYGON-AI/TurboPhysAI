@@ -73,8 +73,6 @@ source /opt/dtk/env.sh
   -e /workspace/alpamayo-recipes/recipes/alpamayo2_sft
 ```
 
-DeepSpeed 安装到上述 Python 的默认 `site-packages` 目录；`--no-deps` 保留镜像中的 Torch 和已有依赖。模型和 recipes 已通过 editable 方式安装，无需额外设置 `PYTHONPATH`。
-
 ## 4. 获取并安装 TurboPhysAI
 
 继续使用容器内的 `/usr/local/bin/python3` 执行：
