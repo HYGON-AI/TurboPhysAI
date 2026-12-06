@@ -125,7 +125,6 @@ The complete PyTorch v2.7.1 license text is in [third_party/licenses/PyTorch-BSD
 | `kernel/deformable_aggregation/DeformableAggregation.cu` | `projects/mmdet3d_plugin/ops/src/deformable_aggregation_cuda.cu` | Modified |
 | `model_examples/Sparse4D/run.sh` | `tools/dist_train.sh` | Modified |
 | `model_examples/Sparse4D/sparse4dv4_bs18.py` | `projects/configs/sparse4dv3_temporal_r50_1x8_bs6_256x704.py` | Modified |
-| `turbo_physai/optimizations/models/sparse4d/blocks.py` | `projects/mmdet3d_plugin/models/blocks.py` | Modified |
 | `turbo_physai/optimizations/models/sparse4d/channels_last.py` | `projects/mmdet3d_plugin/models/sparse4d.py`; `projects/mmdet3d_plugin/ops/__init__.py` | Modified |
 | `turbo_physai/optimizations/models/sparse4d/detection3d_blocks.py` | `projects/mmdet3d_plugin/models/detection3d/detection3d_blocks.py` | Modified |
 | `turbo_physai/optimizations/models/sparse4d/grid_mask.py` | `projects/mmdet3d_plugin/models/grid_mask.py` | Modified |

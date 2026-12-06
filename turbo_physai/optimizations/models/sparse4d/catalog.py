@@ -150,7 +150,6 @@ DETECTION3D_TARGET_COMPILE = group(
         )
         for method in (
             "_encode_flat",
-            "encode_reg_target_fix",
             "_compute_cls_diff",
             "_box_cost_flat",
             "_assign_and_scatter",
@@ -199,22 +198,22 @@ INSTANCE_BANK_H2D = group(
     ),
 )
 
-# Compile the image backbone (ResNet) and neck (FPN) as whole modules.
+# Track both module call methods so the engine can apply and restore them.
 COMPILE_BACKBONE = group(
     "sparse4d.compile",
-    wrap(
-        target="mmdet.models.backbones.resnet.ResNet",
-        aliases=("mmdet.models.backbones.ResNet",),
-        replacement=(
-            "turbo_physai.optimizations.models.sparse4d.compile.compile_class_wrapper"
-        ),
-    ),
-    wrap(
-        target="mmdet.models.necks.fpn.FPN",
-        aliases=("mmdet.models.necks.FPN", "mmdet.models.FPN"),
-        replacement=(
-            "turbo_physai.optimizations.models.sparse4d.compile.compile_class_wrapper"
-        ),
+    *(
+        wrap(
+            target=f"{target}.{method}",
+            aliases=tuple(f"{alias}.{method}" for alias in aliases),
+            replacement=(
+                "turbo_physai.optimizations.models.sparse4d.compile.compile_call_wrapper"
+            ),
+        )
+        for target, aliases in (
+            ("mmdet.models.backbones.resnet.ResNet", ("mmdet.models.backbones.ResNet",)),
+            ("mmdet.models.necks.fpn.FPN", ("mmdet.models.necks.FPN", "mmdet.models.FPN")),
+        )
+        for method in ("__call__", "_call_impl")
     ),
     wrap(
         target="projects.mmdet3d_plugin.models.blocks.AsymmetricFFN.forward",

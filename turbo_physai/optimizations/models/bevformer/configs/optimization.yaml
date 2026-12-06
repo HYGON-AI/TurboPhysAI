@@ -19,6 +19,7 @@ optimization_groups:
   trust:
     source_hashes: {}
     ast_hashes: {}
+  accuracy_only: false
 - id: bevformer.mdc
   enabled: true
   options: {}
@@ -41,6 +42,7 @@ optimization_groups:
       - ast-v1:6f1b94e6e2a22b097cf8c22fd3048bcb1bbc5786582e5aec253e90c82e03fed6
       projects.mmdet3d_plugin.bevformer.detectors.bevformer.BEVFormer.extract_img_feat:
       - ast-v1:da75ffd854c6edecd1a233c00239d4a835092364b284c91398eb99d078ccb52a
+  accuracy_only: false
 - id: bevformer.msda
   enabled: true
   options: {}
@@ -55,6 +57,7 @@ optimization_groups:
       - ast-v1:505f83fc1bdfa5e4292e866a38c05cbc0b1bc63b35fb4ab38bdba5c5f482f24d
       projects.mmdet3d_plugin.bevformer.modules.multi_scale_deformable_attn_function.MultiScaleDeformableAttnFunction_fp32:
       - ast-v1:09685adf3a604b932c5fda19a419c90ea6b79cbe6ff4dbe3b9a59d4339d9815c
+  accuracy_only: false
 - id: bevformer.geometry_sca
   enabled: true
   options: {}
@@ -81,6 +84,7 @@ optimization_groups:
       - ast-v1:b9af4ce3604a2c3431b3face117c90e8d773a02fd6b6a4f908a18863276cfa43
       projects.mmdet3d_plugin.bevformer.modules.spatial_cross_attention.SpatialCrossAttention.forward:
       - ast-v1:43550bea15487b279d598d485ec3221ce6adf016ab0f2bf07f47d0258049d6dc
+  accuracy_only: false
 - id: bevformer.tsa
   enabled: true
   options: {}
@@ -91,6 +95,7 @@ optimization_groups:
     ast_hashes:
       projects.mmdet3d_plugin.bevformer.modules.temporal_self_attention.TemporalSelfAttention.forward:
       - ast-v1:aa13fc61e75bd3bc40ea8e2257aade79ccf0daa556fc19017add49034a724afe
+  accuracy_only: false
 - id: bevformer.grid_mask
   enabled: true
   options: {}
@@ -101,6 +106,7 @@ optimization_groups:
     ast_hashes:
       projects.mmdet3d_plugin.models.utils.grid_mask.GridMask.forward:
       - ast-v1:0be0ed899f1ca91b43fb78d7e424a6e3460c36fe65fb1f615dc721850d3c2b2e
+  accuracy_only: false
 - id: bevformer.compile.encoder
   enabled: true
   options: {}
@@ -111,6 +117,7 @@ optimization_groups:
     ast_hashes:
       projects.mmdet3d_plugin.bevformer.modules.encoder.BEVFormerLayer.forward:
       - ast-v1:683f4e527fff808e07f05f0a6efa2ed7033b9a8a7b98aa401ca04bdf05cfb796
+  accuracy_only: false
 - id: bevformer.compile.decoder
   enabled: true
   options: {}
@@ -121,6 +128,7 @@ optimization_groups:
     ast_hashes:
       projects.mmdet3d_plugin.bevformer.modules.decoder.DetectionTransformerDecoder.forward:
       - ast-v1:eeabd132f5b9299781fcf3b62f26b3ee033049241201df6be7c4df2aada96f6a
+  accuracy_only: false
 - id: bevformer.training
   enabled: true
   options: {}
@@ -131,6 +139,7 @@ optimization_groups:
     ast_hashes:
       projects.mmdet3d_plugin.bevformer.apis.mmdet_train.custom_train_detector:
       - ast-v1:09220ef496650fbec6b6bcae9ebf4264ba7ea748dbae0b98b9f02258d5706a43
+  accuracy_only: false
 optimization_modules:
 - turbo_physai.optimizations.common.mmcv.catalog
 - turbo_physai.optimizations.models.bevformer.catalog

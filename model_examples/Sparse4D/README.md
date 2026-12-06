@@ -141,7 +141,7 @@ print('converted')
 
 ### 7.1 单机八卡训练
 
-`run.sh` 基于官方 [`tools/train.py`](../../../Sparse4D/tools/train.py) 的单机八卡启动方式，脚本已包含 `--model Sparse4D` 和 `--log-report`，可直接运行。
+`run.sh` 基于官方 [`tools/train.py`](https://github.com/HorizonRobotics/Sparse4D/blob/249ffbb695f4e9db628d953e2bf6d36de04bbb69/tools/train.py) 的单机八卡启动方式，脚本已包含 `--model Sparse4D` 和 `--log-report`，可直接运行。
 
 ```bash
 bash "$TURBO_PHYSAI_ROOT/model_examples/Sparse4D/run.sh"

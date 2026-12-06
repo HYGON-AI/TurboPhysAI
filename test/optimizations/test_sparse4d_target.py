@@ -45,7 +45,7 @@ def target_classes():
             handler.restore(snapshot)
 
 
-def _ground_truth(device="cpu"):
+def _ground_truth(device="cpu", counts=(3, 0, 1)):
     boxes = torch.tensor(
         [
             [10, 1, 2, 2, 3, 4, 0.4, 0.1, 0.2],
@@ -58,7 +58,8 @@ def _ground_truth(device="cpu"):
     )
     labels = torch.tensor([2, 0, 2, 1], device=device)
     ids = torch.tensor([11, 12, 13, 21], device=device)
-    return tuple(list(value.split([3, 0, 1])) for value in (labels, boxes, ids))
+    total = sum(counts)
+    return tuple(list(value[:total].split(counts)) for value in (labels, boxes, ids))
 
 
 def test_sparse4d_sample_matches_upstream_on_ragged_ground_truth(target_classes):
@@ -90,21 +91,6 @@ def test_sparse4d_sample_matches_upstream_on_ragged_ground_truth(target_classes)
     torch.testing.assert_close(reg_weights[cls_target == 2], torch.full((2, 10), 0.5))
 
 
-def test_sparse4d_padded_box_encoding_zeroes_invalid_rows(target_classes):
-    upstream, optimized = target_classes
-    _, boxes, _ = _ground_truth()
-    padded = torch.stack(
-        [torch.nn.functional.pad(box, (0, 0, 0, 3 - len(box))) for box in boxes]
-    )
-    valid = torch.arange(3) < torch.tensor([len(box) for box in boxes])[:, None]
-    expected = torch.zeros(3, 3, 10)
-    expected[valid] = torch.cat(upstream().encode_reg_target(boxes))
-
-    actual = optimized().encode_reg_target_fix(padded, valid)
-
-    torch.testing.assert_close(actual, expected)
-
-
 def test_sparse4d_fixed_box_cost_matches_upstream(target_classes):
     upstream, optimized = target_classes
     options = dict(box_weight=0.75, reg_weights=[0.0, 0.5, 2.0, 1.0, 1.5] * 2)
@@ -120,26 +106,29 @@ def test_sparse4d_fixed_box_cost_matches_upstream(target_classes):
 
 
 @pytest.mark.parametrize(
-    "device,max_dn_gt,add_neg_dn,with_ids,compiled",
+    "device,counts,max_dn_gt,add_neg_dn,with_ids,compiled",
     [
-        pytest.param("cpu", 0, False, False, False, id="dynamic-positive-only"),
-        pytest.param("cpu", 4, True, True, True, id="fixed-padding-compiled"),
-        pytest.param("cpu", 2, True, True, False, id="fixed-truncation"),
+        pytest.param("cpu", (1,), 32, True, True, False, id="single-gt-five-groups"),
+        pytest.param("cpu", (3, 0, 1), 0, False, False, False, id="positive-only"),
+        pytest.param("cpu", (3, 0, 1), 4, True, True, True, id="below-cap-compiled"),
+        pytest.param("cpu", (3, 0, 1), 2, True, True, False, id="truncation"),
         pytest.param(
-            "cuda", 4, True, True, False, id="fixed-padding-hcu", marks=pytest.mark.hcu
+            "cuda", (3, 0, 1), 4, True, True, False,
+            id="below-cap-hcu", marks=pytest.mark.hcu,
         ),
     ],
 )
 @pytest.mark.filterwarnings("error:No CUDA backend available for linear assignment")
 def test_sparse4d_dn_anchors_match_upstream(
-    target_classes, device, max_dn_gt, add_neg_dn, with_ids, compiled
+    target_classes, device, counts, max_dn_gt, add_neg_dn, with_ids, compiled
 ):
     if device == "cuda" and not torch.cuda.is_available():
         pytest.skip("CUDA/HCU device required")
 
     upstream, optimized = target_classes
+    num_groups = 5
     options = dict(
-        num_dn_groups=2,
+        num_dn_groups=num_groups,
         num_temp_dn_groups=int(with_ids),
         max_dn_gt=max_dn_gt,
         add_neg_dn=add_neg_dn,
@@ -151,38 +140,29 @@ def test_sparse4d_dn_anchors_match_upstream(
             sampler._assign_and_scatter, backend="eager", fullgraph=True
         )
 
-    labels, boxes, ids = _ground_truth(device)
-    capacity = max_dn_gt or max(map(len, labels))
-    reference_labels, reference_boxes, reference_ids = labels, boxes, ids
-    if max_dn_gt > max(map(len, labels)):
-        # Give upstream the same capacity so both runs draw identical noise.
-        pad = torch.nn.functional.pad
-        reference_labels = [pad(x, (0, capacity - len(x)), value=-1) for x in labels]
-        reference_boxes = [pad(x, (0, 0, 0, capacity - len(x)), value=1) for x in boxes]
-        reference_ids = [pad(x, (0, capacity - len(x)), value=-1) for x in ids]
-
+    labels, boxes, ids = _ground_truth(device, counts)
     devices = [torch.cuda.current_device()] if device == "cuda" else []
     results = []
-    for target, args in (
-        (reference, (reference_labels, reference_boxes, reference_ids)),
-        (sampler, (labels, boxes, ids)),
-    ):
+    for target in (reference, sampler):
         with torch.random.fork_rng(devices=devices):
             torch.random.default_generator.manual_seed(13)
             if devices:
                 torch.cuda.manual_seed(13)
-            results.append(target.get_dn_anchors(*args))
+            results.append(target.get_dn_anchors(labels, boxes, ids))
 
     expected, actual = results
     torch.testing.assert_close(actual, expected)
     anchors, _, dn_labels, attn_mask, valid_mask, dn_ids = actual
+    capacity = min(max(counts), max_dn_gt) if max_dn_gt > 0 else max(counts)
     group_width = capacity * (2 if add_neg_dn else 1)
-    assert anchors.shape == (3, 2 * group_width, 10)
-    assert attn_mask.shape == (2 * group_width, 2 * group_width)
+    num_anchors = num_groups * group_width
+    assert anchors.shape == (len(counts), num_anchors, 10)
+    assert attn_mask.shape == (num_anchors, num_anchors)
+    assert ((~attn_mask).sum(dim=1) == group_width).all()
     assert not attn_mask[:group_width, :group_width].any()
     assert attn_mask[:group_width, group_width:].all()
     assert valid_mask.sum(dim=1).tolist() == [
-        2 * min(len(label), capacity) * (2 if add_neg_dn else 1) for label in labels
+        num_groups * min(count, capacity) * (2 if add_neg_dn else 1) for count in counts
     ]
     if with_ids:
         assert (dn_ids[dn_labels < 0] == -1).all()

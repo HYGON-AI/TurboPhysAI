@@ -93,31 +93,6 @@ class SparseBox3DTarget(BaseTargetWithDenoising):
             dim=-1,
         )
 
-    def encode_reg_target_fix(self, box_target, valid_mask):
-
-        valid_mask = valid_mask.to(dtype=torch.bool)
-        valid_mask_3d = valid_mask.unsqueeze(-1)
-
-        box_size = box_target[..., [W, L, H]]
-        safe_box_size = torch.where(
-            valid_mask_3d,
-            box_size,
-            torch.ones_like(box_size),
-        )
-
-        output = torch.cat(
-            [
-                box_target[..., [X, Y, Z]],
-                safe_box_size.log(),
-                torch.sin(box_target[..., YAW]).unsqueeze(-1),
-                torch.cos(box_target[..., YAW]).unsqueeze(-1),
-                box_target[..., YAW + 1 :],
-            ],
-            dim=-1,
-        )
-        return torch.where(valid_mask_3d, output, torch.zeros_like(output))
-
-
     def sample(
         self,
         cls_pred,
@@ -305,33 +280,35 @@ class SparseBox3DTarget(BaseTargetWithDenoising):
         if self.num_temp_dn_groups <= 0:
             gt_instance_id = None
 
-        has_gt = any(x.shape[0] > 0 for x in cls_target)
-        if not has_gt:
-            return None
         if self.max_dn_gt > 0:
-            max_dn_gt = self.max_dn_gt
-            cls_target = [x[:max_dn_gt] for x in cls_target]
-            box_target = [x[:max_dn_gt] for x in box_target]
+            cls_target = [x[: self.max_dn_gt] for x in cls_target]
+            box_target = [x[: self.max_dn_gt] for x in box_target]
             if gt_instance_id is not None:
-                gt_instance_id = [x[:max_dn_gt]for x in gt_instance_id]
-        else:
-            max_dn_gt = max(x.shape[0] for x in cls_target)
-        cls_target = torch.stack([F.pad(x, (0, max_dn_gt - x.shape[0]), value=-1)
-                                  for x in cls_target], dim=0)
-        box_target = torch.stack([F.pad(x, (0, 0, 0, max_dn_gt - x.shape[0]), value=0)
-                                  for x in box_target], dim=0
-                                ).to(device=cls_target.device,non_blocking=True)
-        valid_mask = cls_target >= 0
+                gt_instance_id = [x[: self.max_dn_gt] for x in gt_instance_id]
 
-        box_target = self.encode_reg_target_fix(
-            box_target,
-            valid_mask,
+        max_dn_gt = max((len(x) for x in cls_target), default=0)
+        if max_dn_gt == 0:
+            return None
+        cls_target = torch.stack(
+            [
+                F.pad(x, (0, max_dn_gt - x.shape[0]), value=-1)
+                for x in cls_target
+            ]
+        )
+        box_target = self.encode_reg_target(box_target, cls_target.device)
+        box_target = torch.stack(
+            [F.pad(x, (0, 0, 0, max_dn_gt - x.shape[0])) for x in box_target]
+        )
+        box_target = torch.where(
+            cls_target[..., None] == -1, box_target.new_tensor(0), box_target
         )
         if gt_instance_id is not None:
             gt_instance_id = torch.stack(
-                [F.pad(x, (0, max_dn_gt - x.shape[0]), value=-1)
-                 for x in gt_instance_id], dim=0
-                 ).to(device=cls_target.device)
+                [
+                    F.pad(x, (0, max_dn_gt - x.shape[0]), value=-1)
+                    for x in gt_instance_id
+                ]
+            ).to(device=cls_target.device)
 
         bs, num_gt, state_dims = box_target.shape
         if self.num_dn_groups > 1:
@@ -340,7 +317,7 @@ class SparseBox3DTarget(BaseTargetWithDenoising):
             if gt_instance_id is not None:
                 gt_instance_id = gt_instance_id.tile(self.num_dn_groups, 1)
 
-        noise = torch.rand_like(box_target) * 2 - 1 # 与box_target相同shape
+        noise = torch.rand_like(box_target) * 2 - 1
         noise *= box_target.new_tensor(self.dn_noise_scale)
         dn_anchor = box_target + noise
         if self.add_neg_dn:
@@ -374,14 +351,14 @@ class SparseBox3DTarget(BaseTargetWithDenoising):
         valid_mask = dn_cls_target >= 0
         if self.add_neg_dn:
             valid_mask |= (neg_valid_target >= 0) & (dn_cls_target == -3)
-        group_idx = torch.arange(
-            self.num_dn_groups,
-            device=dn_anchor.device,
-        ).repeat_interleave(num_gt)
-
-        attn_mask = group_idx[:, None] != group_idx[None, :]
-
-
+        attn_mask = dn_box_target.new_ones(
+            num_gt * self.num_dn_groups, num_gt * self.num_dn_groups
+        )
+        for i in range(self.num_dn_groups):
+            start = num_gt * i
+            end = start + num_gt
+            attn_mask[start:end, start:end] = 0
+        attn_mask = attn_mask == 1
         dn_cls_target = dn_cls_target.long()
         return (
             dn_anchor,

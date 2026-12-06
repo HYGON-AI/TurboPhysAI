@@ -38,7 +38,7 @@ def pin_memory_wrapper(
         if data.cpu_only:
             return data
         return DataContainer(
-            original(data.data, *args, **kwargs),
+            pin_memory(data.data, *args, **kwargs),
             stack=data.stack,
             padding_value=data.padding_value,
             cpu_only=False,

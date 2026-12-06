@@ -4,7 +4,7 @@
   "model_commit": "326653dc06e0938edf1aae7d01efcd158ba83de5",
   "config": {
     "path": "optimization.yaml",
-    "sha256": "ec41d78a5c8c5b8c053f47bb1996ddab72ee683e647902f71d07b951d13baf2d"
+    "sha256": "e78f9ccebf4d1fe713350cd05e83208325e6853f1a40626b990d043cd5ed55d1"
   },
   "inputs": [
     {
@@ -17,13 +17,13 @@
       "role": "inherited_config",
       "base": "package",
       "path": "optimizations/common/configs/optimization.yaml",
-      "sha256": "68fb72d741f3bad706953dee5b4ab511eee1aaefc25905f7aa4082a327541997"
+      "sha256": "23699c190f69e26d987031b7a524bf740aca22aec42608627642841ce9b8ed53"
     },
     {
       "role": "catalog",
       "base": "package",
       "path": "optimizations/common/mmcv/catalog.py",
-      "sha256": "c77898cab07030b1fb23ba9eec264ab51de92b09c26d938f3cf07c8b1058bbe3"
+      "sha256": "0d8f1e3f32d6a5dc66d5284f2a5a2831a6a9a7757b882f8356a3adcd0e1a9e42"
     },
     {
       "role": "catalog",

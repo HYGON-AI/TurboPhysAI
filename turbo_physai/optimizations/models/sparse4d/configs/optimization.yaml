@@ -93,8 +93,12 @@ optimization_groups:
   enabled: true
   options: {}
   trust:
-    source_hashes: {}
-    ast_hashes: {}
+    source_hashes:
+      projects.mmdet3d_plugin.models.detection3d.target.BBOX_SAMPLERS.module_dict.SparseBox3DTarget:
+      - source-v1:a3f42ab7150fa706b5b60a2c2a20480358bf50e8dd8125bab32c02db3a1c437e
+    ast_hashes:
+      projects.mmdet3d_plugin.models.detection3d.target.BBOX_SAMPLERS.module_dict.SparseBox3DTarget:
+      - ast-v1:52b269cea57fb636c3122495047a758d707420c1c1347e94686f3a332dbf35ca
   accuracy_only: false
 - id: sparse4d.detection3d_target_compile
   enabled: true
@@ -102,34 +106,30 @@ optimization_groups:
     mode: default
   trust:
     source_hashes:
-      mmdet.core.bbox.builder.BBOX_SAMPLERS.module_dict.SparseBox3DTarget._encode_flat:
+      turbo_physai.optimizations.models.sparse4d.target.SparseBox3DTarget._encode_flat:
       - source-v1:faae0fae0961423c80cfdd9a08df10db604a76128fd66e61f7a2827006722ca4
-      mmdet.core.bbox.builder.BBOX_SAMPLERS.module_dict.SparseBox3DTarget.encode_reg_target_fix:
-      - source-v1:d8835459fdadf922524b4b0612c455cf790d53db3d187389f368959d4ca0306b
-      mmdet.core.bbox.builder.BBOX_SAMPLERS.module_dict.SparseBox3DTarget._compute_cls_diff:
+      turbo_physai.optimizations.models.sparse4d.target.SparseBox3DTarget._compute_cls_diff:
       - source-v1:3fa1a4076a52932a2fa8116b294e81344ffdfa2441417de86f023f8aa9db42d4
-      mmdet.core.bbox.builder.BBOX_SAMPLERS.module_dict.SparseBox3DTarget._box_cost_flat:
+      turbo_physai.optimizations.models.sparse4d.target.SparseBox3DTarget._box_cost_flat:
       - source-v1:66a0452d898f89a0547eb3aab87d17c6fe0d269090d27906834068d69eac7280
-      mmdet.core.bbox.builder.BBOX_SAMPLERS.module_dict.SparseBox3DTarget._assign_and_scatter:
+      turbo_physai.optimizations.models.sparse4d.target.SparseBox3DTarget._assign_and_scatter:
       - source-v1:2d94063504ffc18173820cc072d858e71746bb11adb04e5c0f83547bc6f96ead
-      mmdet.core.bbox.builder.BBOX_SAMPLERS.module_dict.SparseBox3DTarget._box_cost_fix:
+      turbo_physai.optimizations.models.sparse4d.target.SparseBox3DTarget._box_cost_fix:
       - source-v1:4d499788473799b39639639a4d9c0a740818b20f0bab54a9cc07ef42f3ec8220
-      mmdet.core.bbox.builder.BBOX_SAMPLERS.module_dict.SparseBox3DTarget.cache_dn:
+      turbo_physai.optimizations.models.sparse4d.target.SparseBox3DTarget.cache_dn:
       - source-v1:147f1bed1d2f13531a477187be299bbd998e912915259de982f2822fd4a0b302
     ast_hashes:
-      mmdet.core.bbox.builder.BBOX_SAMPLERS.module_dict.SparseBox3DTarget._encode_flat:
+      turbo_physai.optimizations.models.sparse4d.target.SparseBox3DTarget._encode_flat:
       - ast-v1:e2d82f7048da4a9dc9cf9efbfd4a03aa3fcd36f16d723dfb903bf776e725d57c
-      mmdet.core.bbox.builder.BBOX_SAMPLERS.module_dict.SparseBox3DTarget.encode_reg_target_fix:
-      - ast-v1:5b579161269805a8ff687ea9052133823584af8a6a6235c59fbf2f8377634e5a
-      mmdet.core.bbox.builder.BBOX_SAMPLERS.module_dict.SparseBox3DTarget._compute_cls_diff:
+      turbo_physai.optimizations.models.sparse4d.target.SparseBox3DTarget._compute_cls_diff:
       - ast-v1:70aaec9a361a7d67cc0b9b2001b5dbfc602e68e33f6d94a1a1d97227b557eace
-      mmdet.core.bbox.builder.BBOX_SAMPLERS.module_dict.SparseBox3DTarget._box_cost_flat:
+      turbo_physai.optimizations.models.sparse4d.target.SparseBox3DTarget._box_cost_flat:
       - ast-v1:2f5a80e0b8c67ae031f0736f3c6f942b8ca0455166d988f921acbfc267fc649b
-      mmdet.core.bbox.builder.BBOX_SAMPLERS.module_dict.SparseBox3DTarget._assign_and_scatter:
+      turbo_physai.optimizations.models.sparse4d.target.SparseBox3DTarget._assign_and_scatter:
       - ast-v1:c0cd9224bce5fcc80db2dfb8ef5924d63b4e8e2b57e86dfd0960d46dc672429c
-      mmdet.core.bbox.builder.BBOX_SAMPLERS.module_dict.SparseBox3DTarget._box_cost_fix:
+      turbo_physai.optimizations.models.sparse4d.target.SparseBox3DTarget._box_cost_fix:
       - ast-v1:9da61c1e2601f6b32309b49cb39cd7d85e3f15a4df90a4573d4dce44b336d8ff
-      mmdet.core.bbox.builder.BBOX_SAMPLERS.module_dict.SparseBox3DTarget.cache_dn:
+      turbo_physai.optimizations.models.sparse4d.target.SparseBox3DTarget.cache_dn:
       - ast-v1:9f39e6d1f11be728d62281aea64d4786ede0cf1ca3cd82a895d7c5feb29acd49
   accuracy_only: false
 - id: sparse4d.sparse4d_head
@@ -175,17 +175,25 @@ optimization_groups:
     mode: default
   trust:
     source_hashes:
-      mmdet.models.backbones.resnet.ResNet:
-      - source-v1:7ede6e644794c696c9f4fbb5efde165f3af767f5b843a3665ac41d0f287291f6
-      mmdet.models.necks.fpn.FPN:
-      - source-v1:b5c6e19179b54e53d0ca1728b9537fe9b220d98c167798018c247d25f64415f5
+      mmdet.models.backbones.resnet.ResNet.__call__:
+      - source-v1:b11681464e3ee0eba9b806c3b503dfaba804fc28ade233e74998fc3104dcac91
+      mmdet.models.backbones.resnet.ResNet._call_impl:
+      - source-v1:62587dee2896dff4e5585ac472ac5b15ba49fd64aaec8d79bc136fa95ee5ec3b
+      mmdet.models.necks.fpn.FPN.__call__:
+      - source-v1:b11681464e3ee0eba9b806c3b503dfaba804fc28ade233e74998fc3104dcac91
+      mmdet.models.necks.fpn.FPN._call_impl:
+      - source-v1:62587dee2896dff4e5585ac472ac5b15ba49fd64aaec8d79bc136fa95ee5ec3b
       projects.mmdet3d_plugin.models.blocks.AsymmetricFFN.forward:
       - source-v1:e45a59b71da92299cd32a3136cbbe3c9e38d11baa898afba8640be72105ce588
     ast_hashes:
-      mmdet.models.backbones.resnet.ResNet:
-      - ast-v1:5feb4f5a7acc86089b60bf22fc13ba4e45dcfe1c5fea7ab933c47d21b3e56bb9
-      mmdet.models.necks.fpn.FPN:
-      - ast-v1:543388327f87389526e2b347ed2f6eecd86f5cc811d099d29269153870f19726
+      mmdet.models.backbones.resnet.ResNet.__call__:
+      - ast-v1:b8224c6ae2fb1a8266078302abb609bb779e423804fc253912c161d2858ebb96
+      mmdet.models.backbones.resnet.ResNet._call_impl:
+      - ast-v1:a516c7f2862db22f3399f9b6a79a4bd4dbe438a675deb3a0e51214e2243e8eba
+      mmdet.models.necks.fpn.FPN.__call__:
+      - ast-v1:b8224c6ae2fb1a8266078302abb609bb779e423804fc253912c161d2858ebb96
+      mmdet.models.necks.fpn.FPN._call_impl:
+      - ast-v1:a516c7f2862db22f3399f9b6a79a4bd4dbe438a675deb3a0e51214e2243e8eba
       projects.mmdet3d_plugin.models.blocks.AsymmetricFFN.forward:
       - ast-v1:95c0b90c119a4a6f182ebfc476ae156d72751488f1b37e8fb47b049368aa5648
   accuracy_only: false

@@ -14,5 +14,6 @@ optimization_modules:
 optimization_groups:
   - id: mmcv.msda
     enabled: true
-  - id: mmcv.data_container_pin_memory
-    enabled: true
+
+# Models can select mmcv.data_container_pin_memory if they use the DataLoader
+# pinning thread for DataContainers instead of their own CUDA prefetcher.
