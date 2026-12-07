@@ -17,21 +17,11 @@ optimization_groups:
     trim_train_padding_multiple: 128
 - id: alpamayo2.flash_attention
   enabled: true
-- id: alpamayo2.non_blocking_h2d
-  enabled: true
-- id: alpamayo2.channels_last_vision
-  enabled: true
 - id: alpamayo2.bf16_communication
   enabled: true
 - id: alpamayo2.zero3_module_compile
   enabled: true
   options:
     dynamic: true
-- id: alpamayo2.loss_only_lm_head
-  enabled: true
 - id: alpamayo2.grad_norm_compile
-  enabled: true
-- id: alpamayo2.grad_flat_view
-  enabled: true
-- id: alpamayo2.remove_redundant_param_gather
   enabled: true

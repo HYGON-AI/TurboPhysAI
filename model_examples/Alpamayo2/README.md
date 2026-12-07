@@ -78,7 +78,7 @@ source /opt/dtk/env.sh
 继续使用容器内的 `/usr/local/bin/python3` 执行：
 
 ```bash
-git clone --branch alpamayo2-no-comm-overlap --single-branch \
+git clone --branch alpamayo2-no-comm-overlap-7opt --single-branch \
   https://github.com/Coulsonq/TurboPhysAI.git /workspace/TurboPhysAI
 
 /usr/local/bin/python3 -m pip install --no-build-isolation /workspace/TurboPhysAI
