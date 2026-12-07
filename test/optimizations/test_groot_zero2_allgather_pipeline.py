@@ -204,17 +204,37 @@ def test_allgather_checkpoint_rejects_changed_rank_local_parameter_slices(zero_c
 
 
 @pytest.mark.model_deps
-def test_rank_count_fallback_rejects_pipelined_checkpoint(zero_checkpoint):
+@pytest.mark.parametrize(("world_size", "reduce_scatter"), [(8, True), (2, False)])
+def test_native_fallback_rejects_pipelined_checkpoint(zero_checkpoint, world_size, reduce_scatter):
     original, _, _, save, _ = zero_checkpoint(0)
     checkpoint = save(original)
     restored, _, _, _, _ = zero_checkpoint(0)
+    restored.reduce_scatter = reduce_scatter
+    del restored.optimizer._turbo_physai_allgather
 
     def native_load(*args, **kwargs):
         pytest.fail("native load was called with an AllGather checkpoint")
 
-    load = load_state_dict_wrapper(native_load, {"world_size": 8, "strict": False})
+    load = load_state_dict_wrapper(native_load, {
+        "world_size": world_size, "strict": False, "allow_checkpointing": True,
+    })
     with pytest.raises(RuntimeError, match="Cannot load an AllGather checkpoint"):
         load(restored, [checkpoint, None])
+
+
+@pytest.mark.model_deps
+def test_native_fallback_rejects_regrouped_optimizer(zero_checkpoint):
+    zero, _, _, _, _ = zero_checkpoint(0)
+    zero.reduce_scatter = False
+    options = {"world_size": 2, "strict": False, "allow_checkpointing": True}
+
+    def native_checkpoint(*args, **kwargs):
+        pytest.fail("native checkpoint I/O was called with regrouped parameters")
+
+    with pytest.raises(RuntimeError, match="regrouped optimizer"):
+        state_dict_wrapper(native_checkpoint, options)(zero)
+    with pytest.raises(RuntimeError, match="regrouped optimizer"):
+        load_state_dict_wrapper(native_checkpoint, options)(zero, [{}, None])
 
 
 def test_allgather_checkpoint_rejects_pending_work_before_native_save():
@@ -228,7 +248,7 @@ def test_allgather_checkpoint_rejects_pending_work_before_native_save():
         state_dict_wrapper(native_save, {})(zero)
 
 
-def _exercise_rank_mismatch_checkpoint(rank, directory, phase):
+def _exercise_fallback_checkpoint(rank, directory, phase, world_size, reduce_scatter):
     import os
 
     import deepspeed
@@ -247,7 +267,14 @@ def _exercise_rank_mismatch_checkpoint(rank, directory, phase):
     import_module("deepspeed.comm.torch").build_shm_op = lambda: None
     deepspeed.init_distributed("gloo", auto_mpi_discovery=False, dist_init_required=False)
 
-    options = dict(world_size=8, strict=False, allow_checkpointing=True, group_elements=64)
+    options = dict(world_size=world_size, strict=False, allow_checkpointing=True, group_elements=64)
+    config = {
+        "train_micro_batch_size_per_gpu": 1,
+        "gradient_accumulation_steps": 1,
+        "bf16": {"enabled": True},
+        "zero_allow_untested_optimizer": True,
+        "zero_optimization": {"stage": 2, "reduce_scatter": reduce_scatter, "overlap_comm": False},
+    }
 
     def create(fallback):
         torch.manual_seed(12)
@@ -258,15 +285,12 @@ def _exercise_rank_mismatch_checkpoint(rank, directory, phase):
             return torch.optim.lr_scheduler.LambdaLR(optimizer, lambda step: 1 - step / 10)
 
         scheduler = scheduler_wrapper(create_scheduler, options) if fallback else create_scheduler
+        trainer = _trainer(optimizer)
+        plugin = SimpleNamespace(deepspeed_config=config)
+        trainer.accelerator = SimpleNamespace(state=SimpleNamespace(deepspeed_plugin=plugin))
         engine, _, _, _ = deepspeed.initialize(
-            model=model, optimizer=optimizer, lr_scheduler=scheduler(_trainer(optimizer), optimizer),
-            config={
-                "train_micro_batch_size_per_gpu": 1,
-                "gradient_accumulation_steps": 1,
-                "bf16": {"enabled": True},
-                "zero_allow_untested_optimizer": True,
-                "zero_optimization": {"stage": 2, "reduce_scatter": True, "overlap_comm": False},
-            },
+            model=model, optimizer=optimizer, lr_scheduler=scheduler(trainer, optimizer),
+            config=deepcopy(config),
         )
         return engine
 
@@ -315,14 +339,16 @@ def _exercise_rank_mismatch_checkpoint(rank, directory, phase):
 
 
 @pytest.mark.model_deps
-def test_rank_mismatch_falls_back_and_resumes_native_checkpoint(tmp_path, monkeypatch):
+@pytest.mark.parametrize(("world_size", "reduce_scatter"), [(8, True), (2, False)],
+                         ids=["rank-mismatch", "reduce-scatter-disabled"])
+def test_fallback_saves_and_resumes_native_checkpoint(tmp_path, monkeypatch, world_size, reduce_scatter):
     if find_spec("deepspeed") is None or not torch.distributed.is_gloo_available():
         pytest.skip("requires DeepSpeed and Gloo")
     monkeypatch.setenv("DS_ACCELERATOR", "cpu")
     monkeypatch.setenv("OMP_NUM_THREADS", "1")
     for phase in ("save", "resume"):
         torch.multiprocessing.spawn(
-            _exercise_rank_mismatch_checkpoint, args=(str(tmp_path), phase), nprocs=2,
+            _exercise_fallback_checkpoint, args=(str(tmp_path), phase, world_size, reduce_scatter), nprocs=2,
         )
 
 

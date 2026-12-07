@@ -435,13 +435,23 @@ def allgather_compatibility(context):
         return CompatibilityResult(compatible=False, reason=f"AllGather compatibility check failed: {exc}")
 
 
-def _rank_count_fallback(options):
-    return (
-        options.get("strict", True) is False
-        and dist.is_available()
+def _native_fallback(options, *, reduce_scatter=None):
+    if options.get("strict", True) is not False:
+        return False
+    return reduce_scatter is False or (
+        dist.is_available()
         and dist.is_initialized()
         and dist.get_world_size() != options.get("world_size", 8)
     )
+
+
+def _trainer_native_fallback(trainer, options):
+    if options.get("strict", True) is not False:
+        return False
+    state = getattr(getattr(trainer, "accelerator", None), "state", None)
+    plugin = getattr(state, "deepspeed_plugin", None)
+    config = getattr(plugin, "deepspeed_config", None) or {}
+    return _native_fallback(options, reduce_scatter=config.get("zero_optimization", {}).get("reduce_scatter"))
 
 
 def scheduler_wrapper(original, options):
@@ -453,7 +463,7 @@ def scheduler_wrapper(original, options):
     def create(self, *args, **kwargs):
         # DeepSpeed partitions the optimizer after scheduler creation. Keep its
         # native group layout when we already know the pipeline will fall back.
-        if _rank_count_fallback(options):
+        if _trainer_native_fallback(self, options):
             return original(self, *args, **kwargs)
         bound = signature.bind(self, *args, **kwargs)
         bound.apply_defaults()
@@ -479,7 +489,7 @@ def train_wrapper(original, options):
 
     @wraps(original)
     def train(self, *args, **kwargs):
-        if _rank_count_fallback(options):
+        if _trainer_native_fallback(self, options):
             return original(self, *args, **kwargs)
         a = self.args
         if not a.bf16 or getattr(a, "fp16", False) or a.gradient_accumulation_steps != 1:
@@ -613,6 +623,11 @@ def _checkpoint_manifest(optimizer, world):
     )
 
 
+def _validate_native_checkpoint_layout(plan):
+    if plan is not None:
+        raise RuntimeError("Cannot use native checkpoint fallback with a regrouped optimizer")
+
+
 def state_dict_wrapper(original, options):
     """Check the step boundary and record the layout of the saved rank's shard."""
     world = options.get("world_size", 8)
@@ -620,7 +635,7 @@ def state_dict_wrapper(original, options):
 
     @wraps(original)
     def state_dict(self):
-        fallback = _rank_count_fallback(options)
+        fallback = _native_fallback(options, reduce_scatter=getattr(self, "reduce_scatter", None))
         plan = getattr(self.optimizer, "_turbo_physai_allgather", None)
         if plan is None and not allow_checkpointing and not fallback:
             return original(self)
@@ -629,6 +644,7 @@ def state_dict_wrapper(original, options):
         if getattr(self, "_turbo_physai_allgather_failed", False):
             raise RuntimeError("Cannot checkpoint AllGather optimizer after a failed step")
         if fallback:
+            _validate_native_checkpoint_layout(plan)
             return original(self)
         manifest = _checkpoint_manifest(self, world)
         result = original(self)
@@ -663,16 +679,17 @@ def load_state_dict_wrapper(original, options):
     def load_state_dict(self, state_dict_list, load_optimizer_states=True, load_from_fp32_weights=False,
                         checkpoint_folder=None, load_serial=None, param_shapes=None):
         # DeepSpeed loads the optimizer before its first step in the new run.
-        fallback = _rank_count_fallback(options)
+        fallback = _native_fallback(options, reduce_scatter=getattr(self, "reduce_scatter", None))
         plan = getattr(self.optimizer, "_turbo_physai_allgather", None)
         if allow_checkpointing or plan is not None or fallback:
             error = None
             try:
                 if fallback:
+                    _validate_native_checkpoint_layout(plan)
                     if isinstance(state_dict_list, (list, tuple)) and any(
                         isinstance(shard, Mapping) and _MANIFEST_KEY in shard for shard in state_dict_list
                     ):
-                        raise RuntimeError("Cannot load an AllGather checkpoint in native rank-count fallback")
+                        raise RuntimeError("Cannot load an AllGather checkpoint in native fallback")
                 else:
                     _validate_checkpoint_shard(self, state_dict_list, checkpoint_folder, world)
             except Exception as exc:
