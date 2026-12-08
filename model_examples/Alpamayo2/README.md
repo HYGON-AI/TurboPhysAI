@@ -142,9 +142,10 @@ cd /workspace/alpamayo-recipes
 | --- | --- | --- |
 | `MODEL_DIR` | `/workspace/alpamayo2-super` | 初始模型权重目录 |
 | `PAI_DIR` | `/workspace/PhysicalAI-Autonomous-Vehicles-stage1-7cam` | 数据集目录 |
-| `NUM_WORKERS` | `2` | 每个训练进程的 DataLoader worker 数 |
+| `NUM_WORKERS` | `4` | 每个训练进程的 DataLoader worker 数 |
+| `OMP_NUM_THREADS` | `1` | 每个进程的 OpenMP 线程数 |
 | `GRADIENT_ACCUMULATION_STEPS` | `1` | 梯度累积次数 |
-| `CPU_OFFLOAD_RATIO` | `0` | CPU optimizer offload 比例：`0` 关闭，`1` 全量 |
+| `CPU_OFFLOAD_RATIO` | `1` | 默认全量 CPU optimizer offload，保留 `pin_memory=true` |
 | `MAX_STEPS` | `100000` | 目标总步数，包含续训前已完成的步数 |
 | `SAVE_STEPS` | `500` | 每隔多少个优化器更新步保存一次完整 checkpoint |
 | `RESUME_CHECKPOINT` | `null` | 从头训练；续训时改为已有完整 checkpoint 目录的绝对路径 |
@@ -154,18 +155,20 @@ cd /workspace/alpamayo-recipes
 | checkpoint 目录 | `$OUTPUT_DIR/checkpoint-<step>/` | 保存模型权重和完整续训状态 |
 | `LOG_FILE` | `/workspace/logs/alpamayo2-stage1-${STAMP}.log` | 本次训练日志 |
 
+CPU offload 配置独立于 compile 开关：关闭四区域 compile 后仍默认使用全量 CPU offload。四区域 compile 仅支持 `ratio=1`；不兼容部分 offload 或关闭 offload 的配置。`alpamayo2.cpu_adam_compat` 独立处理 CPUAdam 启动时的 CPU 信息查询，不依赖 compile。Runtime 保持 NUMA 绑定开启。
+
 ```bash
 export MODEL_DIR=/workspace/alpamayo2-super
 export PAI_DIR=/workspace/PhysicalAI-Autonomous-Vehicles-stage1-7cam
-CPU_OFFLOAD_RATIO=0
-NUM_WORKERS=2
+CPU_OFFLOAD_RATIO=1
+NUM_WORKERS=4
 GRADIENT_ACCUMULATION_STEPS=1
 MAX_STEPS=100000
 SAVE_STEPS=500
 RESUME_CHECKPOINT=null
 
 source /opt/dtk/env.sh
-export OMP_NUM_THREADS=4
+export OMP_NUM_THREADS=1
 export HIP_VISIBLE_DEVICES=0,1,2,3,4,5,6,7
 export LD_LIBRARY_PATH="/opt/hyhal/lib:${LD_LIBRARY_PATH:-}"
 

@@ -11,6 +11,17 @@ compatibility:
   commits:
   - 622f9d23ff9e4961ba8c6aac71367776cdf6b016
 optimization_groups:
+- id: alpamayo2.cpu_adam_compat
+  enabled: true
+  options: {}
+  trust:
+    source_hashes:
+      cpuinfo.cpuinfo.get_cpu_info:
+      - source-v1:c0c0fe4173033b223873bac78a70978411deece6b27cf129771b1ee25ec807e5
+    ast_hashes:
+      cpuinfo.cpuinfo.get_cpu_info:
+      - ast-v1:4348577b51b9ff2833a596dc39a6c2d7262c060a3271f5a66ee98c60707cd179
+  accuracy_only: false
 - id: alpamayo2.padding_crop
   enabled: true
   options:
@@ -51,8 +62,6 @@ optimization_groups:
     dynamic: true
   trust:
     source_hashes:
-      cpuinfo.cpuinfo.get_cpu_info:
-      - source-v1:c0c0fe4173033b223873bac78a70978411deece6b27cf129771b1ee25ec807e5
       deepspeed.runtime.zero.stage3.DeepSpeedZeroOptimizer_Stage3.__init__:
       - source-v1:a10a04a9fe60b4fa2f562fca11ee88934fca7670e970e6089d15d75d183a6017
       deepspeed.runtime.zero.stage3.DeepSpeedZeroOptimizer_Stage3._get_norm_groups:
@@ -60,8 +69,6 @@ optimization_groups:
       deepspeed.runtime.zero.stage3.DeepSpeedZeroOptimizer_Stage3._prepare_sub_group:
       - source-v1:89aab0f80f1a80b328a6b87b3cec95352b8973c4a69e3c805ac162950ff9f7fc
       deepspeed.runtime.zero.stage3.DeepSpeedZeroOptimizer_Stage3.unscale_and_clip_grads:
-      - source-v1:89aab0f80f1a80b328a6b87b3cec95352b8973c4a69e3c805ac162950ff9f7fc
-      deepspeed.runtime.zero.stage3.DeepSpeedZeroOptimizer_Stage3._release_sub_group:
       - source-v1:89aab0f80f1a80b328a6b87b3cec95352b8973c4a69e3c805ac162950ff9f7fc
       deepspeed.compile.patch_fake_tensor.patch_fake_tensor:
       - source-v1:aac27f371f353d2318c101a7bb8382081e3d5d84ca39862f0680806b3991410b
@@ -98,8 +105,6 @@ optimization_groups:
       torch.nn.modules.linear.Linear.forward:
       - source-v1:c0ab8f42cc3bf9489809b19c321cc85f0b1d4eafebacb96bd8e132cb9e95ef76
     ast_hashes:
-      cpuinfo.cpuinfo.get_cpu_info:
-      - ast-v1:4348577b51b9ff2833a596dc39a6c2d7262c060a3271f5a66ee98c60707cd179
       deepspeed.runtime.zero.stage3.DeepSpeedZeroOptimizer_Stage3.__init__:
       - ast-v1:fdf44cc81f2ccc453a2d1fae69fdac670be2bb656aaf47ab5ca753d54b3e612b
       deepspeed.runtime.zero.stage3.DeepSpeedZeroOptimizer_Stage3._get_norm_groups:
@@ -107,8 +112,6 @@ optimization_groups:
       deepspeed.runtime.zero.stage3.DeepSpeedZeroOptimizer_Stage3._prepare_sub_group:
       - ast-v1:4778614e9d24e2932bea51d5388ec5db42b825b30df4d3d37a73c624c775377e
       deepspeed.runtime.zero.stage3.DeepSpeedZeroOptimizer_Stage3.unscale_and_clip_grads:
-      - ast-v1:4778614e9d24e2932bea51d5388ec5db42b825b30df4d3d37a73c624c775377e
-      deepspeed.runtime.zero.stage3.DeepSpeedZeroOptimizer_Stage3._release_sub_group:
       - ast-v1:4778614e9d24e2932bea51d5388ec5db42b825b30df4d3d37a73c624c775377e
       deepspeed.compile.patch_fake_tensor.patch_fake_tensor:
       - ast-v1:fc7cf990e174f14d4c9904f4c0a5ead5888e4fadac713a8c0a9b914827b55579

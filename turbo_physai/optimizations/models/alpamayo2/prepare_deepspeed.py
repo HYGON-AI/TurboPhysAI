@@ -1,7 +1,7 @@
 # Copyright 2026 Hygon Information Technology Co., Ltd.
 # SPDX-License-Identifier: BSD-3-Clause
 
-"""Prepare the training DeepSpeed configuration with a selected offload ratio."""
+"""Prepare optimizer offload independently of compile; default to full CPU offload."""
 
 import argparse
 import json
@@ -10,7 +10,7 @@ from pathlib import Path
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("source", type=Path)
 parser.add_argument("output", type=Path)
-parser.add_argument("--ratio", type=float, default=0)
+parser.add_argument("--ratio", type=float, default=1)
 args = parser.parse_args()
 if not 0 <= args.ratio <= 1:
     parser.error("--ratio must be between 0 and 1")

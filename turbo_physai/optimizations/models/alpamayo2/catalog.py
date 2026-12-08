@@ -31,13 +31,18 @@ BF16_COMMUNICATION = group(
 )
 
 
-ZERO3_MODULE_COMPILE = group(
-    "alpamayo2.zero3_module_compile",
+CPU_ADAM_COMPAT = group(
+    "alpamayo2.cpu_adam_compat",
     wrap(
         target="cpuinfo.cpuinfo.get_cpu_info",
         aliases=("cpuinfo.get_cpu_info", "deepspeed.ops.adam.cpu_adam.get_cpu_info"),
-        replacement="turbo_physai.optimizations.models.alpamayo2.compile_main.cpu_info_wrapper",
+        replacement="turbo_physai.optimizations.models.alpamayo2.cpu_adam_compat.cpu_info_wrapper",
     ),
+)
+
+
+ZERO3_MODULE_COMPILE = group(
+    "alpamayo2.zero3_module_compile",
     wrap(
         target="deepspeed.runtime.zero.stage3.DeepSpeedZeroOptimizer_Stage3.__init__",
         replacement="turbo_physai.optimizations.models.alpamayo2.compile_main.offload_optimizer_init_wrapper",
@@ -53,10 +58,6 @@ ZERO3_MODULE_COMPILE = group(
     wrap(
         target="deepspeed.runtime.zero.stage3.DeepSpeedZeroOptimizer_Stage3.unscale_and_clip_grads",
         replacement="turbo_physai.optimizations.models.alpamayo2.compile_main.offload_unscale_clip_wrapper",
-    ),
-    wrap(
-        target="deepspeed.runtime.zero.stage3.DeepSpeedZeroOptimizer_Stage3._release_sub_group",
-        replacement="turbo_physai.optimizations.models.alpamayo2.compile_main.offload_release_sub_group_wrapper",
     ),
     wrap(
         target='deepspeed.compile.patch_fake_tensor.patch_fake_tensor',

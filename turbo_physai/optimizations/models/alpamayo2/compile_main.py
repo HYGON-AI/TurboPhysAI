@@ -7,6 +7,7 @@ Set Group option ``diagnostics: true`` for graph logs and profiler labels.
 
 Native ZeRO-3 owns gather/release/reduce; do not manually gather entire modules,
 remove ZeRO hooks, disable checkpointing, or catch compiler failures here.
+The optimizer bridge targets full CPU optimizer offload (ratio=1).
 """
 
 import copy
@@ -19,23 +20,6 @@ from functools import wraps
 
 def disabled():
     return os.environ.get("TURBO_PHYSAI_DISABLE_TORCH_COMPILE") == "1"
-
-
-def cpu_info_wrapper(original, options):
-    @wraps(original)
-    def wrapped(*args, **kwargs):
-        # py-cpuinfo starts a JSON-producing Python helper. It is not a
-        # training worker: Turbo's inherited startup report corrupts its JSON.
-        previous = os.environ.get("TURBO_PHYSAI_BOOTSTRAP")
-        os.environ["TURBO_PHYSAI_BOOTSTRAP"] = "0"
-        try:
-            return original(*args, **kwargs)
-        finally:
-            if previous is None:
-                os.environ.pop("TURBO_PHYSAI_BOOTSTRAP", None)
-            else:
-                os.environ["TURBO_PHYSAI_BOOTSTRAP"] = previous
-    return wrapped
 
 
 def single_stage_reductions(source):
@@ -96,7 +80,7 @@ def offload_optimizer_init_wrapper(original, options):
     @wraps(original)
     def wrapped(optimizer, *args, **kwargs):
         original(optimizer, *args, **kwargs)
-        if disabled() or not optimizer.offload_optimizer:
+        if disabled():
             return
         if optimizer.swap_optimizer:
             raise ValueError("module compile supports CPU optimizer offload, not NVMe swapping")
@@ -118,17 +102,13 @@ def offload_optimizer_init_wrapper(original, options):
                 offset += size
         if optimizer.offload_optimizer_pin_memory:
             accelerator.unpin_memory(old_pool)
-        for master in optimizer.fp32_partitioned_groups_flat:
-            if master.device.type != "cpu":
-                master.grad = None
-        optimizer._alpamayo_native_cpu_offload = True
     return wrapped
 
 
 def offload_norm_groups_wrapper(original, options):
     @wraps(original)
     def wrapped(optimizer):
-        if not getattr(optimizer, "_alpamayo_native_cpu_offload", False):
+        if disabled():
             return original(optimizer)
         return [optimizer.get_grad_norm_direct(optimizer.averaged_gradients[i], group)
                 for i, group in enumerate(optimizer.fp16_groups)]
@@ -138,38 +118,23 @@ def offload_norm_groups_wrapper(original, options):
 def offload_prepare_sub_group_wrapper(original, options):
     @wraps(original)
     def wrapped(optimizer, sub_group_id, timer_names):
-        if not getattr(optimizer, "_alpamayo_native_cpu_offload", False):
+        if disabled():
             return original(optimizer, sub_group_id, timer_names)
         master = optimizer.fp32_partitioned_groups_flat[sub_group_id]
-        if master.device.type == "cpu":
-            # Keep DeepSpeed's pinned CPU gradient buffer. The blocking copy
-            # also ensures CPU Adam cannot read an incomplete device transfer.
-            master.grad.copy_(optimizer.flatten(optimizer.averaged_gradients[sub_group_id]))
-            optimizer.zero_grad(set_to_none=True)
-            optimizer.averaged_gradients[sub_group_id] = None
-        else:
-            optimizer._prepare_fp32_grad_for_sub_group(sub_group_id)
+        # Keep DeepSpeed's pinned CPU gradient buffer. The blocking copy
+        # also ensures CPU Adam cannot read an incomplete device transfer.
+        master.grad.copy_(optimizer.flatten(optimizer.averaged_gradients[sub_group_id]))
+        optimizer.zero_grad(set_to_none=True)
+        optimizer.averaged_gradients[sub_group_id] = None
     return wrapped
 
 
 def offload_unscale_clip_wrapper(original, options):
     @wraps(original)
     def wrapped(optimizer, sub_group_id, total_norm):
-        if (getattr(optimizer, "_alpamayo_native_cpu_offload", False)
-                and optimizer.fp32_partitioned_groups_flat[sub_group_id].device.type == "cpu"):
+        if not disabled():
             total_norm = total_norm.cpu()
         return original(optimizer, sub_group_id, total_norm)
-    return wrapped
-
-
-def offload_release_sub_group_wrapper(original, options):
-    @wraps(original)
-    def wrapped(optimizer, sub_group_id, timer_names):
-        result = original(optimizer, sub_group_id, timer_names)
-        if (getattr(optimizer, "_alpamayo_native_cpu_offload", False)
-                and optimizer.fp32_partitioned_groups_flat[sub_group_id].device.type != "cpu"):
-            optimizer.fp32_partitioned_groups_flat[sub_group_id].grad = None
-        return result
     return wrapped
 
 

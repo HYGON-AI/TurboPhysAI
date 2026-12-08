@@ -11,6 +11,8 @@ optimization_modules:
 extends: []
 compatibility: {}
 optimization_groups:
+- id: alpamayo2.cpu_adam_compat
+  enabled: true
 - id: alpamayo2.padding_crop
   enabled: true
   options:
