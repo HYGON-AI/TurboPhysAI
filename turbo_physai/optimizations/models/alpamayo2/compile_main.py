@@ -21,6 +21,23 @@ def disabled():
     return os.environ.get("TURBO_PHYSAI_DISABLE_TORCH_COMPILE") == "1"
 
 
+def cpu_info_wrapper(original, options):
+    @wraps(original)
+    def wrapped(*args, **kwargs):
+        # py-cpuinfo starts a JSON-producing Python helper. It is not a
+        # training worker: Turbo's inherited startup report corrupts its JSON.
+        previous = os.environ.get("TURBO_PHYSAI_BOOTSTRAP")
+        os.environ["TURBO_PHYSAI_BOOTSTRAP"] = "0"
+        try:
+            return original(*args, **kwargs)
+        finally:
+            if previous is None:
+                os.environ.pop("TURBO_PHYSAI_BOOTSTRAP", None)
+            else:
+                os.environ["TURBO_PHYSAI_BOOTSTRAP"] = previous
+    return wrapped
+
+
 def single_stage_reductions(source):
     """Change only Inductor's literal loop pipeline directive, preserving math."""
     return re.sub(r"(?m)^([ \t]*for \w+ in tl\.range\([^\n]*, num_stages = )2(\):)$",
@@ -38,7 +55,7 @@ def reduction_codegen_wrapper(original, options):
         device = V.graph.get_current_device_or_throw()
         if torch.version.hip and device.type == "cuda":
             arch = torch.cuda.get_device_properties(device).gcnArchName.split(":")[0]
-            if arch == "gfx938":
+            if arch in ("gfx936", "gfx938"):
                 return single_stage_reductions(source)
         return source
     return wrapped
@@ -57,8 +74,8 @@ def validate_checkpointing(blocks):
 def validate_engine(engine):
     if engine.zero_optimization_stage() != 3:
         raise ValueError("module compile requires ZeRO-3")
-    if engine.zero_use_cpu_optimizer() or getattr(engine.zero_offload_param(), "device", "none") not in ("none", None):
-        raise ValueError("this experimental compile path requires no optimizer/parameter CPU offload")
+    if getattr(engine.zero_offload_param(), "device", "none") not in ("none", None):
+        raise ValueError("module compile requires device-resident parameter shards")
     if not engine.is_deepcompile_enabled():
         raise RuntimeError("native DeepCompile must be enabled; ordinary torch.compile is insufficient for ZeRO-3")
     if engine.is_compiled:
@@ -73,6 +90,87 @@ def validate_engine(engine):
     import torch
     if torch._dynamo.config.suppress_errors:
         raise ValueError("compiler error suppression is incompatible with strict module compile")
+
+
+def offload_optimizer_init_wrapper(original, options):
+    @wraps(original)
+    def wrapped(optimizer, *args, **kwargs):
+        original(optimizer, *args, **kwargs)
+        if disabled() or not optimizer.offload_optimizer:
+            return
+        if optimizer.swap_optimizer:
+            raise ValueError("module compile supports CPU optimizer offload, not NVMe swapping")
+        import torch
+        from deepspeed.accelerator import get_accelerator
+        accelerator = get_accelerator()
+        old_pool = optimizer.grad_partitions_flat_buffer
+        # Native ReduceScatter writes into this buffer; CPU Adam receives its
+        # subgroup's FP32 copy only after native backward has completed.
+        pool = torch.zeros_like(old_pool, device=accelerator.current_device_name())
+        optimizer.grad_partitions_flat_buffer = pool
+        partitions = optimizer._DeepSpeedZeroOptimizer_Stage3__param_id_to_grad_partition
+        partitions.clear()
+        offset = 0
+        for group in optimizer.fp16_groups:
+            for param in group:
+                size = param.partition_numel()
+                partitions[param.ds_id] = pool.narrow(0, offset, size)
+                offset += size
+        if optimizer.offload_optimizer_pin_memory:
+            accelerator.unpin_memory(old_pool)
+        for master in optimizer.fp32_partitioned_groups_flat:
+            if master.device.type != "cpu":
+                master.grad = None
+        optimizer._alpamayo_native_cpu_offload = True
+    return wrapped
+
+
+def offload_norm_groups_wrapper(original, options):
+    @wraps(original)
+    def wrapped(optimizer):
+        if not getattr(optimizer, "_alpamayo_native_cpu_offload", False):
+            return original(optimizer)
+        return [optimizer.get_grad_norm_direct(optimizer.averaged_gradients[i], group)
+                for i, group in enumerate(optimizer.fp16_groups)]
+    return wrapped
+
+
+def offload_prepare_sub_group_wrapper(original, options):
+    @wraps(original)
+    def wrapped(optimizer, sub_group_id, timer_names):
+        if not getattr(optimizer, "_alpamayo_native_cpu_offload", False):
+            return original(optimizer, sub_group_id, timer_names)
+        master = optimizer.fp32_partitioned_groups_flat[sub_group_id]
+        if master.device.type == "cpu":
+            # Keep DeepSpeed's pinned CPU gradient buffer. The blocking copy
+            # also ensures CPU Adam cannot read an incomplete device transfer.
+            master.grad.copy_(optimizer.flatten(optimizer.averaged_gradients[sub_group_id]))
+            optimizer.zero_grad(set_to_none=True)
+            optimizer.averaged_gradients[sub_group_id] = None
+        else:
+            optimizer._prepare_fp32_grad_for_sub_group(sub_group_id)
+    return wrapped
+
+
+def offload_unscale_clip_wrapper(original, options):
+    @wraps(original)
+    def wrapped(optimizer, sub_group_id, total_norm):
+        if (getattr(optimizer, "_alpamayo_native_cpu_offload", False)
+                and optimizer.fp32_partitioned_groups_flat[sub_group_id].device.type == "cpu"):
+            total_norm = total_norm.cpu()
+        return original(optimizer, sub_group_id, total_norm)
+    return wrapped
+
+
+def offload_release_sub_group_wrapper(original, options):
+    @wraps(original)
+    def wrapped(optimizer, sub_group_id, timer_names):
+        result = original(optimizer, sub_group_id, timer_names)
+        if (getattr(optimizer, "_alpamayo_native_cpu_offload", False)
+                and optimizer.fp32_partitioned_groups_flat[sub_group_id].device.type != "cpu"):
+            optimizer.fp32_partitioned_groups_flat[sub_group_id].grad = None
+        return result
+    return wrapped
 
 
 class CompileState:
