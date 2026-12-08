@@ -131,13 +131,3 @@ ZERO3_MODULE_COMPILE = group(
     ),
     depends_on=("alpamayo2.flash_attention",),
 )
-
-
-GRAD_NORM_COMPILE = group(
-    "alpamayo2.grad_norm_compile",
-    wrap(
-        target="deepspeed.runtime.zero.stage3.DeepSpeedZeroOptimizer_Stage3.get_grad_norm_direct",
-        replacement="turbo_physai.optimizations.models.alpamayo2.compile_grad_norm.compile_grad_norm",
-        runtime_condition="turbo_physai.optimizations.models.alpamayo2.compile_grad_norm.supports_grad_norm",
-    ),
-)

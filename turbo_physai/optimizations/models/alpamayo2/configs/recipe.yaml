@@ -3,7 +3,8 @@ kind: OptimizationConfig
 metadata:
   id: model.alpamayo2.hcu
   version: 0.1.0
-  description: Alpamayo 2 Super four-region DeepCompile with the default communication group
+  description: Alpamayo 2 Super four-region DeepCompile with the default communication
+    group
 model:
   name: alpamayo2
 optimization_modules:
@@ -25,5 +26,3 @@ optimization_groups:
   enabled: true
   options:
     dynamic: true
-- id: alpamayo2.grad_norm_compile
-  enabled: true
