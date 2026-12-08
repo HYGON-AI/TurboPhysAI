@@ -177,8 +177,7 @@ mkdir -p /workspace/logs "$OUTPUT_DIR"
 set -o pipefail
 
 DEEPSPEED_CONFIG="$OUTPUT_DIR/zero3.json"
-/usr/local/bin/python3 \
-  /workspace/TurboPhysAI/model_examples/Alpamayo2/prepare_deepspeed.py \
+/usr/local/bin/python3 -m turbo_physai.optimizations.models.alpamayo2.prepare_deepspeed \
   configs/deepspeed/zero3.json "$DEEPSPEED_CONFIG" --ratio "$CPU_OFFLOAD_RATIO" || exit 1
 
 /usr/local/bin/turbo-physai run \
