@@ -144,18 +144,22 @@ cd /workspace/alpamayo-recipes
 | `PAI_DIR` | `/workspace/PhysicalAI-Autonomous-Vehicles-stage1-7cam` | 数据集目录 |
 | `NUM_WORKERS` | `2` | 每个训练进程的 DataLoader worker 数 |
 | `GRADIENT_ACCUMULATION_STEPS` | `1` | 梯度累积次数 |
+| `CPU_OFFLOAD_RATIO` | `0` | `0` 关闭 CPU optimizer offload；`0 < ratio <= 1` 开启并设置卸载比例 |
 | `MAX_STEPS` | `100000` | 目标总步数，包含续训前已完成的步数 |
 | `SAVE_STEPS` | `500` | 每隔多少个优化器更新步保存一次完整 checkpoint |
 | `RESUME_CHECKPOINT` | `null` | 从头训练；续训时改为已有完整 checkpoint 目录的绝对路径 |
 | `data.*.chunk_ids` | `0-1` | 数据分块范围，格式为 `起始-结束`（左闭右开）；训练集和验证集可分别配置 |
-| `trainer.deepspeed` | `configs/deepspeed/zero3.json` | 相对训练配方目录的 ZeRO-3 配置 |
+| `trainer.deepspeed` | `$OUTPUT_DIR/zero3.json` | 由官方 `configs/deepspeed/zero3.json` 生成，按 `CPU_OFFLOAD_RATIO` 设置 optimizer offload |
 | `OUTPUT_DIR` | `/workspace/outputs/alpamayo2-stage1-${STAMP}` | 本次运行输出目录；`STAMP` 为启动时间戳 |
 | checkpoint 目录 | `$OUTPUT_DIR/checkpoint-<step>/` | 保存模型权重和完整续训状态 |
 | `LOG_FILE` | `/workspace/logs/alpamayo2-stage1-${STAMP}.log` | 本次训练日志 |
 
+启动前设置 `export CPU_OFFLOAD_RATIO=0` 关闭 CPU optimizer offload，或设置 `export CPU_OFFLOAD_RATIO=0.3` 使用部分卸载、`export CPU_OFFLOAD_RATIO=1` 使用全量卸载；不设置时默认为 `0`。比例按 DeepSpeed 参数子组生效，较低比例仍可能 OOM。下方命令只在本次输出目录生成配置，保留官方配置和原 7opt 优化项选择。
+
 ```bash
 export MODEL_DIR=/workspace/alpamayo2-super
 export PAI_DIR=/workspace/PhysicalAI-Autonomous-Vehicles-stage1-7cam
+export CPU_OFFLOAD_RATIO="${CPU_OFFLOAD_RATIO:-0}"
 NUM_WORKERS=2
 GRADIENT_ACCUMULATION_STEPS=1
 MAX_STEPS=100000
@@ -174,6 +178,26 @@ LOG_FILE="/workspace/logs/alpamayo2-stage1-${STAMP}.log"
 mkdir -p /workspace/logs "$OUTPUT_DIR"
 set -o pipefail
 
+export DEEPSPEED_CONFIG="$OUTPUT_DIR/zero3.json"
+/usr/local/bin/python3 - <<'PY' || exit 1
+import json
+import os
+from pathlib import Path
+
+ratio = float(os.environ["CPU_OFFLOAD_RATIO"])
+if not 0 <= ratio <= 1:
+    raise ValueError("CPU_OFFLOAD_RATIO must be between 0 and 1")
+config = json.loads(Path("configs/deepspeed/zero3.json").read_text())
+zero = config["zero_optimization"]
+if ratio == 0:
+    zero.pop("offload_optimizer", None)
+else:
+    zero["offload_optimizer"] = {
+        "device": "cpu", "pin_memory": True, "ratio": ratio,
+    }
+Path(os.environ["DEEPSPEED_CONFIG"]).write_text(json.dumps(config, indent=2) + "\n")
+PY
+
 /usr/local/bin/turbo-physai run \
   --optimization-config /workspace/TurboPhysAI/turbo_physai/optimizations/models/alpamayo2/configs/optimization.yaml \
   --runtime-config /workspace/TurboPhysAI/turbo_physai/optimizations/models/alpamayo2/configs/runtime.yaml \
@@ -189,7 +213,7 @@ set -o pipefail
     data.train_dataset.chunk_ids="0-1" \
     data.val_dataset.local_dir="$PAI_DIR" \
     data.val_dataset.chunk_ids="0-1" \
-    trainer.deepspeed=configs/deepspeed/zero3.json \
+    trainer.deepspeed="$DEEPSPEED_CONFIG" \
     trainer.dataloader_num_workers="$NUM_WORKERS" \
     trainer.gradient_accumulation_steps="$GRADIENT_ACCUMULATION_STEPS" \
     trainer.max_steps="$MAX_STEPS" \
