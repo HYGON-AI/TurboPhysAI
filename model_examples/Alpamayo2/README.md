@@ -145,12 +145,11 @@ cd /workspace/alpamayo-recipes
 | `NUM_WORKERS` | `4` | 每个训练进程的 DataLoader worker 数 |
 | `OMP_NUM_THREADS` | `1` | 每个进程的 OpenMP 线程数 |
 | `GRADIENT_ACCUMULATION_STEPS` | `1` | 梯度累积次数 |
-| `CPU_OFFLOAD_RATIO` | `1` | 默认全量 CPU optimizer offload，保留 `pin_memory=true` |
 | `MAX_STEPS` | `100000` | 目标总步数，包含续训前已完成的步数 |
 | `SAVE_STEPS` | `500` | 每隔多少个优化器更新步保存一次完整 checkpoint |
 | `RESUME_CHECKPOINT` | `null` | 从头训练；续训时改为已有完整 checkpoint 目录的绝对路径 |
 | `data.*.chunk_ids` | `0-1` | 数据分块范围，格式为 `起始-结束`（左闭右开）；训练集和验证集可分别配置 |
-| `trainer.deepspeed` | `$OUTPUT_DIR/zero3.json` | 由官方 `configs/deepspeed/zero3.json` 生成，按 `CPU_OFFLOAD_RATIO` 设置 optimizer offload |
+| `trainer.deepspeed` | `configs/deepspeed/zero3_optimizer_offload.json` | 直接使用官方全量 CPU optimizer offload 配置，`pin_memory=true`、`ratio` 默认 `1` |
 | `OUTPUT_DIR` | `/workspace/outputs/alpamayo2-stage1-${STAMP}` | 本次运行输出目录；`STAMP` 为启动时间戳 |
 | checkpoint 目录 | `$OUTPUT_DIR/checkpoint-<step>/` | 保存模型权重和完整续训状态 |
 | `LOG_FILE` | `/workspace/logs/alpamayo2-stage1-${STAMP}.log` | 本次训练日志 |
@@ -160,7 +159,6 @@ CPU offload 配置独立于 compile 开关：关闭四区域 compile 后仍默�
 ```bash
 export MODEL_DIR=/workspace/alpamayo2-super
 export PAI_DIR=/workspace/PhysicalAI-Autonomous-Vehicles-stage1-7cam
-CPU_OFFLOAD_RATIO=1
 NUM_WORKERS=4
 GRADIENT_ACCUMULATION_STEPS=1
 MAX_STEPS=100000
@@ -179,10 +177,6 @@ LOG_FILE="/workspace/logs/alpamayo2-stage1-${STAMP}.log"
 mkdir -p /workspace/logs "$OUTPUT_DIR"
 set -o pipefail
 
-DEEPSPEED_CONFIG="$OUTPUT_DIR/zero3.json"
-/usr/local/bin/python3 -m turbo_physai.optimizations.models.alpamayo2.prepare_deepspeed \
-  configs/deepspeed/zero3.json "$DEEPSPEED_CONFIG" --ratio "$CPU_OFFLOAD_RATIO" || exit 1
-
 /usr/local/bin/turbo-physai run \
   --optimization-config /workspace/TurboPhysAI/turbo_physai/optimizations/models/alpamayo2/configs/optimization.yaml \
   --runtime-config /workspace/TurboPhysAI/turbo_physai/optimizations/models/alpamayo2/configs/runtime.yaml \
@@ -198,7 +192,7 @@ DEEPSPEED_CONFIG="$OUTPUT_DIR/zero3.json"
     data.train_dataset.chunk_ids="0-1" \
     data.val_dataset.local_dir="$PAI_DIR" \
     data.val_dataset.chunk_ids="0-1" \
-    trainer.deepspeed="$DEEPSPEED_CONFIG" \
+    trainer.deepspeed=configs/deepspeed/zero3_optimizer_offload.json \
     trainer.dataloader_num_workers="$NUM_WORKERS" \
     trainer.gradient_accumulation_steps="$GRADIENT_ACCUMULATION_STEPS" \
     trainer.max_steps="$MAX_STEPS" \
