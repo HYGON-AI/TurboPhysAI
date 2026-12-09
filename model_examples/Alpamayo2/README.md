@@ -78,7 +78,7 @@ source /opt/dtk/env.sh
 继续使用容器内的 `/usr/local/bin/python3` 执行：
 
 ```bash
-git clone --branch codex/alpamayo2-stage1-stage2 --single-branch \
+git clone --branch alpamayo2-two-stages --single-branch \
   https://github.com/Coulsonq/TurboPhysAI.git /workspace/TurboPhysAI
 
 /usr/local/bin/python3 -m pip install --no-build-isolation /workspace/TurboPhysAI
