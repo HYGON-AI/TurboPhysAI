@@ -1,6 +1,6 @@
 # Alpamayo 2 应用说明
 
-本文介绍在海光 HCU 上准备 [Alpamayo 2 Super](https://github.com/NVlabs/alpamayo2) Stage 1 环境、安装 TurboPhysAI，并启动单节点八卡训练。
+本文介绍在海光 HCU 上准备 [Alpamayo 2 Super](https://github.com/NVlabs/alpamayo2) Stage 1 / Stage 2 环境、安装 TurboPhysAI，并启动单节点八卡训练。
 
 ## 1. 启动容器
 
@@ -78,7 +78,7 @@ source /opt/dtk/env.sh
 继续使用容器内的 `/usr/local/bin/python3` 执行：
 
 ```bash
-git clone --branch alpamayo2-no-comm-overlap-7opt --single-branch \
+git clone --branch codex/alpamayo2-stage1-stage2 --single-branch \
   https://github.com/Coulsonq/TurboPhysAI.git /workspace/TurboPhysAI
 
 /usr/local/bin/python3 -m pip install --no-build-isolation /workspace/TurboPhysAI
@@ -178,8 +178,8 @@ mkdir -p /workspace/logs "$OUTPUT_DIR"
 set -o pipefail
 
 /usr/local/bin/turbo-physai run \
-  --optimization-config /workspace/TurboPhysAI/turbo_physai/optimizations/models/alpamayo2/configs/optimization.yaml \
-  --runtime-config /workspace/TurboPhysAI/turbo_physai/optimizations/models/alpamayo2/configs/runtime.yaml \
+  --optimization-config /workspace/TurboPhysAI/turbo_physai/optimizations/models/alpamayo2/stage1/configs/optimization.yaml \
+  --runtime-config /workspace/TurboPhysAI/turbo_physai/optimizations/models/alpamayo2/stage1/configs/runtime.yaml \
   --log-report \
   -- \
   /usr/local/bin/torchrun \
@@ -202,3 +202,18 @@ set -o pipefail
     paths.output_dir="$OUTPUT_DIR" \
     2>&1 | tee "$LOG_FILE"
 ```
+
+## 7. Stage 2 优化配置
+
+Stage 1 与 Stage 2 的实现和配置分别位于 `turbo_physai/optimizations/models/alpamayo2/stage1/`、`stage2/`，各自使用独立的 Catalog、Recipe、生成配置及 RuntimeConfig。
+
+Stage 2 冻结 VLM、训练轨迹专家，启用 VLM FA2、跳过无用 VLM LM head、padding 裁剪、BF16 梯度通信和六区域 DeepCompile；专家 Attention 使用 SDPA。
+
+Stage 2 训练选择官方 `sft_stage2` 配方和 `configs/deepspeed/zero3.json`，并在 Turbo 启动参数中选择下列配置：
+
+| 参数 | 路径 |
+| --- | --- |
+| `--optimization-config` | `/workspace/TurboPhysAI/turbo_physai/optimizations/models/alpamayo2/stage2/configs/optimization.yaml` |
+| `--runtime-config` | `/workspace/TurboPhysAI/turbo_physai/optimizations/models/alpamayo2/stage2/configs/runtime.yaml` |
+
+两个 Stage 的 RuntimeConfig 均复用 `/workspace/alpamayo2-compile/` 下的 TorchInductor、Triton 缓存。

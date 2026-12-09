@@ -149,4 +149,4 @@ optimization_groups:
       - ast-v1:07fc2c98c4d70c8ba518887e5d6a3690be56e6da7976457dd4c6b2b372f30b68
   accuracy_only: false
 optimization_modules:
-- turbo_physai.optimizations.models.alpamayo2.catalog
+- turbo_physai.optimizations.models.alpamayo2.stage1.catalog

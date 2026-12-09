@@ -452,11 +452,13 @@ setup(
             "optimizations/common/configs/*.yaml",
             "optimizations/common/*/configs/*.yaml",
             "optimizations/models/*/configs/*.yaml",
+            "optimizations/models/alpamayo2/stage*/configs/*.yaml",
             "optimizations/common/configs/.*.generation.json",
             "optimizations/common/*/configs/.*.generation.json",
             "optimizations/models/*/configs/.*.generation.json",
             "optimizations/models/lingbot_va/flex_assets/manifest.json",
             "optimizations/models/lingbot_va/flex_assets/templates/*.jinja",
+            "optimizations/models/alpamayo2/stage*/configs/.*.generation.json",
             # _sitedir is deliberately not a package: it must contribute
             # sitecustomize.py to PYTHONPATH without being importable itself.
             "bootstrap/_sitedir/sitecustomize.py",

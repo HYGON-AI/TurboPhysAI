@@ -8,7 +8,7 @@ metadata:
 model:
   name: alpamayo2
 optimization_modules:
-- turbo_physai.optimizations.models.alpamayo2.catalog
+- turbo_physai.optimizations.models.alpamayo2.stage1.catalog
 extends: []
 compatibility: {}
 optimization_groups:

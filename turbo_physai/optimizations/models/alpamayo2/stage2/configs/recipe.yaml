@@ -1,0 +1,27 @@
+schema_version: turbophysai/optimization-config/v1
+kind: OptimizationConfig
+metadata:
+  id: model.alpamayo2.stage2.hcu
+  version: 0.1.0
+  description: Alpamayo 2 frozen-VLM expert training on HCU with ZeRO-3
+model:
+  name: alpamayo2
+optimization_modules:
+- turbo_physai.optimizations.models.alpamayo2.stage2.catalog
+extends: []
+compatibility: {}
+optimization_groups:
+- id: alpamayo2.stage2.flash_attention
+  enabled: true
+  options:
+    expert_attn_implementation: sdpa
+- id: alpamayo2.stage2.expert_skip_lm_head
+  enabled: true
+- id: alpamayo2.stage2.padding_crop
+  enabled: true
+  options:
+    trim_train_padding_multiple: 128
+- id: alpamayo2.stage2.bf16_communication
+  enabled: true
+- id: alpamayo2.stage2.zero3_module_compile
+  enabled: true
