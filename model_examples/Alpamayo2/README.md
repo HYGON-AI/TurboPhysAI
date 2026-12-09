@@ -203,7 +203,7 @@ set -o pipefail
     2>&1 | tee "$LOG_FILE"
 ```
 
-## 7. Stage 2 优化配置
+## 7. 单节点八卡 Stage 2 训练
 
 Stage 1 与 Stage 2 的实现和配置分别位于 `turbo_physai/optimizations/models/alpamayo2/stage1/`、`stage2/`，各自使用独立的 Catalog、Recipe、生成配置及 RuntimeConfig。
 
@@ -217,3 +217,55 @@ Stage 2 训练选择官方 `sft_stage2` 配方和 `configs/deepspeed/zero3.json`
 | `--runtime-config` | `/workspace/TurboPhysAI/turbo_physai/optimizations/models/alpamayo2/stage2/configs/runtime.yaml` |
 
 两个 Stage 的 RuntimeConfig 均复用 `/workspace/alpamayo2-compile/` 下的 TorchInductor、Triton 缓存。
+
+以下命令按当前八卡配置启动：每卡 batch size 为 1、梯度累积为 1，默认运行 12 step。修改 `MAX_STEPS` 可调整训练步数；此示例关闭 checkpoint 保存。
+
+`STAGE1_VLM_CHECKPOINT=null` 时使用发布模型中的 VLM 权重；衔接 Stage 1 训练结果时，将其改为包含 `model.safetensors` 或 `model.safetensors.index.json` 的 Hugging Face checkpoint 目录。
+
+```bash
+export MODEL_DIR=/workspace/alpamayo2-super
+export PAI_DIR=/workspace/PhysicalAI-Autonomous-Vehicles-stage1-7cam
+STAGE1_VLM_CHECKPOINT=null
+NUM_WORKERS=4
+GRADIENT_ACCUMULATION_STEPS=1
+MAX_STEPS=12
+
+source /opt/dtk/env.sh
+export OMP_NUM_THREADS=1
+export HIP_VISIBLE_DEVICES=0,1,2,3,4,5,6,7
+export HIP_BUFFER_EXTRA_SIZE=0
+export LD_LIBRARY_PATH="/opt/hyhal/lib:${LD_LIBRARY_PATH:-}"
+unset GPU_MAX_HW_QUEUES MIOPEN_FIND_MODE PYTORCH_MIOPEN_SUGGEST_NHWC
+
+cd /workspace/alpamayo-recipes/recipes/alpamayo2_sft
+STAMP="$(date +%Y%m%d_%H%M%S)"
+OUTPUT_DIR="/workspace/outputs/alpamayo2-stage2-${STAMP}"
+LOG_FILE="/workspace/logs/alpamayo2-stage2-${STAMP}.log"
+mkdir -p /workspace/logs "$OUTPUT_DIR"
+set -o pipefail
+
+/usr/local/bin/turbo-physai run \
+  --optimization-config /workspace/TurboPhysAI/turbo_physai/optimizations/models/alpamayo2/stage2/configs/optimization.yaml \
+  --runtime-config /workspace/TurboPhysAI/turbo_physai/optimizations/models/alpamayo2/stage2/configs/runtime.yaml \
+  --log-report \
+  -- \
+  /usr/local/bin/torchrun \
+    --standalone --nnodes=1 --nproc_per_node=8 \
+    -m alpamayo2_sft.train_hf \
+    --config-path pkg://alpamayo2_sft/configs \
+    --config-name sft_stage2 \
+    model.pretrained_model_name_or_path="$MODEL_DIR" \
+    model.stage1_vlm_checkpoint_path="$STAGE1_VLM_CHECKPOINT" \
+    data.train_dataset.local_dir="$PAI_DIR" \
+    data.train_dataset.chunk_ids="0-1" \
+    data.val_dataset.local_dir="$PAI_DIR" \
+    data.val_dataset.chunk_ids="0-1" \
+    trainer.deepspeed=configs/deepspeed/zero3.json \
+    trainer.dataloader_num_workers="$NUM_WORKERS" \
+    trainer.gradient_accumulation_steps="$GRADIENT_ACCUMULATION_STEPS" \
+    trainer.max_steps="$MAX_STEPS" \
+    trainer.logging_steps=1 \
+    +trainer.save_strategy=no \
+    paths.output_dir="$OUTPUT_DIR" \
+    2>&1 | tee "$LOG_FILE"
+```
