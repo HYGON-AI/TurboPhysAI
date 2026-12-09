@@ -324,10 +324,13 @@ def accelerator_prepare_wrapper(original, options):
             if getattr(engine.module, "_alpamayo_compile_state", None) is not None:
                 continue
             validate_engine(engine)
+            from deepspeed.compile.passes.zero3_compile import CONTRACT
             state = CompileState(engine, options)
             engine.module._alpamayo_compile_state = state
+            engine.register_compile_pass("alpamayo2_stage1_z3", state.zero3_pass, CONTRACT)
             engine.compile(backend="inductor", compile_kwargs={"fullgraph": True, "dynamic": options.get("dynamic", True)},
-                schedule=[(0, [state.zero3_pass])])
+                schedule=[(0, ["alpamayo2_stage1_z3"]),
+                          (5, ["alpamayo2_stage1_z3", "prefetch"])])
             if not engine.is_deepcompile_active() or not getattr(engine, "_deepcompile_native_initialized", False):
                 raise RuntimeError("native DeepCompile initialization fell back to ordinary torch.compile")
         return result
@@ -340,8 +343,10 @@ def engine_forward_wrapper(original, options):
         state = getattr(engine.module, "_alpamayo_compile_state", None)
         if state is not None and not state.coverage_checked:
             from deepspeed.compile.backend import init_schedule
+            from deepspeed.compile.passes.prefetch import schedule_prefetch
             # Checkpoint loading restores global_steps after Accelerator.prepare.
-            init_schedule([(engine.global_steps, [state.zero3_pass])])
+            init_schedule([(engine.global_steps, [state.zero3_pass]),
+                           (engine.global_steps + 5, [state.zero3_pass, schedule_prefetch])])
         result = original(engine, *args, **kwargs)
         if state is not None:
             state.check_forward_coverage()

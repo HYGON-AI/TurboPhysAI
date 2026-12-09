@@ -185,6 +185,7 @@ def prepare_wrapper(original, options):
     def wrapped(accelerator, *args, **kwargs):
         import torch
         from deepspeed.runtime.engine import DeepSpeedEngine
+        from deepspeed.compile.passes.zero3_compile import CONTRACT
 
         result = original(accelerator, *args, **kwargs)
         for engine in result if isinstance(result, (tuple, list)) else (result,):
@@ -197,8 +198,10 @@ def prepare_wrapper(original, options):
             if torch._dynamo.config.suppress_errors:
                 raise ValueError("Stage2 compile requires compiler errors to propagate")
             engine.module._turbo_stage2_compile = state = _Audit(engine)
+            engine.register_compile_pass("alpamayo2_stage2_z3", state.z3_pass, CONTRACT)
             engine.compile(backend="inductor", compile_kwargs={"fullgraph": True, "dynamic": True},
-                           schedule=[(0, [state.z3_pass])])
+                           schedule=[(0, ["alpamayo2_stage2_z3"]),
+                                     (5, ["alpamayo2_stage2_z3", "prefetch"])])
             if not engine.is_deepcompile_active() or not engine._deepcompile_native_initialized:
                 raise RuntimeError("Native DeepCompile did not activate")
         return result
