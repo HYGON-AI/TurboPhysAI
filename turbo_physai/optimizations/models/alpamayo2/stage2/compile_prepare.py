@@ -139,8 +139,7 @@ def flash_import_wrapper(original, options):
 def flash_metadata_condition(*args, **kwargs):
     from .compile_main import disabled
 
-    return not disabled() and (
-        "_alpamayo_fa_metadata" in kwargs or torch.compiler.is_compiling())
+    return not disabled() and "_alpamayo_fa_metadata" in kwargs
 
 
 def flash_metadata_wrapper(original, options):
@@ -259,8 +258,12 @@ def text_forward_wrapper(original, options):
         from transformers.modeling_outputs import BaseModelOutputWithPast
         from transformers.masking_utils import create_causal_mask
 
-        for name in ("output_attentions", "output_hidden_states", "return_dict"):
-            kwargs.pop(name, None)
+        for name in ("output_attentions", "output_hidden_states"):
+            if kwargs.pop(name, getattr(model.config, name, False)):
+                raise ValueError(f"Stage2 compiled text forward does not support {name}=True")
+        return_dict = kwargs.pop("return_dict", None)
+        if return_dict is None:
+            return_dict = model.config.return_dict
         batch, length = inputs_embeds.shape[:2]
         prefix = (() if past_key_values is None else
                   tuple((layer.keys, layer.values) for layer in past_key_values.layers))
@@ -292,5 +295,6 @@ def text_forward_wrapper(original, options):
                 layer.lazy_initialization(key)
             # The graph already performed exactly DynamicLayer.update's cat.
             layer.keys, layer.values = key, value
-        return BaseModelOutputWithPast(last_hidden_state=hidden, past_key_values=cache)
+        output = BaseModelOutputWithPast(last_hidden_state=hidden, past_key_values=cache)
+        return output.to_tuple() if return_dict is False else output
     return wrapped
