@@ -181,14 +181,7 @@ def text_region(model, hidden_states, attention_mask, position_ids, text_positio
     return model.norm(hidden_states)
 
 
-def vision_condition(self, hidden_states, grid_thw, **kwargs):
-    return hasattr(self, "_alpamayo_compiled_region")
-
-
-def text_condition(self, input_ids=None, attention_mask=None, position_ids=None,
-                   past_key_values=None, inputs_embeds=None, use_cache=None,
-                   cache_position=None, visual_pos_masks=None, deepstack_visual_embeds=None,
-                   **kwargs):
+def compiled_module_condition(self, *args, **kwargs):
     return hasattr(self, "_alpamayo_compiled_region")
 
 

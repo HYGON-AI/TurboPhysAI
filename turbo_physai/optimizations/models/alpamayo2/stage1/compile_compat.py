@@ -9,7 +9,7 @@ from importlib import import_module
 
 _ACTIVE = False
 
-def _active():
+def fake_tensor_condition(*args, **kwargs):
     from .compile_main import disabled
     return _ACTIVE and not disabled()
 
@@ -24,9 +24,6 @@ def activate_fake_compat_wrapper(original, options):
         _ACTIVE = True
         # Torch targets are installed and restored by the Engine, not here.
     return wrapped
-
-def fake_record_condition(*args, **kwargs):
-    return _active()
 
 
 def fake_record_wrapper(original, options):
@@ -47,7 +44,7 @@ def fake_record_wrapper(original, options):
     return wrapped
 
 def tensor_match_condition(self, guard, value=None):
-    if not _active():
+    if not fake_tensor_condition():
         return False
     ds = import_module('deepspeed.compile.patch_fake_tensor')
     param = ds._resolve_zero3_guarded_value(self, guard, value)
@@ -67,9 +64,6 @@ def tensor_match_wrapper(original, options):
         verbose = ds.get_verbose_code_parts(code, guard)
         manager.add_lambda_guard(matches, verbose, guard.user_stack)
     return wrapped
-
-def fake_from_tensor_condition(*args, **kwargs):
-    return _active()
 
 
 def fake_from_tensor_wrapper(original, options):

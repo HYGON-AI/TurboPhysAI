@@ -201,6 +201,13 @@ def prepare_wrapper(original, options):
     return wrapped
 
 
+def engine_condition(*args, **kwargs):
+    if disabled():
+        return False
+    engine = args[0] if args else kwargs["self"]
+    return hasattr(engine.module, "_turbo_stage2_compile")
+
+
 def step_wrapper(original, options):
     if disabled():
         return original

@@ -318,15 +318,11 @@ def accelerator_prepare_wrapper(original, options):
     return wrapped
 
 
-def engine_forward_condition(*args, **kwargs):
+def engine_condition(*args, **kwargs):
     if disabled():
         return False
     engine = args[0] if args else kwargs["self"]
     return hasattr(engine.module, "_alpamayo_compile_state")
-
-
-def engine_step_condition(self, lr_kwargs=None):
-    return not disabled() and hasattr(self.module, "_alpamayo_compile_state")
 
 
 def engine_forward_wrapper(original, options):

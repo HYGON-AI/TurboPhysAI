@@ -17,7 +17,7 @@
       "role": "catalog",
       "base": "package",
       "path": "optimizations/models/alpamayo2/stage1/catalog.py",
-      "sha256": "407d883a9595774ab390530ac6c382db085c51872587b7bd8a9628a608cf80cf"
+      "sha256": "e6d6284d45776491c1d51d8d2df676619f69beb805c2884bb77373397d9fb72d"
     }
   ]
 }

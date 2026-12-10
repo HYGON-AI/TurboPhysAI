@@ -69,7 +69,7 @@ ZERO3_MODULE_COMPILE = group(
     wrap(
         target='torch._dynamo.variables.builder.wrap_to_fake_tensor_and_record',
         replacement='turbo_physai.optimizations.models.alpamayo2.stage1.compile_compat.fake_record_wrapper',
-        runtime_condition='turbo_physai.optimizations.models.alpamayo2.stage1.compile_compat.fake_record_condition',
+        runtime_condition='turbo_physai.optimizations.models.alpamayo2.stage1.compile_compat.fake_tensor_condition',
     ),
     wrap(
         target='torch._dynamo.guards.GuardBuilder.TENSOR_MATCH',
@@ -79,7 +79,7 @@ ZERO3_MODULE_COMPILE = group(
     wrap(
         target='torch._subclasses.fake_tensor.FakeTensorMode.from_tensor',
         replacement='turbo_physai.optimizations.models.alpamayo2.stage1.compile_compat.fake_from_tensor_wrapper',
-        runtime_condition='turbo_physai.optimizations.models.alpamayo2.stage1.compile_compat.fake_from_tensor_condition',
+        runtime_condition='turbo_physai.optimizations.models.alpamayo2.stage1.compile_compat.fake_tensor_condition',
     ),
     wrap(
         target='deepspeed.compile.list_schedule.get_node_requirements',
@@ -109,22 +109,22 @@ ZERO3_MODULE_COMPILE = group(
     wrap(
         target="deepspeed.runtime.engine.DeepSpeedEngine.forward",
         replacement="turbo_physai.optimizations.models.alpamayo2.stage1.compile_main.engine_forward_wrapper",
-        runtime_condition="turbo_physai.optimizations.models.alpamayo2.stage1.compile_main.engine_forward_condition",
+        runtime_condition="turbo_physai.optimizations.models.alpamayo2.stage1.compile_main.engine_condition",
     ),
     wrap(
         target="deepspeed.runtime.engine.DeepSpeedEngine.step",
         replacement="turbo_physai.optimizations.models.alpamayo2.stage1.compile_main.engine_step_wrapper",
-        runtime_condition="turbo_physai.optimizations.models.alpamayo2.stage1.compile_main.engine_step_condition",
+        runtime_condition="turbo_physai.optimizations.models.alpamayo2.stage1.compile_main.engine_condition",
     ),
     wrap(
         target="transformers.models.qwen3_vl.modeling_qwen3_vl.Qwen3VLVisionModel.forward",
         replacement="turbo_physai.optimizations.models.alpamayo2.stage1.compile_prepare.vision_forward_wrapper",
-        runtime_condition="turbo_physai.optimizations.models.alpamayo2.stage1.compile_prepare.vision_condition",
+        runtime_condition="turbo_physai.optimizations.models.alpamayo2.stage1.compile_prepare.compiled_module_condition",
     ),
     wrap(
         target="transformers.models.qwen3_vl.modeling_qwen3_vl.Qwen3VLTextModel.forward",
         replacement="turbo_physai.optimizations.models.alpamayo2.stage1.compile_prepare.text_forward_wrapper",
-        runtime_condition="turbo_physai.optimizations.models.alpamayo2.stage1.compile_prepare.text_condition",
+        runtime_condition="turbo_physai.optimizations.models.alpamayo2.stage1.compile_prepare.compiled_module_condition",
     ),
     wrap(
         target="transformers.modeling_flash_attention_utils.lazy_import_flash_attention",
