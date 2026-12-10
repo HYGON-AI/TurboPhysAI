@@ -38,9 +38,7 @@ def reduction_codegen_wrapper(original, options):
         from torch._inductor.virtualized import V
         device = V.graph.get_current_device_or_throw()
         if torch.version.hip and device.type == "cuda":
-            arch = torch.cuda.get_device_properties(device).gcnArchName.split(":")[0]
-            if arch in ("gfx936", "gfx938"):
-                return single_stage_reductions(source)
+            return single_stage_reductions(source)
         return source
     return wrapped
 

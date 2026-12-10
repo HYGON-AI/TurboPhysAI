@@ -22,8 +22,7 @@ def reduction_codegen_condition(*args, **kwargs):
     if not torch.version.hip:
         return False
     device = V.graph.get_current_device_or_throw()
-    return device.type == "cuda" and torch.cuda.get_device_properties(
-        device).gcnArchName.split(":")[0] in ("gfx936", "gfx938")
+    return device.type == "cuda"
 
 
 def reduction_codegen_wrapper(original, options):
