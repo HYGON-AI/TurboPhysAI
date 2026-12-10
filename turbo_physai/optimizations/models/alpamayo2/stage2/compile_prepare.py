@@ -117,21 +117,30 @@ def _vendor_flash_varlen(*args, **kwargs):
     return flash_attn_varlen_func(*args, **kwargs)
 
 
-def flash_import_wrapper(original, options):
+def flash_import_condition(implementation=None, *args, **kwargs):
     from .compile_main import disabled
 
+    return not disabled() and implementation in (None, "flash_attention_2")
+
+
+def flash_import_wrapper(original, options):
     @wraps(original)
     def wrapped(implementation=None, *args, **kwargs):
         result = original(implementation, *args, **kwargs)
-        if disabled() or implementation not in (None, "flash_attention_2"):
-            return result
         from flash_attn import flash_attn_varlen_func
         (padded, varlen, pad, unpad), process_kwargs = result
         if varlen is not flash_attn_varlen_func:
-            raise RuntimeError("four-region compile requires FA2 flash_attn.flash_attn_varlen_func")
+            raise RuntimeError("Stage2 six-region compile requires FA2 flash_attn.flash_attn_varlen_func")
         # Preserve signature-derived kwargs from the actual installed FA library.
         return (padded, _vendor_flash_varlen, pad, unpad), process_kwargs
     return wrapped
+
+
+def flash_metadata_condition(*args, **kwargs):
+    from .compile_main import disabled
+
+    return not disabled() and (
+        "_alpamayo_fa_metadata" in kwargs or torch.compiler.is_compiling())
 
 
 def flash_metadata_wrapper(original, options):
@@ -141,7 +150,7 @@ def flash_metadata_wrapper(original, options):
                 _alpamayo_fa_metadata=None, **kwargs):
         meta = _alpamayo_fa_metadata
         if meta is None:
-            return original(q, k, v, attention_mask, query_length, is_causal, *args, **kwargs)
+            raise RuntimeError("Stage2 compiled FlashAttention requires per-batch attention metadata")
         kwargs.update(position_ids=None, cu_seq_lens_q=meta.cu_seqlens,
             cu_seq_lens_k=meta.cu_seqlens_k, max_length_q=meta.max_length, max_length_k=meta.max_length)
         if meta.indices is None:

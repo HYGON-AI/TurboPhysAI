@@ -14,21 +14,24 @@ def _active():
     return _ACTIVE and not disabled()
 
 def activate_fake_compat_wrapper(original, options):
+    from .compile_main import disabled
+    if disabled():
+        return original
+
     @wraps(original)
     def wrapped():
-        from .compile_main import disabled
-        if disabled():
-            return original()
         global _ACTIVE
         _ACTIVE = True
         # Torch targets are installed and restored by the Engine, not here.
     return wrapped
 
+def fake_record_condition(*args, **kwargs):
+    return _active()
+
+
 def fake_record_wrapper(original, options):
     @wraps(original)
     def wrapped(t, *args, **kwargs):
-        if not _active():
-            return original(t, *args, **kwargs)
         import torch
         ds = import_module('deepspeed.compile.patch_fake_tensor')
         dummy = ds.wrap_if_ds_param(t)
@@ -43,29 +46,35 @@ def fake_record_wrapper(original, options):
         return result
     return wrapped
 
+def tensor_match_condition(self, guard, value=None):
+    if not _active():
+        return False
+    ds = import_module('deepspeed.compile.patch_fake_tensor')
+    param = ds._resolve_zero3_guarded_value(self, guard, value)
+    return hasattr(param, 'ds_id') and hasattr(param, 'ds_shape')
+
+
 def tensor_match_wrapper(original, options):
     @wraps(original)
     def wrapped(self, guard, value=None):
-        if _active():
-            ds = import_module('deepspeed.compile.patch_fake_tensor')
-            param = ds._resolve_zero3_guarded_value(self, guard, value)
-            if hasattr(param, 'ds_id') and hasattr(param, 'ds_shape'):
-                expected = ds._zero3_parameter_guard_metadata(param)
-                def matches(p):
-                    return ds._matches_zero3_parameter_metadata(p, expected)
-                code = f'DeepCompile ZeRO-3 semantic parameter ds_id={expected[-2]} shape={expected[-1]}'
-                manager = self.get_guard_manager(guard)
-                verbose = ds.get_verbose_code_parts(code, guard)
-                manager.add_lambda_guard(matches, verbose, guard.user_stack)
-                return
-        return original(self, guard, value)
+        ds = import_module('deepspeed.compile.patch_fake_tensor')
+        param = ds._resolve_zero3_guarded_value(self, guard, value)
+        expected = ds._zero3_parameter_guard_metadata(param)
+        def matches(p):
+            return ds._matches_zero3_parameter_metadata(p, expected)
+        code = f'DeepCompile ZeRO-3 semantic parameter ds_id={expected[-2]} shape={expected[-1]}'
+        manager = self.get_guard_manager(guard)
+        verbose = ds.get_verbose_code_parts(code, guard)
+        manager.add_lambda_guard(matches, verbose, guard.user_stack)
     return wrapped
+
+def fake_from_tensor_condition(*args, **kwargs):
+    return _active()
+
 
 def fake_from_tensor_wrapper(original, options):
     @wraps(original)
     def wrapped(self, t, *args, **kwargs):
-        if not _active():
-            return original(self,t,*args,**kwargs)
         ds = import_module('deepspeed.compile.patch_fake_tensor')
         with ds.unset_fake_temporarily():
             return original(self,ds.wrap_if_ds_param(t),*args,**kwargs)
@@ -87,10 +96,11 @@ def node_requirements(target_node, scheduled):
     return result
 
 def node_requirements_wrapper(original, options):
+    from .compile_main import disabled
+    if disabled():
+        return original
+
     @wraps(original)
     def wrapped(target_node, scheduled):
-        from .compile_main import disabled
-        if disabled():
-            return original(target_node, scheduled)
         return node_requirements(target_node,scheduled)
     return wrapped

@@ -4,7 +4,6 @@
 """Strict Stage-2 regions: frozen VLM inference and native expert training."""
 
 import copy
-import json
 import os
 import re
 from functools import wraps
@@ -14,23 +13,28 @@ def disabled():
     return os.environ.get("TURBO_PHYSAI_DISABLE_TORCH_COMPILE") == "1"
 
 
+def reduction_codegen_condition(*args, **kwargs):
+    if disabled():
+        return False
+    import torch
+    from torch._inductor.virtualized import V
+
+    if not torch.version.hip:
+        return False
+    device = V.graph.get_current_device_or_throw()
+    return device.type == "cuda" and torch.cuda.get_device_properties(
+        device).gcnArchName.split(":")[0] in ("gfx936", "gfx938")
+
+
 def reduction_codegen_wrapper(original, options):
     if disabled():
         return original
 
     @wraps(original)
     def wrapped(kernel, *args, **kwargs):
-        import torch
-        from torch._inductor.virtualized import V
-
         source = original(kernel, *args, **kwargs)
-        device = V.graph.get_current_device_or_throw()
-        if torch.version.hip and device.type == "cuda":
-            arch = torch.cuda.get_device_properties(device).gcnArchName.split(":")[0]
-            if arch in ("gfx936", "gfx938"):
-                source = re.sub(r"(?m)^([ \t]*for \w+ in tl\.range\([^\n]*, num_stages = )2(\):)$",
-                                r"\g<1>1\2", source)
-        return source
+        return re.sub(r"(?m)^([ \t]*for \w+ in tl\.range\([^\n]*, num_stages = )2(\):)$",
+                      r"\g<1>1\2", source)
 
     return wrapped
 
@@ -44,11 +48,7 @@ class _Audit:
         self.reductions = {}
         self.labels = {}
         self.executed = set()
-        self.steps = 0
-
-    def emit(self, event, **values):
-        print("ALPA_STAGE2_COMPILE " + json.dumps(dict(rank=self.engine.global_rank,
-              event=event, **values)), flush=True)
+        self.schedule_started = False
 
     def backend(self, name, native_backend):
         def compile_graph(gm, inputs):
@@ -62,9 +62,6 @@ class _Audit:
             with torch._inductor.config.patch(emulate_precision_casts=True,
                                                **{"triton.cudagraphs": False}):
                 result = native_backend(gm, inputs)
-            self.emit("compiled", region=name, parameters=len(parameters),
-                      trainable_parameters=len(parameters & self.trainable),
-                      nodes=len(list(gm.graph.nodes)))
 
             @wraps(result)
             def execute(*args, **kwargs):
@@ -101,11 +98,7 @@ class _Audit:
                      if getattr(p, "ds_id", None) in missing]
             raise RuntimeError(f"Stage2 compile coverage incomplete: parameters={names[:10]}, "
                                f"missing_count={len(missing)}, regions={regions-labels}")
-        self.steps += 1
         self.executed.clear()
-        self.emit("coverage_passed", step=self.steps, trainable_parameters=len(self.trainable),
-                  frozen_parameters=len(self.frozen_vlm), reduced_parameters=len(reduced),
-                  regions=sorted(labels))
 
 
 def config_wrapper(original, options):
@@ -171,8 +164,6 @@ def root_compile_wrapper(original, options):
             linear_region, backend=state.backend("action_out", backend), fullgraph=True, dynamic=True)
         model.expert.action_in_proj.compile(
             backend=state.backend("action_in", backend), fullgraph=True, dynamic=True)
-        state.emit("armed", regions=["vision", "embedding", "vlm_text", "action_in", "expert", "action_out"],
-                   fullgraph=True, dynamic=True)
 
     return wrapped
 
@@ -200,8 +191,7 @@ def prepare_wrapper(original, options):
             engine.module._turbo_stage2_compile = state = _Audit(engine)
             engine.register_compile_pass("alpamayo2_stage2_z3", state.z3_pass, CONTRACT)
             engine.compile(backend="inductor", compile_kwargs={"fullgraph": True, "dynamic": True},
-                           schedule=[(0, ["alpamayo2_stage2_z3"]),
-                                     (5, ["alpamayo2_stage2_z3", "prefetch"])])
+                           schedule=[(0, ["alpamayo2_stage2_z3", "prefetch"])])
             if not engine.is_deepcompile_active() or not engine._deepcompile_native_initialized:
                 raise RuntimeError("Native DeepCompile did not activate")
         return result
@@ -216,6 +206,25 @@ def step_wrapper(original, options):
     @wraps(original)
     def wrapped(engine, *args, **kwargs):
         engine.module._turbo_stage2_compile.check_before_step()
+        return original(engine, *args, **kwargs)
+
+    return wrapped
+
+
+def forward_wrapper(original, options):
+    if disabled():
+        return original
+
+    @wraps(original)
+    def wrapped(engine, *args, **kwargs):
+        state = engine.module._turbo_stage2_compile
+        if not state.schedule_started:
+            from deepspeed.compile.backend import init_schedule
+            from deepspeed.compile.passes.prefetch import schedule_prefetch
+
+            # HF restores global_steps after Accelerator.prepare.
+            init_schedule([(engine.global_steps, [state.z3_pass, schedule_prefetch])])
+            state.schedule_started = True
         return original(engine, *args, **kwargs)
 
     return wrapped
