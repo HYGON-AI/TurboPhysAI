@@ -117,14 +117,16 @@ def _vendor_flash_varlen(*args, **kwargs):
     return flash_attn_varlen_func(*args, **kwargs)
 
 
-def flash_import_wrapper(original, options):
+def flash_import_condition(implementation=None, *args, **kwargs):
     from .compile_main import disabled
 
+    return not disabled() and implementation in (None, "flash_attention_2")
+
+
+def flash_import_wrapper(original, options):
     @wraps(original)
     def wrapped(implementation=None, *args, **kwargs):
         result = original(implementation, *args, **kwargs)
-        if disabled() or implementation not in (None, "flash_attention_2"):
-            return result
         from flash_attn import flash_attn_varlen_func
         (padded, varlen, pad, unpad), process_kwargs = result
         if varlen is not flash_attn_varlen_func:
@@ -134,6 +136,12 @@ def flash_import_wrapper(original, options):
     return wrapped
 
 
+def flash_metadata_condition(*args, **kwargs):
+    from .compile_main import disabled
+
+    return not disabled() and "_alpamayo_fa_metadata" in kwargs
+
+
 def flash_metadata_wrapper(original, options):
     """Use original vendor FA; move only padding/scalar preparation out of graphs."""
     @wraps(original)
@@ -141,7 +149,7 @@ def flash_metadata_wrapper(original, options):
                 _alpamayo_fa_metadata=None, **kwargs):
         meta = _alpamayo_fa_metadata
         if meta is None:
-            return original(q, k, v, attention_mask, query_length, is_causal, *args, **kwargs)
+            raise RuntimeError("Stage1 compiled FlashAttention requires per-batch attention metadata")
         kwargs.update(position_ids=None, cu_seq_lens_q=meta.cu_seqlens,
             cu_seq_lens_k=meta.cu_seqlens_k, max_length_q=meta.max_length, max_length_k=meta.max_length)
         if meta.indices is None:
@@ -173,12 +181,25 @@ def text_region(model, hidden_states, attention_mask, position_ids, text_positio
     return model.norm(hidden_states)
 
 
+def vision_condition(self, hidden_states, grid_thw, **kwargs):
+    return hasattr(self, "_alpamayo_compiled_region")
+
+
+def text_condition(self, input_ids=None, attention_mask=None, position_ids=None,
+                   past_key_values=None, inputs_embeds=None, use_cache=None,
+                   cache_position=None, visual_pos_masks=None, deepstack_visual_embeds=None,
+                   **kwargs):
+    return hasattr(self, "_alpamayo_compiled_region")
+
+
+def parameter_condition(self, *args, **kwargs):
+    return hasattr(self, "_alpamayo_compiled_parameter_region")
+
+
 def vision_forward_wrapper(original, options):
     @wraps(original)
     def wrapped(model, hidden_states, grid_thw, **kwargs):
-        region = getattr(model, "_alpamayo_compiled_region", None)
-        if region is None:
-            return original(model, hidden_states, grid_thw, **kwargs)
+        region = model._alpamayo_compiled_region
         metadata = prepare_vision_metadata(model, grid_thw, hidden_states.device,
                                            model._alpamayo_region_dtype)
         return region(model, hidden_states, metadata, **kwargs)
@@ -190,17 +211,18 @@ def text_forward_wrapper(original, options):
     def wrapped(model, input_ids=None, attention_mask=None, position_ids=None, past_key_values=None,
                 inputs_embeds=None, use_cache=None, cache_position=None, visual_pos_masks=None,
                 deepstack_visual_embeds=None, **kwargs):
-        region = getattr(model, "_alpamayo_compiled_region", None)
-        if region is None:
-            return original(model, input_ids=input_ids, attention_mask=attention_mask, position_ids=position_ids,
-                past_key_values=past_key_values, inputs_embeds=inputs_embeds, use_cache=use_cache,
-                cache_position=cache_position, visual_pos_masks=visual_pos_masks,
-                deepstack_visual_embeds=deepstack_visual_embeds, **kwargs)
+        region = model._alpamayo_compiled_region
         from transformers.modeling_outputs import BaseModelOutputWithPast
         from transformers.masking_utils import create_causal_mask
 
-        for name in ("output_attentions", "output_hidden_states", "return_dict"):
-            kwargs.pop(name, None)
+        for name in ("output_attentions", "output_hidden_states"):
+            if kwargs.pop(name, getattr(model.config, name, False)):
+                raise ValueError(f"Stage1 compiled text forward does not support {name}=True")
+        return_dict = kwargs.pop("return_dict", None)
+        if return_dict is None:
+            return_dict = model.config.return_dict
+        if past_key_values is not None or (model.config.use_cache if use_cache is None else use_cache):
+            raise ValueError("Stage1 compiled training does not support KV cache")
         batch, length = inputs_embeds.shape[:2]
         if cache_position is None:
             cache_position = torch.arange(length, device=inputs_embeds.device)
@@ -221,7 +243,8 @@ def text_forward_wrapper(original, options):
             visual_indices = visual_pos_masks.to(inputs_embeds.device).flatten().nonzero().flatten()
         result = region(model, inputs_embeds, mask, position_ids, text_positions,
             cache_position, visual_indices, deepstack_visual_embeds, fa_metadata, **kwargs)
-        return BaseModelOutputWithPast(last_hidden_state=result, past_key_values=None)
+        output = BaseModelOutputWithPast(last_hidden_state=result, past_key_values=None)
+        return output.to_tuple() if return_dict is False else output
     return wrapped
 
 
@@ -229,8 +252,6 @@ def parameter_forward_wrapper(original, options):
     """Only the marked embedding and LM head; other Linear/Embedding calls retain original behavior."""
     @wraps(original)
     def wrapped(model, *args, **kwargs):
-        region = getattr(model, "_alpamayo_compiled_parameter_region", None)
-        if region is None:
-            return original(model, *args, **kwargs)
+        region = model._alpamayo_compiled_parameter_region
         return region(model, *args, **kwargs)
     return wrapped

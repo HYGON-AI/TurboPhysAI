@@ -69,14 +69,17 @@ ZERO3_MODULE_COMPILE = group(
     wrap(
         target='torch._dynamo.variables.builder.wrap_to_fake_tensor_and_record',
         replacement='turbo_physai.optimizations.models.alpamayo2.stage1.compile_compat.fake_record_wrapper',
+        runtime_condition='turbo_physai.optimizations.models.alpamayo2.stage1.compile_compat.fake_record_condition',
     ),
     wrap(
         target='torch._dynamo.guards.GuardBuilder.TENSOR_MATCH',
         replacement='turbo_physai.optimizations.models.alpamayo2.stage1.compile_compat.tensor_match_wrapper',
+        runtime_condition='turbo_physai.optimizations.models.alpamayo2.stage1.compile_compat.tensor_match_condition',
     ),
     wrap(
         target='torch._subclasses.fake_tensor.FakeTensorMode.from_tensor',
         replacement='turbo_physai.optimizations.models.alpamayo2.stage1.compile_compat.fake_from_tensor_wrapper',
+        runtime_condition='turbo_physai.optimizations.models.alpamayo2.stage1.compile_compat.fake_from_tensor_condition',
     ),
     wrap(
         target='deepspeed.compile.list_schedule.get_node_requirements',
@@ -85,6 +88,7 @@ ZERO3_MODULE_COMPILE = group(
     wrap(
         target="torch._inductor.codegen.triton.TritonKernel.codegen_kernel",
         replacement="turbo_physai.optimizations.models.alpamayo2.stage1.compile_main.reduction_codegen_wrapper",
+        runtime_condition="turbo_physai.optimizations.models.alpamayo2.stage1.compile_main.reduction_codegen_condition",
     ),
     wrap(
         target="deepspeed.compile.init_z3._allow_dynamo_dynamic_parameter_shapes_for_z3",
@@ -105,31 +109,43 @@ ZERO3_MODULE_COMPILE = group(
     wrap(
         target="deepspeed.runtime.engine.DeepSpeedEngine.forward",
         replacement="turbo_physai.optimizations.models.alpamayo2.stage1.compile_main.engine_forward_wrapper",
+        runtime_condition="turbo_physai.optimizations.models.alpamayo2.stage1.compile_main.engine_forward_condition",
+    ),
+    wrap(
+        target="deepspeed.runtime.engine.DeepSpeedEngine.step",
+        replacement="turbo_physai.optimizations.models.alpamayo2.stage1.compile_main.engine_step_wrapper",
+        runtime_condition="turbo_physai.optimizations.models.alpamayo2.stage1.compile_main.engine_step_condition",
     ),
     wrap(
         target="transformers.models.qwen3_vl.modeling_qwen3_vl.Qwen3VLVisionModel.forward",
         replacement="turbo_physai.optimizations.models.alpamayo2.stage1.compile_prepare.vision_forward_wrapper",
+        runtime_condition="turbo_physai.optimizations.models.alpamayo2.stage1.compile_prepare.vision_condition",
     ),
     wrap(
         target="transformers.models.qwen3_vl.modeling_qwen3_vl.Qwen3VLTextModel.forward",
         replacement="turbo_physai.optimizations.models.alpamayo2.stage1.compile_prepare.text_forward_wrapper",
+        runtime_condition="turbo_physai.optimizations.models.alpamayo2.stage1.compile_prepare.text_condition",
     ),
     wrap(
         target="transformers.modeling_flash_attention_utils.lazy_import_flash_attention",
         replacement="turbo_physai.optimizations.models.alpamayo2.stage1.compile_prepare.flash_import_wrapper",
+        runtime_condition="turbo_physai.optimizations.models.alpamayo2.stage1.compile_prepare.flash_import_condition",
     ),
     wrap(
         target="transformers.modeling_flash_attention_utils._flash_attention_forward",
         aliases=("transformers.integrations.flash_attention._flash_attention_forward",),
         replacement="turbo_physai.optimizations.models.alpamayo2.stage1.compile_prepare.flash_metadata_wrapper",
+        runtime_condition="turbo_physai.optimizations.models.alpamayo2.stage1.compile_prepare.flash_metadata_condition",
     ),
     wrap(
         target="torch.nn.modules.sparse.Embedding.forward",
         replacement="turbo_physai.optimizations.models.alpamayo2.stage1.compile_prepare.parameter_forward_wrapper",
+        runtime_condition="turbo_physai.optimizations.models.alpamayo2.stage1.compile_prepare.parameter_condition",
     ),
     wrap(
         target="torch.nn.modules.linear.Linear.forward",
         replacement="turbo_physai.optimizations.models.alpamayo2.stage1.compile_prepare.parameter_forward_wrapper",
+        runtime_condition="turbo_physai.optimizations.models.alpamayo2.stage1.compile_prepare.parameter_condition",
     ),
     depends_on=("alpamayo2.flash_attention",),
 )
