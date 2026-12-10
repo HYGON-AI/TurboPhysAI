@@ -146,7 +146,9 @@ cd /workspace/alpamayo-recipes
 | `OMP_NUM_THREADS` | `1` | 每个进程的 OpenMP 线程数 |
 | `GRADIENT_ACCUMULATION_STEPS` | `1` | 梯度累积次数 |
 | `MAX_STEPS` | `100000` | 目标总步数，包含续训前已完成的步数 |
-| `SAVE_STEPS` | `500` | checkpoint 保存间隔，单位为优化器更新步 |
+| `LOGGING_STEPS` | `5` | 日志记录间隔，单位为优化器更新步 |
+| `SAVE_STRATEGY` | `steps` | `steps` 按步保存 checkpoint；`no` 不保存 |
+| `SAVE_STEPS` | `500` | checkpoint 保存间隔；`SAVE_STRATEGY=steps` 时生效 |
 | `RESUME_CHECKPOINT` | `null` | 从头训练；续训时填写完整 checkpoint 目录的绝对路径 |
 | `data.*.chunk_ids` | `0-1` | 数据分块范围，左闭右开；训练集和验证集可分别修改 |
 | `trainer.deepspeed` | `configs/deepspeed/zero3_optimizer_offload.json` | 全量 CPU optimizer offload；四区域 compile 要求 `ratio=1` |
@@ -157,6 +159,8 @@ export PAI_DIR=/workspace/PhysicalAI-Autonomous-Vehicles-stage1-7cam
 NUM_WORKERS=4
 GRADIENT_ACCUMULATION_STEPS=1
 MAX_STEPS=100000
+LOGGING_STEPS=5
+SAVE_STRATEGY=steps
 SAVE_STEPS=500
 RESUME_CHECKPOINT=null
 
@@ -191,8 +195,9 @@ set -o pipefail
     trainer.dataloader_num_workers="$NUM_WORKERS" \
     trainer.gradient_accumulation_steps="$GRADIENT_ACCUMULATION_STEPS" \
     trainer.max_steps="$MAX_STEPS" \
+    trainer.logging_steps="$LOGGING_STEPS" \
     trainer.save_steps="$SAVE_STEPS" \
-    +trainer.save_strategy=steps \
+    +trainer.save_strategy="$SAVE_STRATEGY" \
     trainer.resume_from_checkpoint="$RESUME_CHECKPOINT" \
     paths.output_dir="$OUTPUT_DIR" \
     2>&1 | tee "$LOG_FILE"
@@ -204,23 +209,28 @@ set -o pipefail
 | --- | --- | --- |
 | `MODEL_DIR` | `/workspace/alpamayo2-super` | 初始模型权重目录 |
 | `PAI_DIR` | `/workspace/PhysicalAI-Autonomous-Vehicles-stage1-7cam` | 数据集目录 |
-| `STAGE1_VLM_CHECKPOINT` | `null` | 使用发布模型中的 VLM；可选填入 Stage 1 权重目录，需包含 `model.safetensors` 或其索引文件 |
 | `NUM_WORKERS` | `4` | 每个训练进程的 DataLoader worker 数 |
 | `OMP_NUM_THREADS` | `1` | 每个进程的 OpenMP 线程数 |
 | `GRADIENT_ACCUMULATION_STEPS` | `1` | 梯度累积次数 |
-| `MAX_STEPS` | `12` | 目标训练步数 |
+| `MAX_STEPS` | `12` | 目标总步数，包含续训前已完成的步数 |
+| `LOGGING_STEPS` | `1` | 日志记录间隔，单位为优化器更新步 |
+| `SAVE_STRATEGY` | `no` | `steps` 按步保存 checkpoint；`no` 不保存 |
+| `SAVE_STEPS` | `500` | checkpoint 保存间隔；`SAVE_STRATEGY=steps` 时生效 |
+| `RESUME_CHECKPOINT` | `null` | 从头训练；续训时填写完整 checkpoint 目录的绝对路径 |
 | `data.*.chunk_ids` | `0-1` | 数据分块范围，左闭右开；训练集和验证集可分别修改 |
 | `trainer.deepspeed` | `configs/deepspeed/zero3.json` | ZeRO-3 配置 |
-| `trainer.logging_steps` | `1` | 日志记录间隔，单位为优化器更新步 |
-| `trainer.save_strategy` | `no` | 不保存 checkpoint；保存时改为 `steps` 并设置 `trainer.save_steps` |
 
 ```bash
 export MODEL_DIR=/workspace/alpamayo2-super
 export PAI_DIR=/workspace/PhysicalAI-Autonomous-Vehicles-stage1-7cam
-STAGE1_VLM_CHECKPOINT=null
+STAGE1_VLM_CHECKPOINT=null  # 可选 Stage1 权重目录（含 model.safetensors 或其索引）；null 使用发布模型 VLM
 NUM_WORKERS=4
 GRADIENT_ACCUMULATION_STEPS=1
 MAX_STEPS=12
+LOGGING_STEPS=1
+SAVE_STRATEGY=no
+SAVE_STEPS=500
+RESUME_CHECKPOINT=null
 
 source /opt/dtk/env.sh
 export OMP_NUM_THREADS=1
@@ -256,8 +266,10 @@ set -o pipefail
     trainer.dataloader_num_workers="$NUM_WORKERS" \
     trainer.gradient_accumulation_steps="$GRADIENT_ACCUMULATION_STEPS" \
     trainer.max_steps="$MAX_STEPS" \
-    trainer.logging_steps=1 \
-    +trainer.save_strategy=no \
+    trainer.logging_steps="$LOGGING_STEPS" \
+    trainer.save_steps="$SAVE_STEPS" \
+    +trainer.save_strategy="$SAVE_STRATEGY" \
+    trainer.resume_from_checkpoint="$RESUME_CHECKPOINT" \
     paths.output_dir="$OUTPUT_DIR" \
     2>&1 | tee "$LOG_FILE"
 ```
