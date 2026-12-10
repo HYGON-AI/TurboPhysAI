@@ -138,7 +138,7 @@ cd /workspace/alpamayo-recipes
 
 ## 6. 单节点八卡 Stage 1 训练
 
-| 变量 / 参数 | 默认值 / 路径 | 用途 |
+| 变量 / 参数 | 默认值 / 路径 | 说明 |
 | --- | --- | --- |
 | `MODEL_DIR` | `/workspace/alpamayo2-super` | 初始模型权重目录 |
 | `PAI_DIR` | `/workspace/PhysicalAI-Autonomous-Vehicles-stage1-7cam` | 数据集目录 |
@@ -146,15 +146,10 @@ cd /workspace/alpamayo-recipes
 | `OMP_NUM_THREADS` | `1` | 每个进程的 OpenMP 线程数 |
 | `GRADIENT_ACCUMULATION_STEPS` | `1` | 梯度累积次数 |
 | `MAX_STEPS` | `100000` | 目标总步数，包含续训前已完成的步数 |
-| `SAVE_STEPS` | `500` | 每隔多少个优化器更新步保存一次完整 checkpoint |
-| `RESUME_CHECKPOINT` | `null` | 从头训练；续训时改为已有完整 checkpoint 目录的绝对路径 |
-| `data.*.chunk_ids` | `0-1` | 数据分块范围，格式为 `起始-结束`（左闭右开）；训练集和验证集可分别配置 |
-| `trainer.deepspeed` | `configs/deepspeed/zero3_optimizer_offload.json` | 直接使用官方全量 CPU optimizer offload 配置，`pin_memory=true`、`ratio` 默认 `1` |
-| `OUTPUT_DIR` | `/workspace/outputs/alpamayo2-stage1-${STAMP}` | 本次运行输出目录；`STAMP` 为启动时间戳 |
-| checkpoint 目录 | `$OUTPUT_DIR/checkpoint-<step>/` | 保存模型权重和完整续训状态 |
-| `LOG_FILE` | `/workspace/logs/alpamayo2-stage1-${STAMP}.log` | 本次训练日志 |
-
-CPU offload 配置独立于 compile 开关：关闭四区域 compile 后仍默认使用全量 CPU offload。四区域 compile 仅支持 `ratio=1`；不兼容部分 offload 或关闭 offload 的配置。`alpamayo2.cpu_adam_compat` 独立处理 CPUAdam 启动时的 CPU 信息查询，不依赖 compile。Runtime 保持 NUMA 绑定开启。
+| `SAVE_STEPS` | `500` | checkpoint 保存间隔，单位为优化器更新步 |
+| `RESUME_CHECKPOINT` | `null` | 从头训练；续训时填写完整 checkpoint 目录的绝对路径 |
+| `data.*.chunk_ids` | `0-1` | 数据分块范围，左闭右开；训练集和验证集可分别修改 |
+| `trainer.deepspeed` | `configs/deepspeed/zero3_optimizer_offload.json` | 全量 CPU optimizer offload；四区域 compile 要求 `ratio=1` |
 
 ```bash
 export MODEL_DIR=/workspace/alpamayo2-super
@@ -205,22 +200,19 @@ set -o pipefail
 
 ## 7. 单节点八卡 Stage 2 训练
 
-Stage 1 与 Stage 2 的实现和配置分别位于 `turbo_physai/optimizations/models/alpamayo2/stage1/`、`stage2/`，各自使用独立的 Catalog、Recipe、生成配置及 RuntimeConfig。
-
-Stage 2 冻结 VLM、训练轨迹专家，启用 VLM FA2、跳过无用 VLM LM head、padding 裁剪、BF16 梯度通信和六区域 DeepCompile；专家 Attention 使用 SDPA。
-
-Stage 2 训练选择官方 `sft_stage2` 配方和 `configs/deepspeed/zero3.json`，并在 Turbo 启动参数中选择下列配置：
-
-| 参数 | 路径 |
-| --- | --- |
-| `--optimization-config` | `/workspace/TurboPhysAI/turbo_physai/optimizations/models/alpamayo2/stage2/configs/optimization.yaml` |
-| `--runtime-config` | `/workspace/TurboPhysAI/turbo_physai/optimizations/models/alpamayo2/stage2/configs/runtime.yaml` |
-
-两个 Stage 的 RuntimeConfig 均复用 `/workspace/alpamayo2-compile/` 下的 TorchInductor、Triton 缓存。
-
-以下命令按当前八卡配置启动：每卡 batch size 为 1、梯度累积为 1，默认运行 12 step。修改 `MAX_STEPS` 可调整训练步数；此示例关闭 checkpoint 保存。
-
-`STAGE1_VLM_CHECKPOINT=null` 时使用发布模型中的 VLM 权重；衔接 Stage 1 训练结果时，将其改为包含 `model.safetensors` 或 `model.safetensors.index.json` 的 Hugging Face checkpoint 目录。
+| 变量 / 参数 | 默认值 / 路径 | 说明 |
+| --- | --- | --- |
+| `MODEL_DIR` | `/workspace/alpamayo2-super` | 初始模型权重目录 |
+| `PAI_DIR` | `/workspace/PhysicalAI-Autonomous-Vehicles-stage1-7cam` | 数据集目录 |
+| `STAGE1_VLM_CHECKPOINT` | `null` | 使用发布模型中的 VLM；可选填入 Stage 1 权重目录，需包含 `model.safetensors` 或其索引文件 |
+| `NUM_WORKERS` | `4` | 每个训练进程的 DataLoader worker 数 |
+| `OMP_NUM_THREADS` | `1` | 每个进程的 OpenMP 线程数 |
+| `GRADIENT_ACCUMULATION_STEPS` | `1` | 梯度累积次数 |
+| `MAX_STEPS` | `12` | 目标训练步数 |
+| `data.*.chunk_ids` | `0-1` | 数据分块范围，左闭右开；训练集和验证集可分别修改 |
+| `trainer.deepspeed` | `configs/deepspeed/zero3.json` | ZeRO-3 配置 |
+| `trainer.logging_steps` | `1` | 日志记录间隔，单位为优化器更新步 |
+| `trainer.save_strategy` | `no` | 不保存 checkpoint；保存时改为 `steps` 并设置 `trainer.save_steps` |
 
 ```bash
 export MODEL_DIR=/workspace/alpamayo2-super
