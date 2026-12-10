@@ -146,7 +146,7 @@ cd /workspace/alpamayo-recipes
 | `OMP_NUM_THREADS` | `1` | 每个进程的 OpenMP 线程数 |
 | `GRADIENT_ACCUMULATION_STEPS` | `1` | 梯度累积次数 |
 | `MAX_STEPS` | `100000` | 目标总步数，包含续训前已完成的步数 |
-| `LOGGING_STEPS` | `5` | 日志记录间隔，单位为优化器更新步 |
+| `LOGGING_STEPS` | `1` | 日志记录间隔，单位为优化器更新步 |
 | `SAVE_STRATEGY` | `steps` | `steps` 按步保存 checkpoint；`no` 不保存 |
 | `SAVE_STEPS` | `500` | checkpoint 保存间隔；`SAVE_STRATEGY=steps` 时生效 |
 | `RESUME_CHECKPOINT` | `null` | 从头训练；续训时填写完整 checkpoint 目录的绝对路径 |
@@ -159,7 +159,7 @@ export PAI_DIR=/workspace/PhysicalAI-Autonomous-Vehicles-stage1-7cam
 NUM_WORKERS=4
 GRADIENT_ACCUMULATION_STEPS=1
 MAX_STEPS=100000
-LOGGING_STEPS=5
+LOGGING_STEPS=1
 SAVE_STRATEGY=steps
 SAVE_STEPS=500
 RESUME_CHECKPOINT=null
@@ -212,7 +212,7 @@ set -o pipefail
 | `NUM_WORKERS` | `4` | 每个训练进程的 DataLoader worker 数 |
 | `OMP_NUM_THREADS` | `1` | 每个进程的 OpenMP 线程数 |
 | `GRADIENT_ACCUMULATION_STEPS` | `1` | 梯度累积次数 |
-| `MAX_STEPS` | `12` | 目标总步数，包含续训前已完成的步数 |
+| `MAX_STEPS` | `100000` | 目标总步数，包含续训前已完成的步数 |
 | `LOGGING_STEPS` | `1` | 日志记录间隔，单位为优化器更新步 |
 | `SAVE_STRATEGY` | `no` | `steps` 按步保存 checkpoint；`no` 不保存 |
 | `SAVE_STEPS` | `500` | checkpoint 保存间隔；`SAVE_STRATEGY=steps` 时生效 |
@@ -226,7 +226,7 @@ export PAI_DIR=/workspace/PhysicalAI-Autonomous-Vehicles-stage1-7cam
 STAGE1_VLM_CHECKPOINT=null  # 可选 Stage1 权重目录（含 model.safetensors 或其索引）；null 使用发布模型 VLM
 NUM_WORKERS=4
 GRADIENT_ACCUMULATION_STEPS=1
-MAX_STEPS=12
+MAX_STEPS=100000
 LOGGING_STEPS=1
 SAVE_STRATEGY=no
 SAVE_STEPS=500
