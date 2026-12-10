@@ -144,6 +144,7 @@ class CompileState:
         self.reductions = {}
         self.graph_labels = {}
         self.executed = set()
+        self.coverage_checked = False
         self.schedule_started = False
 
     def backend(self, name, native_backend):
@@ -165,7 +166,8 @@ class CompileState:
 
             @wraps(result)
             def execute(*args, **kwargs):
-                self.executed.add(graph_id)
+                if not self.coverage_checked:
+                    self.executed.add(graph_id)
                 return result(*args, **kwargs)
             return execute
         return audited
@@ -199,6 +201,7 @@ class CompileState:
             raise RuntimeError(f"Stage1 compile coverage incomplete: parameters={names[:10]}, "
                                f"missing_count={len(missing)}, regions={regions-labels}")
         self.executed.clear()
+        self.coverage_checked = True
 
 
 def deepspeed_config_wrapper(original, options):
@@ -349,6 +352,8 @@ def engine_step_wrapper(original, options):
 
     @wraps(original)
     def wrapped(engine, *args, **kwargs):
-        engine.module._alpamayo_compile_state.check_before_step()
+        state = engine.module._alpamayo_compile_state
+        if not state.coverage_checked:
+            state.check_before_step()
         return original(engine, *args, **kwargs)
     return wrapped

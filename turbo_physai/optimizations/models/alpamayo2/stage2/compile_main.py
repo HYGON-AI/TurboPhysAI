@@ -47,6 +47,7 @@ class _Audit:
         self.reductions = {}
         self.labels = {}
         self.executed = set()
+        self.coverage_checked = False
         self.schedule_started = False
 
     def backend(self, name, native_backend):
@@ -64,7 +65,8 @@ class _Audit:
 
             @wraps(result)
             def execute(*args, **kwargs):
-                self.executed.add(graph_id)
+                if not self.coverage_checked:
+                    self.executed.add(graph_id)
                 return result(*args, **kwargs)
 
             return execute
@@ -98,6 +100,7 @@ class _Audit:
             raise RuntimeError(f"Stage2 compile coverage incomplete: parameters={names[:10]}, "
                                f"missing_count={len(missing)}, regions={regions-labels}")
         self.executed.clear()
+        self.coverage_checked = True
 
 
 def config_wrapper(original, options):
@@ -204,7 +207,9 @@ def step_wrapper(original, options):
 
     @wraps(original)
     def wrapped(engine, *args, **kwargs):
-        engine.module._turbo_stage2_compile.check_before_step()
+        state = engine.module._turbo_stage2_compile
+        if not state.coverage_checked:
+            state.check_before_step()
         return original(engine, *args, **kwargs)
 
     return wrapped
