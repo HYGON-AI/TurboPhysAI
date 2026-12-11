@@ -15,11 +15,11 @@ COMPILE_STACK = group(
     "openpi.compile_stack",
     wrap(
         target="torch.nn.parallel.DistributedDataParallel.__init__",
-        replacement="turbo_physai.optimizations.models.openpi.ddp_state.wrap_ddp_static_fast_path",
+        replacement="turbo_physai.optimizations.models.pi05.ddp_state.wrap_ddp_static_fast_path",
     ),
     wrap(
         target="openpi.models_pytorch.pi0_pytorch.PI0Pytorch._apply_checkpoint",
-        replacement="turbo_physai.optimizations.models.openpi.pi0_compile.wrap_pi0_compile",
+        replacement="turbo_physai.optimizations.models.pi05.pi0_compile.wrap_pi0_compile",
     ),
 )
 
@@ -27,7 +27,7 @@ GEMMA_CHECKPOINT_STRIDE = group(
     "openpi.gemma_checkpoint_stride",
     wrap(
         target="openpi.models_pytorch.gemma_pytorch.PaliGemmaWithExpertModel.forward",
-        replacement="turbo_physai.optimizations.models.openpi.gemma_checkpoint_stride.wrap_gemma_forward",
+        replacement="turbo_physai.optimizations.models.pi05.gemma_checkpoint_stride.wrap_gemma_forward",
     ),
 )
 
@@ -35,7 +35,7 @@ FUSED_ADAMW = group(
     "openpi.fused_adamw",
     wrap(
         target="torch.optim.AdamW",
-        replacement="turbo_physai.optimizations.models.openpi.fused_adamw.wrap_fused_adamw",
+        replacement="turbo_physai.optimizations.models.pi05.fused_adamw.wrap_fused_adamw",
     ),
 )
 

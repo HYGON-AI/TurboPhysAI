@@ -40,7 +40,7 @@ cd /workspace/openpi_TurboPhysAI/openpi
 
 ### 4.2 获取 OpenPI 示例文件
 
-克隆 TurboPhysAI 仓库仅用于获取 `model_examples/Pi0.5` 下的依赖清单、归一化统计文件和权重下载脚本。
+克隆 TurboPhysAI 仓库仅用于获取 `model_examples/pi05` 下的依赖清单、归一化统计文件和权重下载脚本。
 
 后续使用 `/usr/bin/python3` 安装依赖和启动分布式训练，并通过 `turbo-physai run` 应用优化；请确保 `turbo-physai` 和 `hf` 也属于同一个 Python 环境。
 
@@ -59,7 +59,7 @@ cd /workspace/openpi_TurboPhysAI/TurboPhysAI
 
 /usr/bin/python3 -m pip install --no-cache-dir \
   --index-url https://pypi.tuna.tsinghua.edu.cn/simple \
-  -r model_examples/Pi0.5/requirements.txt
+  -r model_examples/pi05/requirements.txt
 ```
 
 LeRobot 和 gym-aloha 使用 `--no-deps` 安装，避免其依赖要求替换基础镜像的 Torch 栈。
@@ -95,7 +95,7 @@ hf download physical-intelligence/libero \
 使用 Python 脚本下载官方 JAX checkpoint，`--output-dir` 可按实际情况修改：
 
 ```bash
-/usr/bin/python3 /workspace/openpi_TurboPhysAI/TurboPhysAI/model_examples/Pi0.5/download_pi05_base.py \
+/usr/bin/python3 /workspace/openpi_TurboPhysAI/TurboPhysAI/model_examples/pi05/download_pi05_base.py \
   --output-dir /workspace/openpi_TurboPhysAI/static_data/pi05_base
 ```
 
@@ -152,7 +152,7 @@ PY
 
 ```bash
 mkdir -p /workspace/openpi_TurboPhysAI/static_data/assets/pi05_libero/physical-intelligence/libero
-cp /workspace/openpi_TurboPhysAI/TurboPhysAI/model_examples/Pi0.5/norm_stats.json \
+cp /workspace/openpi_TurboPhysAI/TurboPhysAI/model_examples/pi05/norm_stats.json \
   /workspace/openpi_TurboPhysAI/static_data/assets/pi05_libero/physical-intelligence/libero/norm_stats.json
 ```
 
@@ -222,10 +222,10 @@ cd /workspace/openpi_TurboPhysAI/openpi
 
 STAMP="$(date +%Y%m%d_%H%M%S)"
 OPENPI_TURBO_DIR="$(/usr/bin/python3 -c \
-  'import os, turbo_physai.optimizations.models.openpi as m; print(os.path.dirname(m.__file__))')"
+  'import os, turbo_physai.optimizations.models.pi05 as m; print(os.path.dirname(m.__file__))')"
 
 turbo-physai run \
-  --model openpi \
+  --model pi05 \
   --set "PYTHONPATH=${OPENPI_TURBO_DIR}" \
   --set OPENPI_DATA_HOME=/workspace/openpi_TurboPhysAI/static_data/assets \
   --set HF_LEROBOT_HOME=/workspace/openpi_TurboPhysAI/static_data/.lerobot_root \
@@ -257,7 +257,7 @@ turbo-physai run \
 /workspace/openpi_TurboPhysAI/
 ├── openpi/                                  # OpenPI 官方源码
 ├── TurboPhysAI/                             # 示例文件所在的源码仓库
-│   └── model_examples/Pi0.5/
+│   └── model_examples/pi05/
 │       ├── README.md
 │       ├── requirements.txt
 │       ├── norm_stats.json                  # 本例提供的 LIBERO 统计文件
@@ -283,7 +283,7 @@ turbo-physai run \
 ```text
 /usr/local/lib/python3.10/dist-packages/
 └── turbo_physai/
-    └── optimizations/models/openpi/
+    └── optimizations/models/pi05/
         ├── sitecustomize.py
         ├── catalog.py
         ├── ...                            # 其他优化实现

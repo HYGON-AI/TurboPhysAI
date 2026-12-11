@@ -10,10 +10,10 @@ metadata:
   description: OpenPI HCU optimization recipe for generating the validated config
 
 model:
-  name: openpi
+  name: pi05
 
 optimization_modules:
-  - turbo_physai.optimizations.models.openpi.catalog
+  - turbo_physai.optimizations.models.pi05.catalog
 
 # Do not extend common.hcu.base: its MMCV/3D detection groups are unrelated to OpenPI.
 compatibility: {}
