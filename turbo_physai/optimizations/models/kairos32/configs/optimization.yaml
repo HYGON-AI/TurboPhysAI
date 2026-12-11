@@ -1,0 +1,223 @@
+# Copyright 2026 Hygon Information Technology Co., Ltd.
+# SPDX-License-Identifier: BSD-3-Clause
+
+schema_version: turbophysai/optimization-config/v1
+kind: OptimizationConfig
+metadata:
+  id: model.kairos32.base.hcu
+  version: 0.1.0
+  description: HCU adaptation and post-training optimization recipe for Kairos 3.2
+model:
+  name: kairos32
+compatibility:
+  commits:
+  - 76533f053ffa0d284df6c231f618b607c5f3b3ab
+optimization_groups:
+- id: kairos32.compat.inductor_cache
+  enabled: true
+  options: {}
+  trust:
+    source_hashes:
+      kairos.commons.inductor_atomic_autotune_cache.install:
+      - source-v1:72fa4dfbdac555b2732b3b8b0a4c96d5ea526fad9d6ef15846e8e81cba9d1ec0
+    ast_hashes:
+      kairos.commons.inductor_atomic_autotune_cache.install:
+      - ast-v1:f779ae6eb64c8d7e3f09a7c2283b9422aeb69b635188cdc2a785fd1bf3a990cd
+  accuracy_only: false
+- id: kairos32.compat.apex_fused_norm
+  enabled: true
+  options: {}
+  trust:
+    source_hashes:
+      kairos.pipelines.diffsynth._impl.apex_modified.fused_layer_norm.FusedLayerNorm.__init__:
+      - source-v1:863e38ae9c80c0c5a460c5d13bb8d63caaa9facb336983b88c0e0c73c61e5679
+      kairos.pipelines.diffsynth._impl.apex_modified.fused_layer_norm.FusedRMSNorm.__init__:
+      - source-v1:723773fe581833bb6126521f462422c50ce7ec17b64dfc041e774ef24c4d3cbb
+      kairos.pipelines.diffsynth._impl.apex_modified.fused_layer_norm.fused_layer_norm_affine:
+      - source-v1:0a6769a40a66047aeef9511421d3bcedd6db4d03b4142da9e6f83d3a6744876f
+      kairos.pipelines.diffsynth._impl.apex_modified.fused_layer_norm.fused_layer_norm:
+      - source-v1:16e5d639e751625a40329f0baae1a699ec24e9cd5adece82b770672d82b8a48e
+      kairos.pipelines.diffsynth._impl.apex_modified.fused_layer_norm.fused_rms_norm_affine:
+      - source-v1:67f34cf6f9471042fb6c30bf5da8284bce5f43c5881018df18aca13d8bc01021
+      kairos.pipelines.diffsynth._impl.apex_modified.fused_layer_norm.fused_rms_norm:
+      - source-v1:3ee3f307671e4b84bd9ff7b9da3eeb390b539c447aa91385e5d8e045f832989d
+    ast_hashes:
+      kairos.pipelines.diffsynth._impl.apex_modified.fused_layer_norm.FusedLayerNorm.__init__:
+      - ast-v1:10c02c29f69b9b894642ec58857bf3df7cb3504a7c8d8e1b3c75632ff46f3ae3
+      kairos.pipelines.diffsynth._impl.apex_modified.fused_layer_norm.FusedRMSNorm.__init__:
+      - ast-v1:fa5192d7622179b8b675299a0e4cb33a79ebd8444a5d903fcf2bb03e8c509ace
+      kairos.pipelines.diffsynth._impl.apex_modified.fused_layer_norm.fused_layer_norm_affine:
+      - ast-v1:a0464631105717fc340e29feae48f6bdc773810dc66bf7624f9d60542af6ec5b
+      kairos.pipelines.diffsynth._impl.apex_modified.fused_layer_norm.fused_layer_norm:
+      - ast-v1:e7b591649113c4ed7130cd432b67d32d189ede897230e1daf0b5d5e4af82c15c
+      kairos.pipelines.diffsynth._impl.apex_modified.fused_layer_norm.fused_rms_norm_affine:
+      - ast-v1:331a05f379448221f7f798d8442da51ccb6ed2f011d11ebaa4ec4a987fb69b16
+      kairos.pipelines.diffsynth._impl.apex_modified.fused_layer_norm.fused_rms_norm:
+      - ast-v1:0ebd891251ed911aa6ed334708811f0c8d54abef8881ad2bc708cafa61167ff7
+  accuracy_only: false
+- id: kairos32.compat.fla_triton_autotune
+  enabled: true
+  options: {}
+  trust:
+    source_hashes:
+      kairos.pipelines.diffsynth._impl.fla_local.modules.convolution.causal_conv1d_bwd:
+      - source-v1:bb16629d1b422093e38bc9a82b224edd388eb1c2368a617089d8b4db8a770151
+      kairos.pipelines.diffsynth._impl.fla_local.modules.grpo.fused_grpo_loss:
+      - source-v1:db8a62de0ee6722c308f739fa5458bf87b806500c0295e3143396d71b45acc13
+      kairos.pipelines.diffsynth._impl.fla_local.ops.common.chunk_delta_h.chunk_gated_delta_rule_fwd_h:
+      - source-v1:cf33ed2d4b6e67e1b14f9fcd8b964da96e719fbdd68bfdef68cb849d0637adaf
+      kairos.pipelines.diffsynth._impl.fla_local.ops.utils.index.prepare_position_ids:
+      - source-v1:b99baed308c01a4e08139bfa5c557bd3753ff95dd4c8eda77480ec9eb6c14b5e
+      kairos.pipelines.diffsynth._impl.fla_local.ops.utils.logsumexp.logsumexp_fwd:
+      - source-v1:1e694af7a18f324e41c8b1738becf65fba6c00b51de68583f8dc44e1eb224bae
+      kairos.pipelines.diffsynth._impl.fla_local.ops.utils.pack.pack_sequence_fwdbwd:
+      - source-v1:809fa0973a11274cfb3bca1811a7c0bf65a6122e41edbd3fe97301292e5625fd
+      kairos.pipelines.diffsynth._impl.fla_local.ops.utils.pack.unpack_sequence_fwdbwd:
+      - source-v1:3456563f19c28862fc80bd8d935e67093b7e3b02a65085b8737edd24c5883c32
+    ast_hashes:
+      kairos.pipelines.diffsynth._impl.fla_local.modules.convolution.causal_conv1d_bwd:
+      - ast-v1:665b7003a6c25073436f75713c30f95e4033632d72c9360fd1f9a7e8ea88aa5a
+      kairos.pipelines.diffsynth._impl.fla_local.modules.grpo.fused_grpo_loss:
+      - ast-v1:74568649c1f2a8817d2ce0fb2859be5364ff680c04f5b57196f204fe1140742c
+      kairos.pipelines.diffsynth._impl.fla_local.ops.common.chunk_delta_h.chunk_gated_delta_rule_fwd_h:
+      - ast-v1:d403557004abb7b088cfa2153dd3e4890af40ea4876151b95981c4132c5e7058
+      kairos.pipelines.diffsynth._impl.fla_local.ops.utils.index.prepare_position_ids:
+      - ast-v1:1e0058b65b1e0a6960a0975579aed6acb4880bfe6d60942c438ec82ddd592611
+      kairos.pipelines.diffsynth._impl.fla_local.ops.utils.logsumexp.logsumexp_fwd:
+      - ast-v1:f3faea4675422ff24e8427b53a4877ce5cd150a2b439996c635b809aaa36e106
+      kairos.pipelines.diffsynth._impl.fla_local.ops.utils.pack.pack_sequence_fwdbwd:
+      - ast-v1:a054afe252ac2a745a7dc7c598bfb784760a7c713ea679fec7bfd5c8f5acc848
+      kairos.pipelines.diffsynth._impl.fla_local.ops.utils.pack.unpack_sequence_fwdbwd:
+      - ast-v1:c0bfbea7cbf44e12dff623c526982db62d9fe0f4e348bb8574bb2874c9aa4e10
+  accuracy_only: false
+- id: kairos32.runtime.sync_and_cache
+  enabled: true
+  options: {}
+  trust:
+    source_hashes:
+      kairos.pipelines.diffsynth._impl.models.aceworld_dit_3_1_pre.cacher_hook:
+      - source-v1:0817467776dd567b6a8dc4b8354e882b1aa47f9c2696ab1db4b6dab4c817fc5e
+      kairos.pipelines.diffsynth._impl.pipelines.aceworld_video_3_1_pre_wam.WanVideoPipelineACE.training_loss:
+      - source-v1:6a240b2c1f206ebfc9dd84757aba4d2604a29a645574a3826632b561d01d55bf
+    ast_hashes:
+      kairos.pipelines.diffsynth._impl.models.aceworld_dit_3_1_pre.cacher_hook:
+      - ast-v1:c6801f983cfc9c79c0f44b50793fb4d46938013eddc5481dc9111e3aa2a9f3a2
+      kairos.pipelines.diffsynth._impl.pipelines.aceworld_video_3_1_pre_wam.WanVideoPipelineACE.training_loss:
+      - ast-v1:0c54fd5157fdddbd2445bf694c07f5335143ef70d7ebd2afec1bc6f2f5021dd9
+  accuracy_only: false
+- id: kairos32.runtime.step_gc_guard
+  enabled: true
+  options: {}
+  trust:
+    source_hashes: {}
+    ast_hashes: {}
+  accuracy_only: false
+- id: kairos32.encoders.qwen_batch
+  enabled: true
+  options: {}
+  trust:
+    source_hashes:
+      kairos.pipelines.diffsynth._impl.models.wan_video_text_encoder_qwen3_5.Qwen3_5_TextEncoder.__init__:
+      - source-v1:8db83aec400b7f5f96d43455e24976b0e697bce9c6b94eddaa4c85d58a430687
+      kairos.pipelines.diffsynth._impl.models.wan_video_text_encoder_qwen3_5.Qwen3_5_TextEncoder._get_qwen_prompt_embeds:
+      - source-v1:9854f27669d5582f84463c700d61bea649c0a1e101866a9bd551fc71987696b9
+    ast_hashes:
+      kairos.pipelines.diffsynth._impl.models.wan_video_text_encoder_qwen3_5.Qwen3_5_TextEncoder.__init__:
+      - ast-v1:bf0ec9bc1b58da53c29cef5e150358477cb974c2585f568caaf405156dec2119
+      kairos.pipelines.diffsynth._impl.models.wan_video_text_encoder_qwen3_5.Qwen3_5_TextEncoder._get_qwen_prompt_embeds:
+      - ast-v1:77aac9496092c8c4685e3e93688bcb7da5bf9ae3110b74af7b4cc5a1d49d14c2
+  accuracy_only: false
+- id: kairos32.encoders.vae_batch_and_reuse
+  enabled: true
+  options: {}
+  trust:
+    source_hashes:
+      kairos.pipelines.diffsynth._impl.models.wan_video_vae.WanVideoVAE.encode:
+      - source-v1:38b50395f471192f8ab3b91ff291f5f471a823a04ef0e77375e52b6d97a37ae3
+      kairos.pipelines.diffsynth._impl.pipelines.aceworld_video_3_1_pre_wam.WanVideoUnit_ImageEmbedderFused.__init__:
+      - source-v1:0928c8396ee7603c979357ee59eb489d43379fb55a59f15e3ab702237c34120a
+      kairos.pipelines.diffsynth._impl.pipelines.aceworld_video_3_1_pre_wam.WanVideoUnit_ImageEmbedderFused.process:
+      - source-v1:2f01bac809d76af8c27b23b718110c1197be5c053b9ba1f9f57357fecfe30966
+    ast_hashes:
+      kairos.pipelines.diffsynth._impl.models.wan_video_vae.WanVideoVAE.encode:
+      - ast-v1:6807e8969f9b152912f4602e34ef509ea46e3a3abacd417cebcc7e4f9fd033df
+      kairos.pipelines.diffsynth._impl.pipelines.aceworld_video_3_1_pre_wam.WanVideoUnit_ImageEmbedderFused.__init__:
+      - ast-v1:9af80ffed87bb3bcd446d3d85ed43021c4e7ab49df632e9af183b4383511fd07
+      kairos.pipelines.diffsynth._impl.pipelines.aceworld_video_3_1_pre_wam.WanVideoUnit_ImageEmbedderFused.process:
+      - ast-v1:fa83bccf9176bda450e665ed536ba43c5752f88591a1eb121243dd5325c55524
+  accuracy_only: false
+- id: kairos32.scheduler.gpu_cache
+  enabled: true
+  options: {}
+  trust:
+    source_hashes:
+      kairos.pipelines.diffsynth._impl.schedulers.flow_match.FlowMatchScheduler.__init__:
+      - source-v1:feb322d44dbb6f18cecf570e8c552170cd894d4a4081ba09dcbf433229ee4adb
+      kairos.pipelines.diffsynth._impl.schedulers.flow_match.FlowMatchScheduler.set_timesteps:
+      - source-v1:cddac2b6e7d809b1fb0498faa9b6eac5b6d42026901127c580052ed2dfde34f3
+      kairos.pipelines.diffsynth._impl.schedulers.flow_match.FlowMatchScheduler.add_noise:
+      - source-v1:dc0f2e4866cf83b105d46fd7cc28d990755935dd0da7204e6f1523c4f38e923f
+      kairos.pipelines.diffsynth._impl.schedulers.flow_match.FlowMatchScheduler.training_weight:
+      - source-v1:b0dabab1ccfedb35824e2a4ae39b89b752add55a65d2ae58d036ee393fac07c9
+      kairos.pipelines.diffsynth._impl.pipelines.aceworld_video_3_1_pre_wam.WanVideoPipelineACE._video_loss_weight:
+      - source-v1:1d5490f918fef270b2e81c4fe4a24ff794b1cc113025f3e347d0482da22986e5
+    ast_hashes:
+      kairos.pipelines.diffsynth._impl.schedulers.flow_match.FlowMatchScheduler.__init__:
+      - ast-v1:fdf0b086d64d4920029b9b888501e7a696a6a95c8856eceee145dc5bfab2f69b
+      kairos.pipelines.diffsynth._impl.schedulers.flow_match.FlowMatchScheduler.set_timesteps:
+      - ast-v1:4f085b7730cac8f2abc22b13da9433de1bd524149c1b62a895ae396404c0da66
+      kairos.pipelines.diffsynth._impl.schedulers.flow_match.FlowMatchScheduler.add_noise:
+      - ast-v1:0478696774a1b20e43c640281e26ca7a4413a57f6e4577579d72512e0fa30404
+      kairos.pipelines.diffsynth._impl.schedulers.flow_match.FlowMatchScheduler.training_weight:
+      - ast-v1:98153c31656b80de4e87de66ef75fcdf8e2803d7b0fcf91c5819e747a57cf1b1
+      kairos.pipelines.diffsynth._impl.pipelines.aceworld_video_3_1_pre_wam.WanVideoPipelineACE._video_loss_weight:
+      - ast-v1:0c848510d5b276e656bbb77b4d3e4cb7399a64c6facee55efb568cab9e373bde
+  accuracy_only: false
+- id: kairos32.dit.real_rope
+  enabled: true
+  options: {}
+  trust:
+    source_hashes:
+      kairos.pipelines.diffsynth._impl.models.aceworld_dit_3_1_pre.rope_apply:
+      - source-v1:5ea1bf1f6d400c61a981c4e03e4fcd080195f705089080087de005193fb084d1
+      kairos.pipelines.diffsynth._impl.models.aceworld_dit_3_1_pre.rope_apply_for3d:
+      - source-v1:e61c0cf154ea61aa84ae7a2358213efd589d53362b1fc96970e26d30bb04fd0a
+      kairos.pipelines.diffsynth._impl.models.multi_dit_wrapper.real_dit_block_forward_get_qkv:
+      - source-v1:51cde96abcd9bc30a3d1eb31a790c89039c6135eea6c1c1f03badbeac9a195e3
+    ast_hashes:
+      kairos.pipelines.diffsynth._impl.models.aceworld_dit_3_1_pre.rope_apply:
+      - ast-v1:3c8fc8c683adc395c89dc5e7d44809f80dbf10cff04914f392d21878a034ba60
+      kairos.pipelines.diffsynth._impl.models.aceworld_dit_3_1_pre.rope_apply_for3d:
+      - ast-v1:3819608da5174d9bff32e33d90b4dad7458bfabbfaeefa6c77cd7fcdb4aef312
+      kairos.pipelines.diffsynth._impl.models.multi_dit_wrapper.real_dit_block_forward_get_qkv:
+      - ast-v1:c70a1c373aae73bf6c11c54f65685ce70672c72052f772835297beb5dd5fd21e
+  accuracy_only: false
+- id: kairos32.optim.fused_adamw
+  enabled: true
+  options: {}
+  trust:
+    source_hashes: {}
+    ast_hashes: {}
+  accuracy_only: false
+- id: kairos32.zero1.fast_ops
+  enabled: true
+  options:
+    bucket_size: 200000000
+  trust:
+    source_hashes: {}
+    ast_hashes: {}
+  accuracy_only: false
+- id: kairos32.dit.selective_grad_ckpt
+  enabled: true
+  options:
+    grad_ckpt_layers: 0
+  trust:
+    source_hashes:
+      kairos.pipelines.diffsynth._impl.models.multi_dit_wrapper.mot_dit_blocks_forward:
+      - source-v1:c3350c29fb1d2309311ba4fcdccf364f1fd0372ea7287df9246c7826958dde47
+    ast_hashes:
+      kairos.pipelines.diffsynth._impl.models.multi_dit_wrapper.mot_dit_blocks_forward:
+      - ast-v1:ba4f11597a3a2600d8a52ce124f7cf1b30ee1f095bfebc6d91fa00dfdcbcb0ff
+  accuracy_only: false
+optimization_modules:
+- turbo_physai.optimizations.models.kairos32.catalog

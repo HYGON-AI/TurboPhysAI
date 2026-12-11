@@ -1,0 +1,23 @@
+{
+  "schema_version": "turbophysai/generation-record/v2",
+  "generator": "turbo-physai optimization generate",
+  "model_commit": "76533f053ffa0d284df6c231f618b607c5f3b3ab",
+  "config": {
+    "path": "optimization.yaml",
+    "sha256": "64fb9466a4f1656a3c2ff3a2c232501a6d71dc7755ec29410d8c85686ea8ac91"
+  },
+  "inputs": [
+    {
+      "role": "recipe",
+      "base": "package",
+      "path": "optimizations/models/kairos32/configs/recipe.yaml",
+      "sha256": "d77a0a3a3902a0de9515ab92f922e9f0ca5dfb26b741273b0d7f8d4daacee610"
+    },
+    {
+      "role": "catalog",
+      "base": "package",
+      "path": "optimizations/models/kairos32/catalog.py",
+      "sha256": "441599b9600a0cc4f000b634735766e79a4da4bd7d895349f95aee45a026950b"
+    }
+  ]
+}
