@@ -6,7 +6,7 @@
 
 [OpenPI](https://github.com/Physical-Intelligence/openpi) 是 Physical Intelligence 开源的机器人学习代码库，提供 Pi0.5 等视觉-语言-动作（VLA）模型。Pi0.5 能够根据视觉观测和语言指令生成机器人动作，用于机器人操作任务。
 
-本例针对 Pi0.5 在 LIBERO 数据集上的全量微调训练进行 TurboPhysAI 优化，适用于海光 HCU 多卡训练场景。LIBERO 是机器人操作基准，包含根据语言指令完成物体操作等仿真任务；本例使用 pi05_libero 训练配置和 Pi0.5 base 权重。
+本例针对 Pi0.5 在 LIBERO 数据集上的全量微调训练进行优化，适用于海光 HCU 多卡训练场景。LIBERO 是机器人操作基准，包含根据语言指令完成物体操作等仿真任务；本例使用 pi05_libero 训练配置和 Pi0.5 base 权重。
 
 ## 2. 优化接入基线
 
