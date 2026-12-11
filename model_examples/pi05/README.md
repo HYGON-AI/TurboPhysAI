@@ -30,7 +30,7 @@ git -C /workspace/openpi_TurboPhysAI/openpi checkout --detach \
 git -C /workspace/openpi_TurboPhysAI/openpi submodule update --init --recursive
 ```
 
-以可编辑模式安装 OpenPI 和 OpenPI Client，供训练时导入。当前镜像使用 Python 3.10，因此使用 `--ignore-requires-python`；运行时仍需对应的兼容处理。`--no-deps` 避免替换镜像中的依赖。
+安装 OpenPI 和 OpenPI Client。
 
 ```bash
 cd /workspace/openpi_TurboPhysAI/openpi
@@ -40,7 +40,7 @@ cd /workspace/openpi_TurboPhysAI/openpi
   -e packages/openpi-client
 ```
 
-### 4.2 获取 Pi0.5 示例文件
+### 4.2 获取 Pi0.5 优化文件
 
 克隆 TurboPhysAI 仓库仅用于获取 `model_examples/pi05` 下的依赖清单、归一化统计文件和权重下载脚本。
 
