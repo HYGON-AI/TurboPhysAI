@@ -38,7 +38,7 @@ cd /workspace/openpi_TurboPhysAI/openpi
   -e packages/openpi-client
 ```
 
-### 4.2 获取 OpenPI 示例文件
+### 4.2 获取 Pi0.5 示例文件
 
 克隆 TurboPhysAI 仓库仅用于获取 `model_examples/pi05` 下的依赖清单、归一化统计文件和权重下载脚本。
 
