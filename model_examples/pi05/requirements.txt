@@ -29,6 +29,7 @@ opencv-python==4.11.0.86
 orbax-checkpoint==0.11.13
 pillow==11.2.1
 polars==1.38.1
+pyarrow==21.0.0
 pytest==8.4.2
 rich==14.3.2
 safetensors==0.7.0
