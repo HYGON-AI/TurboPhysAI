@@ -1,14 +1,14 @@
-# OpenPI 应用说明
+# Pi0.5 应用说明
 
-本文介绍 OpenPI 依赖安装、资源准备及训练启动。
+本文介绍 Pi0.5 依赖安装、资源准备及训练启动。
 
 ## 1. 模型简介
 
-[OpenPI](https://github.com/Physical-Intelligence/openpi) 是 Physical Intelligence 开源的机器人学习代码库，提供 PI0、PI0-FAST 和 PI0.5 等视觉-语言-动作（VLA）模型，根据视觉观测和语言指令生成机器人动作，用于机器人操作任务。
+[OpenPI](https://github.com/Physical-Intelligence/openpi) 是 Physical Intelligence 开源的机器人学习代码库，提供 Pi0、Pi0-FAST 和 Pi0.5 等视觉-语言-动作（VLA）模型，根据视觉观测和语言指令生成机器人动作，用于机器人操作任务。
 
 ## 2. 优化接入基线
 
-TurboPhysAI 的 OpenPI 优化基于官方仓库 commit `215abfb217dbac7d5f1273282331b9b1866c0479` 接入。优化接入基线的使用建议见[模型支持清单](../../docs/zh/models/support_list.md)。
+TurboPhysAI 的 Pi0.5 训练优化基于官方仓库 commit `215abfb217dbac7d5f1273282331b9b1866c0479` 接入。优化接入基线的使用建议见[模型支持清单](../../docs/zh/models/support_list.md)。
 
 ## 3. 准备训练环境
 
@@ -16,7 +16,7 @@ TurboPhysAI 的 OpenPI 优化基于官方仓库 commit `215abfb217dbac7d5f127328
 
 ## 4. 准备模型源码及示例文件
 
-### 4.1 准备官方 OpenPI 源码
+### 4.1 准备官方 Pi0.5 源码
 
 ```bash
 mkdir -p /workspace/openpi_TurboPhysAI
@@ -90,7 +90,7 @@ hf download physical-intelligence/libero \
   --local-dir /workspace/openpi_TurboPhysAI/static_data/.lerobot_root/physical-intelligence/libero
 ```
 
-### 6.2 下载 PI0.5 base 权重
+### 6.2 下载 Pi0.5 base 权重
 
 使用 Python 脚本下载官方 JAX checkpoint，`--output-dir` 可按实际情况修改：
 
@@ -103,7 +103,7 @@ hf download physical-intelligence/libero \
 
 ### 6.3 应用 Transformers 补丁
 
-将 OpenPI 提供的 Transformers 补丁复制到当前 Python 环境。
+将 Pi0.5 提供的 Transformers 补丁复制到当前 Python 环境。
 
 ```bash
 cd /workspace/openpi_TurboPhysAI/openpi
