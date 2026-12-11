@@ -235,8 +235,8 @@ turbo-physai run \
   -- \
   python -m torch.distributed.run --standalone --nnodes=1 --nproc_per_node=8 \
     scripts/train_pytorch.py pi05_libero \
-    --exp_name "pi05_libero_8gpu_bs32_${STAMP}" \
-    --batch-size 256 \
+    --exp_name "pi05_libero_${STAMP}" \
+    --batch-size 240 \
     --assets-base-dir /workspace/openpi_TurboPhysAI/static_data/assets \
     --checkpoint-base-dir /workspace/openpi_TurboPhysAI/output/checkpoints \
     --pytorch_weight_path /workspace/openpi_TurboPhysAI/static_data/pi05_base_pytorch \
