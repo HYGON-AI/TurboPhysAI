@@ -1,7 +1,5 @@
 # Pi0.5 应用说明
 
-本文介绍 Pi0.5 依赖安装、资源准备及训练启动。
-
 ## 1. 模型简介
 
 [OpenPI](https://github.com/Physical-Intelligence/openpi) 是 Physical Intelligence 开源的机器人学习代码库，提供 Pi0.5 等视觉-语言-动作（VLA）模型。Pi0.5 能够根据视觉观测和语言指令生成机器人动作，用于机器人操作任务。
