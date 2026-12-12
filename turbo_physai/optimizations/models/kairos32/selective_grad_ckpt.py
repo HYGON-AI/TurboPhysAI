@@ -24,6 +24,8 @@ def _resolve_ckpt_layers(options: Mapping[str, Any], num_layers: int) -> int:
 
 def mot_dit_blocks_forward_wrapper(original: Any, options: Mapping[str, Any]):
     forward_one_layer = original.__globals__["forward_one_layer"]
+    inner = original.__globals__.get("_forward_one_layer")
+    compiled = {}
 
     @functools.wraps(original)
     def wrapped(
@@ -79,11 +81,48 @@ def mot_dit_blocks_forward_wrapper(original: Any, options: Mapping[str, Any]):
         kv_cache = defaultdict(list)
         ckpt_layers = _resolve_ckpt_layers(options, num_layers)
 
+        compile_blocks = (
+            inner is not None
+            and not input_kv_cache
+            and not return_kv_cache
+            and os.getenv("KAIROS_COMPILE_DIT_BLOCKS", "0") == "1"
+        )
+        if compile_blocks:
+            import torch
+
+            mode = os.getenv("KAIROS_DIT_COMPILE_MODE", "default")
+            freqs_d = {
+                k: torch.view_as_real(v.contiguous())
+                if isinstance(v, torch.Tensor) and v.is_complex()
+                else v
+                for k, v in freqs_d.items()
+            }
+            t_mod_d = {
+                k: v.expand(embed_d[k].shape[0], -1, -1, -1).contiguous()
+                if (
+                    isinstance(v, torch.Tensor)
+                    and v.ndim == 4
+                    and v.shape[0] == 1
+                    and k in embed_d
+                    and embed_d[k].shape[0] > 1
+                )
+                else v
+                for k, v in t_mod_d.items()
+            }
+
         for layer_idx in range(num_layers):
             layer_use_ckpt = bool(use_gradient_checkpointing) and (
                 layer_idx < ckpt_layers
             )
-            tokens_all, kv_cache = forward_one_layer(
+            fn = forward_one_layer
+            extra = {"gradient_checkpointing_level": gradient_checkpointing_level}
+            if compile_blocks and not layer_use_ckpt:
+                key = (mode, layer_idx)
+                if key not in compiled:
+                    compiled[key] = torch.compile(inner, dynamic=False, mode=mode)
+                fn = compiled[key]
+                extra = {}
+            tokens_all, kv_cache = fn(
                 layer_idx=layer_idx,
                 dit_d=dit_d,
                 available_dits=available_dits,
@@ -101,7 +140,7 @@ def mot_dit_blocks_forward_wrapper(original: Any, options: Mapping[str, Any]):
                 use_gradient_checkpointing_offload=(
                     bool(use_gradient_checkpointing_offload) and layer_use_ckpt
                 ),
-                gradient_checkpointing_level=gradient_checkpointing_level,
+                **extra,
                 attn_method=attn_method,
                 action_domain=action_domain,
             )

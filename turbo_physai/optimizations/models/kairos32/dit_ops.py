@@ -16,8 +16,10 @@ def rope_apply_real(x, freqs, num_heads):
     bsz, seq_len, dim = x.shape
     xr = x.view(bsz, seq_len, num_heads, -1, 2).float()
     x0, x1 = xr.unbind(-1)
-    cos = freqs.real.float()
-    sin = freqs.imag.float()
+    if freqs.is_complex():
+        cos, sin = freqs.real.float(), freqs.imag.float()
+    else:
+        cos, sin = freqs.float().unbind(-1)
     y0 = x0 * cos - x1 * sin
     y1 = x0 * sin + x1 * cos
     return torch.stack((y0, y1), dim=-1).reshape(bsz, seq_len, dim).to(x.dtype)
@@ -79,7 +81,9 @@ def real_dit_block_forward_get_qkv_wrapper(original: Any, options: Mapping[str, 
                 cache = fla_cache_cls.from_legacy_cache()
                 outputs = []
                 for start in range(0, input_x.shape[1], block.gated_delta_chunk_size):
-                    x_chunk = input_x[:, start : start + block.gated_delta_chunk_size, :]
+                    x_chunk = input_x[
+                        :, start : start + block.gated_delta_chunk_size, :
+                    ]
                     out_chunk, _, cache = block.gated_delta(
                         x_chunk,
                         past_key_values=cache,
@@ -111,5 +115,33 @@ def real_dit_block_forward_get_qkv_wrapper(original: Any, options: Mapping[str, 
             gated_delta_out,
             len_t_mod_shape,
         )
+
+    return wrapped
+
+
+def flex_dispatch_wrapper(original, options):
+    import torch
+    from torch.nn.attention.flex_attention import flex_attention
+
+    @functools.wraps(original)
+    def wrapped(*args, **kwargs):
+        if torch.compiler.is_compiling():
+            return flex_attention(*args, **kwargs)
+        return original(*args, **kwargs)
+
+    return wrapped
+
+
+def native_rms_norm_wrapper(original, options):
+    import torch.nn.functional as F
+
+    @functools.wraps(original)
+    def wrapped(self, input):
+        if input.is_cuda and self.tp_group is None:
+            weight = self.weight
+            if weight is not None and weight.dtype != input.dtype:
+                weight = weight.to(dtype=input.dtype)
+            return F.rms_norm(input, self.normalized_shape, weight, self.eps)
+        return original(self, input)
 
     return wrapped

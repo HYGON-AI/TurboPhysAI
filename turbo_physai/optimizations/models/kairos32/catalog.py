@@ -102,8 +102,7 @@ FLA_TRITON_AUTOTUNE_COMPAT = group(
     ),
     wrap(
         target=(
-            "kairos.pipelines.diffsynth._impl.fla_local.modules.grpo."
-            "fused_grpo_loss"
+            "kairos.pipelines.diffsynth._impl.fla_local.modules.grpo." "fused_grpo_loss"
         ),
         replacement=(
             "turbo_physai.optimizations.models.kairos32.fla_autotune."
@@ -165,6 +164,14 @@ FLA_TRITON_AUTOTUNE_COMPAT = group(
 # --- OPT-01: Remove debug barriers and per-block backward empty_cache ---------
 RUNTIME_SYNC_AND_CACHE = group(
     "kairos32.runtime.sync_and_cache",
+    wrap(
+        target="kairos.pipelines.diffsynth._impl.trainers.utils.ModelLogger.on_step_end",
+        replacement="turbo_physai.optimizations.models.kairos32.sync_and_cache.optimizer_step_wrapper",
+    ),
+    wrap(
+        target="kairos.commons.trainers.gpu_sharded_ema.GpuShardedEMA.save",
+        replacement="turbo_physai.optimizations.models.kairos32.sync_and_cache.ema_save_wrapper",
+    ),
     replace(
         target=(
             "kairos.pipelines.diffsynth._impl.models.aceworld_dit_3_1_pre."
@@ -247,6 +254,14 @@ QWEN_BATCH_ENCODE = group(
 # --- OPT-02: Batched Wan2.2 VAE encoding & frame-0 latent reuse ---------------
 VAE_BATCH_AND_REUSE = group(
     "kairos32.encoders.vae_batch_and_reuse",
+    wrap(
+        target="kairos.pipelines.diffsynth._impl.models.wan_video_vae.patchify",
+        replacement="turbo_physai.optimizations.models.kairos32.vae_embedder.vae_patchify_wrapper",
+    ),
+    wrap(
+        target="kairos.pipelines.diffsynth._impl.models.wan_video_vae.VideoVAE38_.encode",
+        replacement="turbo_physai.optimizations.models.kairos32.vae_embedder.vae_encoder_layout_wrapper",
+    ),
     wrap(
         target="kairos.pipelines.diffsynth._impl.models.wan_video_vae.WanVideoVAE.encode",
         replacement=(
@@ -334,10 +349,13 @@ SCHEDULER_GPU_CACHE = group(
 # --- OPT-03: FP32 real RoPE & skip redundant block.modulation.to(...) ---------
 DIT_REAL_ROPE = group(
     "kairos32.dit.real_rope",
+    wrap(
+        target="kairos.pipelines.diffsynth._impl.apex_modified.fused_layer_norm.FusedRMSNorm.forward",
+        replacement="turbo_physai.optimizations.models.kairos32.dit_ops.native_rms_norm_wrapper",
+    ),
     replace(
         target=(
-            "kairos.pipelines.diffsynth._impl.models.aceworld_dit_3_1_pre."
-            "rope_apply"
+            "kairos.pipelines.diffsynth._impl.models.aceworld_dit_3_1_pre." "rope_apply"
         ),
         replacement=(
             "turbo_physai.optimizations.models.kairos32.dit_ops.rope_apply_real"
@@ -381,6 +399,11 @@ FUSED_ADAMW = group(
 ZERO1_FAST_OPS = group(
     "kairos32.zero1.fast_ops",
     wrap(
+        target="deepspeed.runtime.zero.stage_1_and_2.DeepSpeedZeroOptimizer.allreduce_and_copy",
+        replacement="turbo_physai.optimizations.models.kairos32.zero1_fast_ops.allreduce_and_copy_wrapper",
+        collect_target_hash=False,
+    ),
+    wrap(
         target="torch._utils._flatten_dense_tensors",
         aliases=("deepspeed.runtime.zero.stage_1_and_2._flatten_dense_tensors",),
         replacement=(
@@ -413,6 +436,10 @@ ZERO1_FAST_OPS = group(
 # --- OPT-04: Selective per-layer gradient checkpointing -----------------------
 SELECTIVE_GRAD_CKPT = group(
     "kairos32.dit.selective_grad_ckpt",
+    wrap(
+        target="kairos.pipelines.diffsynth._impl.models.multi_dit_wrapper.flex_attn_compiled",
+        replacement="turbo_physai.optimizations.models.kairos32.dit_ops.flex_dispatch_wrapper",
+    ),
     wrap(
         target=(
             "kairos.pipelines.diffsynth._impl.models.multi_dit_wrapper."

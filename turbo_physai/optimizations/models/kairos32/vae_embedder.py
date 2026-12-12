@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 import functools
+import os
 from typing import Any
 
 
@@ -36,6 +37,14 @@ def wan_vae_encode_wrapper(original: Any, options: Mapping[str, Any]):
             )
         ):
             videos = torch.stack(list(videos))
+            batch_encode = True
+        elif (
+            isinstance(videos, torch.Tensor)
+            and videos.ndim == 5
+            and not tiled
+            and not getattr(self, "use_parallel", False)
+            and os.getenv("KAIROS_VAE_CHANNELS_LAST_3D") == "1"
+        ):
             batch_encode = True
         elif batch_encode and isinstance(videos, (list, tuple)):
             videos = torch.stack(list(videos))
@@ -197,3 +206,39 @@ def image_embedder_fused_process(
         "fuse_vae_embedding_in_latents": True,
         "first_frame_latents": z,
     }
+
+
+def vae_patchify_wrapper(original, options):
+    import torch
+
+    @functools.wraps(original)
+    def wrapped(*args, **kwargs):
+        x = original(*args, **kwargs)
+        if x.ndim == 5 and os.getenv("KAIROS_VAE_CHANNELS_LAST_3D") == "1":
+            return x.contiguous(memory_format=torch.channels_last_3d)
+        return x
+
+    return wrapped
+
+
+def vae_encoder_layout_wrapper(original, options):
+    import torch
+
+    @functools.wraps(original)
+    def wrapped(self, x, scale):
+        if os.getenv("KAIROS_VAE_CHANNELS_LAST_3D") == "1":
+            for module in (self.encoder, self.conv1):
+                for layer in module.modules():
+                    if isinstance(layer, torch.nn.Conv3d):
+                        fmt = torch.channels_last_3d
+                    elif isinstance(layer, torch.nn.Conv2d):
+                        fmt = torch.channels_last
+                    else:
+                        continue
+                    if not layer.weight.is_contiguous(memory_format=fmt):
+                        layer.weight.data = layer.weight.detach().contiguous(
+                            memory_format=fmt
+                        )
+        return original(self, x, scale)
+
+    return wrapped

@@ -244,6 +244,21 @@ class Kairos32OptimizationsTest(unittest.TestCase):
         self.assertTrue(torch.equal(emb1, emb2))
         self.assertTrue(torch.equal(mask1, mask2))
 
+        with mock.patch.dict(os.environ, {"KAIROS_VLM_STATIC_BUCKETS": "1",
+                                         "KAIROS_VLM_PROMPT_CACHE": "1"}):
+            encoder = _FakeQwen()
+            encoder.text_encoder.model = mock.Mock(return_value=types.SimpleNamespace(
+                last_hidden_state=torch.arange(32).reshape(2, 4, 4).float()))
+            for _ in range(2):
+                embeds, mask = qwen_encoder.get_qwen_prompt_embeds_batched(
+                    encoder, ["pick cup", "place cup"], images=imgs,
+                    device=torch.device("cpu"), dtype=torch.float32)
+                self.assertEqual(tuple(embeds.shape), (2, 64, 4))
+                torch.testing.assert_close(embeds[:, :3], emb1)
+                self.assertFalse(mask[:, 3:].any())
+            encoder.text_encoder.model.assert_called_once()
+            self.assertFalse(encoder.text_encoder.model.call_args.kwargs["use_cache"])
+
     def test_vae_batch_encode_and_frame0_latent_reuse(self):
         seen = []
 
@@ -401,6 +416,9 @@ class Kairos32OptimizationsTest(unittest.TestCase):
         y_opt = dit_ops.rope_apply_real(x_opt, freqs, heads)
 
         self.assertTrue(torch.allclose(y_opt, y_ref, atol=1e-5, rtol=1e-5))
+        torch.testing.assert_close(
+            dit_ops.rope_apply_real(x_opt, torch.view_as_real(freqs), heads), y_opt
+        )
         y_ref.sum().backward()
         y_opt.sum().backward()
         self.assertTrue(torch.allclose(x_opt.grad, x_ref.grad, atol=1e-5, rtol=1e-5))
@@ -465,12 +483,88 @@ class Kairos32OptimizationsTest(unittest.TestCase):
         wrapped_init(acc1, stage=1, bucket=50_000_000)
         z1 = acc1.state.deepspeed_plugin.deepspeed_config["zero_optimization"]
         self.assertEqual(z1["reduce_bucket_size"], 200_000_000)
-        self.assertEqual(z1["allgather_bucket_size"], 200_000_000)
+        self.assertEqual(z1["allgather_bucket_size"], 5_000_000_000)
+        self.assertTrue(z1["overlap_comm"])
+        self.assertFalse(z1["contiguous_gradients"])
+        z1.clear()
+        z1["stage"] = 1
+        with mock.patch.dict(os.environ, {"KAIROS_DS_CONTIGUOUS_GRADS": "1"}):
+            zero1_fast_ops.accelerator_zero1_buckets_wrapper(lambda self: None, {})(acc1)
+        self.assertTrue(z1["contiguous_gradients"])
+        self.assertEqual(z1["reduce_bucket_size"], 200_000_000)
 
         acc2 = _FakeAccelerator.__new__(_FakeAccelerator)
         wrapped_init(acc2, stage=2, bucket=50_000_000)
         z2 = acc2.state.deepspeed_plugin.deepspeed_config["zero_optimization"]
         self.assertEqual(z2["reduce_bucket_size"], 50_000_000)
+
+    def test_optimizer_and_ema_boundaries(self):
+        state = types.SimpleNamespace(sync_gradients=False)
+        log = mock.Mock()
+        save = mock.Mock()
+        on_step = sync_and_cache.optimizer_step_wrapper(log, {})
+        with mock.patch.dict(sys.modules, {"accelerate.state": types.SimpleNamespace(
+            GradientState=lambda: state)}):
+            write = sync_and_cache.ema_save_wrapper(save, {})
+            for i in range(8):
+                state.sync_gradients = (i + 1) % 4 == 0
+                on_step(None, state, None)
+                write(None, "step.safetensors")
+        self.assertEqual(log.call_count, 2)
+        self.assertEqual(save.call_count, 2)
+
+    def test_vae_layout_preserves_values(self):
+        x = torch.randn(2, 3, 4, 5, 6)
+        convert = vae_embedder.vae_patchify_wrapper(lambda v: v, {})
+        model = types.SimpleNamespace(encoder=torch.nn.Conv3d(3, 4, 3), conv1=torch.nn.Conv2d(3, 4, 1))
+        encode = vae_embedder.vae_encoder_layout_wrapper(lambda m, v, s: m.encoder(v), {})
+        ref = model.encoder(x)
+        with mock.patch.dict(os.environ, {"KAIROS_VAE_CHANNELS_LAST_3D": "1"}):
+            y = convert(x)
+            self.assertTrue(y.is_contiguous(memory_format=torch.channels_last_3d))
+            torch.testing.assert_close(encode(model, y, None), ref)
+            self.assertTrue(model.conv1.weight.is_contiguous(memory_format=torch.channels_last))
+
+    def test_zero1_overlap_dispatch(self):
+        stream, tensor, original = mock.Mock(), mock.Mock(), mock.Mock()
+        opt = types.SimpleNamespace(overlap_comm=True, partition_gradients=False,
+            contiguous_gradients=False, reduction_stream=stream, dp_process_group="dp",
+            _clear_previous_reduced_grads=mock.Mock(), allreduce_bucket=mock.Mock(),
+            unflatten=mock.Mock(return_value=["reduced"]))
+        fn = zero1_fast_ops.allreduce_and_copy_wrapper(original, {})
+        with mock.patch("torch.cuda.current_stream", return_value="compute"), \
+                mock.patch("torch.cuda.stream"), mock.patch.dict(os.environ, {"KAIROS_DS_TRUE_OVERLAP":"1"}):
+            fn(opt, [tensor], torch.bfloat16)
+            stream.wait_stream.assert_called_once_with("compute")
+            tensor.record_stream.assert_called_once_with(stream)
+            tensor.copy_.assert_called_once_with("reduced")
+            original.assert_not_called()
+            opt.contiguous_gradients = True
+            fn(opt, [tensor], torch.bfloat16)
+            original.assert_called_once()
+
+    def test_compile_non_checkpointed_layers_only(self):
+        def eager(**kw):
+            self.assertIn("gradient_checkpointing_level", kw)
+            return kw["tokens_all"], kw["kv_cache"]
+
+        def inner(**kw):
+            self.assertNotIn("gradient_checkpointing_level", kw)
+            self.assertFalse(kw["freqs_d"]["video"].is_complex())
+            self.assertEqual(kw["t_mod_d"]["video"].shape[0], 2)
+            return kw["tokens_all"], kw["kv_cache"]
+
+        ns = {"forward_one_layer": eager, "_forward_one_layer": inner}
+        exec("def mot(): pass", ns)
+        fn = selective_grad_ckpt.mot_dit_blocks_forward_wrapper(ns["mot"], {})
+        dit = {"video": types.SimpleNamespace(attn_method="flex", num_layers=3)}
+        with mock.patch.dict(os.environ, {"KAIROS_COMPILE_DIT_BLOCKS":"1",
+                                         "KAIROS_GRAD_CKPT_LAYERS":"1"}), \
+                mock.patch("torch.compile", side_effect=lambda f, **kw: f) as compile_fn:
+            for _ in range(2):
+                fn(dit, {}, {"video": torch.zeros(2, 3)}, {"video": torch.ones(2, dtype=torch.complex64)},
+                   {}, {"video":torch.zeros(1, 1, 2, 3)}, 2, use_gradient_checkpointing=True)
+            self.assertEqual(compile_fn.call_count, 2)
 
     def test_selective_grad_ckpt_per_layer_gating(self):
         recorded = []

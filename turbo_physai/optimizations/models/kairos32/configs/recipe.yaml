@@ -54,6 +54,7 @@ optimization_groups:
     enabled: true
     options:
       bucket_size: 200000000
+      allgather_bucket_size: 5000000000
 
   - id: kairos32.dit.selective_grad_ckpt
     enabled: true

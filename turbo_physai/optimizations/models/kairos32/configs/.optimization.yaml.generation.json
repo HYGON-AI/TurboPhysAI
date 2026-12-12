@@ -4,20 +4,20 @@
   "model_commit": "76533f053ffa0d284df6c231f618b607c5f3b3ab",
   "config": {
     "path": "optimization.yaml",
-    "sha256": "64fb9466a4f1656a3c2ff3a2c232501a6d71dc7755ec29410d8c85686ea8ac91"
+    "sha256": "08d5f7f130736ff365f9cc1f3724c006831796bcc3ffb58cd114c340f7ce5068"
   },
   "inputs": [
     {
       "role": "recipe",
       "base": "package",
       "path": "optimizations/models/kairos32/configs/recipe.yaml",
-      "sha256": "d77a0a3a3902a0de9515ab92f922e9f0ca5dfb26b741273b0d7f8d4daacee610"
+      "sha256": "5abb8113bdb157f413648187811e602371da0b486d92c23bb875330f65987345"
     },
     {
       "role": "catalog",
       "base": "package",
       "path": "optimizations/models/kairos32/catalog.py",
-      "sha256": "441599b9600a0cc4f000b634735766e79a4da4bd7d895349f95aee45a026950b"
+      "sha256": "163627ae0b8d96d8066681c2f44a7059ff48023a8f81781e2d4990093b55e8c1"
     }
   ]
 }

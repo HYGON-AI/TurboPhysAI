@@ -106,3 +106,28 @@ def cuda_empty_cache_wrapper(original: Any, options: Mapping[str, Any]):
         return original(*args, **kwargs)
 
     return wrapped
+
+
+def optimizer_step_wrapper(original, options):
+    """Advance the upstream ModelLogger on optimizer boundaries only."""
+
+    @functools.wraps(original)
+    def wrapped(self, accelerator, *args, **kwargs):
+        if accelerator.sync_gradients:
+            return original(self, accelerator, *args, **kwargs)
+        return None
+
+    return wrapped
+
+
+def ema_save_wrapper(original, options):
+    """Skip repeated EMA writes between two optimizer steps."""
+    from accelerate.state import GradientState
+
+    @functools.wraps(original)
+    def wrapped(self, target, *args, **kwargs):
+        if GradientState().sync_gradients:
+            return original(self, target, *args, **kwargs)
+        return target
+
+    return wrapped

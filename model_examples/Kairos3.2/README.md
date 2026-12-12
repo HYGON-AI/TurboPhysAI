@@ -12,11 +12,22 @@ TurboPhysAI 的 Kairos 3.2 优化基于官方仓库 commit `76533f053ffa0d284df6
 
 ### 3.1 创建容器并安装 TurboPhysAI
 
-按照[安装指南](../../docs/zh/get_started/installation.md#使用配套镜像)，准备支持 PyTorch + DTK 的 HCU 容器环境并安装 TurboPhysAI。下文命令均在容器内执行。
+使用以下镜像，按[安装指南](../../docs/zh/get_started/installation.md#使用配套镜像)创建容器并安装当前分支的 TurboPhysAI。以下示例将 TurboPhysAI 仓库挂载到 `/workspace/TurboPhysAI`。
 
-### 3.2 安装 Kairos 3.2 训练依赖
+```text
+42.228.13.241:5000/jenkins/model_test_env/pytorch:2.13.0-ubuntu22.04-dtk26.10-nightly1117-py3.12
+```
 
-在保留镜像预装的 HCU 版 `torch`、`triton`、`flash-attn`、`deepspeed`、`apex` 与 `transformer-engine` 的前提下，参考官方仓库 `scripts/setup_env.sh` 补齐缺失的上层依赖（例如 `transformers`、`accelerate`、`mmengine`、`einops`、`safetensors`、`diffusers`、`lerobot`、`decord` 等），安装时注意避免覆盖预装 HCU 基础包。
+### 3.2 训练依赖
+
+使用 DTK 26.10 对应的 PyTorch 2.13 和 DeepSpeed 0.19.7 HCU 构建，保留镜像中的 Triton、FlashAttention、Apex 与 Transformer Engine。检查 DeepSpeed 版本并补齐上层依赖。
+
+```bash
+python -c 'import deepspeed, torch; print(torch.__version__, deepspeed.__version__)'
+python -m pip install accelerate==1.8.1 transformers==5.2.0 mmengine==0.10.7 \
+  megatron-core==0.10.0 peft==0.18.0 einops safetensors==0.7.0 \
+  decord==0.6.0 av==16.0.1 tensorboard pyarrow pandas scipy ftfy
+```
 
 ## 4. 准备模型源码
 
@@ -34,7 +45,7 @@ git checkout --detach 76533f053ffa0d284df6c231f618b607c5f3b3ab
 
 1. 下载预训练权重（`Kairos3.2-WAM-14B-Base`、`Qwen3.5-9B`、`Wan2.2_VAE.pth` 以及用于数据预处理的 `CD-LAM`）并放置在本地目录。
 2. 按官方流程完成 LIBERO / LeRobot v2.x 数据转换、UAS 统计量与 CD-LAM 潜在动作提取（`tools/convert_libero.py`、`tools/compute_uas_stats.py`、`tools/extract_latents.py`、`tools/compute_latent_stats.py`）。
-3. 准备后训练配置文件（例如基于 `configs/posttrain/examples/libero.py` 配置数据与权重路径）。
+3. 使用随附的 [libero_hcu.py](libero_hcu.py) 加载上游 LIBERO 配置，数据和权重路径通过下方环境变量传入。
 
 ## 6. 通过 turbo-physai run 启动训练
 
@@ -47,49 +58,47 @@ git checkout --detach 76533f053ffa0d284df6c231f618b607c5f3b3ab
 - **训练性能优化 Group**：
   - `kairos32.runtime.sync_and_cache`：跳过 `training_loss` 中的调试级同步与 barrier，并将每层反向 `cacher_hook` 替换为无操作。
   - `kairos32.runtime.step_gc_guard`：在首次前向时调用 `gc.freeze()` 消除长期对象引发的 `gc.collect()` 停顿，并在前向与反向之间抑制逐 step `torch.cuda.empty_cache()`，不影响初始化与存盘等其他阶段的正常回收。
-  - `kairos32.encoders.qwen_batch`：冻结 `Qwen3.5-9B` 含图批处理编码、缓存 `(device, dtype)` 搬运、向量化掩码长度提取，并支持通过 `KAIROS_VLM_PROMPT_CACHE=1` 开启无损 CPU LRU 缓存。
-  - `kairos32.encoders.vae_batch_and_reuse`：`Wan2.2 VAE` 自动批处理同形状输入张量，并在 `WanVideoUnit_ImageEmbedderFused` 中对首帧图像直接复用 `input_latents[:, :, :1]`。
+  - `kairos32.encoders.qwen_batch`：冻结 `Qwen3.5-9B` 含图批处理编码、缓存 `(device, dtype)` 搬运、在 CPU 提取有效长度、跳过 LM Head 并对输出长度分桶，并支持通过 `KAIROS_VLM_PROMPT_CACHE=1` 开启无损 CPU LRU 缓存。
+  - `kairos32.encoders.vae_batch_and_reuse`：`Wan2.2 VAE` 采用 channels-last 3D 布局并批处理同形状输入张量，并在 `WanVideoUnit_ImageEmbedderFused` 中对首帧图像直接复用 `input_latents[:, :, :1]`。
   - `kairos32.scheduler.gpu_cache`：`FlowMatchScheduler` 在目标设备上缓存时间步/权重张量，同时消除 `_video_loss_weight` 的 CPU 回传同步。
-  - `kairos32.dit.real_rope`：使用 FP32 实数算术替代 FP64 复数 RoPE，并跳过 `block.modulation.to(...)` 的冗余转换。
+  - `kairos32.dit.real_rope`：使用原生 RMSNorm 和 FP32 实数算术替代 FP64 复数 RoPE，并跳过 `block.modulation.to(...)` 的冗余转换。
   - `kairos32.optim.fused_adamw`：在可用 GPU/HCU 设备上为 `torch.optim.AdamW` 默认启用 `fused=True`。
-  - `kairos32.zero1.fast_ops`：以预分配 `narrow().copy_()` 替代 DeepSpeed ZeRO-1 的大张量 `torch.cat` 扁平化路径，改用批量 `torch._foreach_norm` 计算梯度范数，并将 ZeRO-1 `reduce_bucket_size` / `allgather_bucket_size` 调优至 `200,000,000`（可通过 Group `options.bucket_size` 调整）。
-  - `kairos32.dit.selective_grad_ckpt`：在 `mot_dit_blocks_forward` 中按层控制激活重计算层数（默认通过 RuntimeConfig 设为 `KAIROS_GRAD_CKPT_LAYERS=0`；显存紧张或大 `grad_accum` 长跑场景可通过 `--set KAIROS_GRAD_CKPT_LAYERS=8` 留出安全余量）。
+  - `kairos32.zero1.fast_ops`：以预分配 `narrow().copy_()` 替代 DeepSpeed ZeRO-1 的大张量 `torch.cat` 扁平化路径，改用批量 `torch._foreach_norm` 计算梯度范数。启用 ZeRO-1 通信重叠，使用非连续梯度，Reduce 和 AllGather 桶分别为 200M 和 5B 个元素。
+  - `kairos32.dit.selective_grad_ckpt`：通过 `KAIROS_GRAD_CKPT_LAYERS` 指定前几层使用激活重计算，其余层按整层编译。
 
-默认 RuntimeConfig 同时配置 `KAIROS_FLEX_COMPILE_MODE=max-autotune-no-cudagraphs`、`GPU_MAX_HW_QUEUES=16`、`TORCHINDUCTOR_COMPILE_THREADS=1` 与 `TORCHINDUCTOR_COORDINATE_DESCENT_TUNING=1`。
+### 6.1 单机八卡 LIBERO 后训练
 
-### 6.1 单机八卡后训练
+每卡每次处理 2 个样本，累积 4 次梯度，全局 batch 为 64。默认训练 15,000 步。将数据根目录和权重目录替换为容器内路径。
 
 ```bash
 cd /workspace/model/kairos32
+export PYTHONPATH="$PWD:${PYTHONPATH:-}"
+export EXAMPLE=/workspace/TurboPhysAI/model_examples/Kairos3.2
+DATA=/data/kairos32/data_full
+WEIGHTS=/data/kairos32/checkpoints
+export KAIROS_DATA="$DATA/libero_spatial_kairos,$DATA/libero_object_kairos,$DATA/libero_goal_kairos,$DATA/libero_10_kairos"
+export KAIROS_STATS="$DATA/libero_uas_stats.json"
+export KAIROS_LATENT_STATS="$DATA/libero_latent_stats.json"
+export KAIROS_PRETRAINED="$WEIGHTS/Kairos3.2-WAM-14B-Base/model.safetensors"
+export KAIROS_TEXT_ENCODER="$WEIGHTS/Qwen3.5-9B"
+export KAIROS_VAE="$WEIGHTS/Wan2.2-TI2V-5B/Wan2.2_VAE.pth"
+export KAIROS_GRAD_ACCUM=4
 
-turbo-physai run \
-  --model kairos32 \
-  --log-report \
-  accelerate launch \
-    --config_file configs/accelerate/zero1.yaml \
-    --num_processes 8 \
-    --num_machines 1 \
-    --main_process_port 29500 \
-    tools/train.py \
-      --config <后训练配置文件路径> \
-      --work_dir <训练输出目录>
+turbo-physai run --model kairos32 --log-report \
+  --set KAIROS_GRAD_CKPT_LAYERS=4 \
+  accelerate launch --use_deepspeed --zero_stage 1 --mixed_precision bf16 \
+    --gradient_accumulation_steps "$KAIROS_GRAD_ACCUM" --gradient_clipping 1.0 \
+    --num_processes 8 --num_machines 1 --main_process_port 29500 \
+    tools/train.py --config "$EXAMPLE/libero_hcu.py" --work_dir work/libero_hcu
 ```
 
-如需在长程训练中开启前 8 层选择性激活重计算，或按需启用冻结 VLM 提示缓存，可通过 `--set` 覆盖环境变量：
+短程验证可在启动前设置 `export KAIROS_MAX_STEPS=5`。正式训练前执行 `unset KAIROS_MAX_STEPS`，使用独立输出目录。通过[优化日志](../../docs/zh/get_started/quick_start.md#3-通过日志确认优化状态)确认各组状态。
+
+### 6.2 闭环评测
+
+按[上游 LIBERO 说明](https://github.com/kairos-agi/kairos32/blob/76533f053ffa0d284df6c231f618b607c5f3b3ab/docs/EXAMPLES_zh.md#libero)准备仿真环境。沿用上述数据和权重变量，评测四个套件，每个套件 500 个 episode。
 
 ```bash
-turbo-physai run \
-  --model kairos32 \
-  --set KAIROS_GRAD_CKPT_LAYERS=8 \
-  --log-report \
-  accelerate launch \
-    --config_file configs/accelerate/zero1.yaml \
-    --num_processes 8 \
-    --num_machines 1 \
-    --main_process_port 29500 \
-    tools/train.py \
-      --config <后训练配置文件路径> \
-      --work_dir <训练输出目录>
+LIBERO_PYTHON=/opt/libero/bin/python bash tools/eval_libero.sh \
+  work/libero_hcu/step-15000.safetensors eval/libero_hcu_raw
 ```
-
-优化应用状态的确认方法见[快速开始：通过日志确认优化状态](../../docs/zh/get_started/quick_start.md#3-通过日志确认优化状态)。
