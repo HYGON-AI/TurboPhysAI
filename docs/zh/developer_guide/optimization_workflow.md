@@ -99,4 +99,12 @@ turbo-physai run \
 
 与具体模型上下文无关且入口稳定的能力迁入 `turbo_physai/optimizations/common/`；依赖模型结构、数据链路或训练过程的能力迁入 `turbo_physai/optimizations/models/<model>/`。合入时同步维护测试、模型应用说明和支持清单。
 
+接入新模型时，先检查下表中的公共实现。模型 Catalog 保留目标、别名和启用条件。两个模型仅共享部分计算时，在各自的 Replacement 中调用同一个张量函数即可。
+
+| 复用入口 | 调用方负责 |
+| --- | --- |
+| [PyTorch AdamW 与梯度打包](../../../turbo_physai/optimizations/common/pytorch/optim.py) | AdamW 的导入别名、是否仅在设备可用时启用（`cuda_only`），以及需要替换的打包入口 |
+| [实数 RoPE 旋转](../../../turbo_physai/optimizations/common/pytorch/rotary.py) | 将相邻通道配对，准备可广播的 cos/sin，指定计算精度并恢复输出布局 |
+| [DeepSpeed ZeRO 梯度筛选与 L2 范数](../../../turbo_physai/optimizations/common/deepspeed/zero.py) | 根据分片方式选择归约时机。已有异步归约的模型可仅复用 `selected_gradients`，避免重复归约 |
+
 提交和评审要求见[贡献指南](../../../CONTRIBUTING.md)。

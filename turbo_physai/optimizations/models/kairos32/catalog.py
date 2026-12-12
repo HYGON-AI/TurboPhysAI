@@ -387,10 +387,7 @@ FUSED_ADAMW = group(
     "kairos32.optim.fused_adamw",
     wrap(
         target="torch.optim.AdamW",
-        replacement=(
-            "turbo_physai.optimizations.models.kairos32.fused_adamw."
-            "adamw_fused_wrapper"
-        ),
+        replacement="turbo_physai.optimizations.common.pytorch.optim.adamw_fused_wrapper",
         collect_target_hash=False,
     ),
 )
@@ -407,7 +404,7 @@ ZERO1_FAST_OPS = group(
         target="torch._utils._flatten_dense_tensors",
         aliases=("deepspeed.runtime.zero.stage_1_and_2._flatten_dense_tensors",),
         replacement=(
-            "turbo_physai.optimizations.models.kairos32.zero1_fast_ops."
+            "turbo_physai.optimizations.common.pytorch.optim."
             "fast_flatten_dense_tensors_wrapper"
         ),
         collect_target_hash=False,
@@ -418,7 +415,7 @@ ZERO1_FAST_OPS = group(
             "get_grad_norm_direct"
         ),
         replacement=(
-            "turbo_physai.optimizations.models.kairos32.zero1_fast_ops."
+            "turbo_physai.optimizations.common.deepspeed.zero."
             "fast_get_grad_norm_direct_wrapper"
         ),
         collect_target_hash=False,

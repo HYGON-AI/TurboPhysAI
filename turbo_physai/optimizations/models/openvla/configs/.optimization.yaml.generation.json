@@ -17,7 +17,7 @@
       "role": "catalog",
       "base": "package",
       "path": "optimizations/models/openvla/catalog.py",
-      "sha256": "dc2e715a0d83331b505ac217e8aecf09e3dbe2513decb601b6d3196a203e47ed"
+      "sha256": "f17e265b257c59f22081d996ff2b59cbe96eba101e59b55af1056299207ab3d7"
     }
   ]
 }

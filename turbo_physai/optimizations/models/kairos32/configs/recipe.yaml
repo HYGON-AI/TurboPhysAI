@@ -49,6 +49,8 @@ optimization_groups:
 
   - id: kairos32.optim.fused_adamw
     enabled: true
+    options:
+      cuda_only: true
 
   - id: kairos32.zero1.fast_ops
     enabled: true

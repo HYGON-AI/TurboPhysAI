@@ -17,7 +17,6 @@ from turbo_physai.optimizations.models.kairos32 import (
     apex_compat,
     dit_ops,
     fla_autotune,
-    fused_adamw,
     inductor_cache_compat,
     qwen_encoder,
     scheduler_cache,
@@ -427,41 +426,7 @@ class Kairos32OptimizationsTest(unittest.TestCase):
         y_3d = dit_ops.rope_apply_for3d_real(x_opt.detach(), 3, freqs, heads)
         self.assertTrue(torch.allclose(y_3d, y_ref.detach(), atol=1e-5, rtol=1e-5))
 
-    def test_fused_adamw_defaults_fused_when_cuda_available(self):
-        captured = {}
-
-        def _fake_adamw(params, **kwargs):
-            captured.clear()
-            captured["params"] = params
-            captured.update(kwargs)
-            return "opt"
-
-        factory = fused_adamw.adamw_fused_wrapper(_fake_adamw, {})
-        with mock.patch("torch.cuda.is_available", return_value=True):
-            factory([], lr=1e-4)
-            self.assertIs(captured["fused"], True)
-            factory([], lr=1e-4, fused=False)
-            self.assertIs(captured["fused"], False)
-        with mock.patch("torch.cuda.is_available", return_value=False):
-            factory([], lr=1e-4)
-            self.assertNotIn("fused", captured)
-
-    def test_zero1_fast_ops_flatten_and_bucket_tuning(self):
-        fallback_calls = []
-
-        def _orig_flatten(tensors):
-            fallback_calls.append(len(tensors))
-            return torch.cat([t.contiguous().view(-1) for t in tensors]) if tensors else torch.empty(0)
-
-        wrapped_flatten = zero1_fast_ops.fast_flatten_dense_tensors_wrapper(
-            _orig_flatten, {}
-        )
-        t1 = torch.tensor([[1.0, 2.0], [3.0, 4.0]])
-        t2 = torch.tensor([5.0, 6.0])
-        self.assertTrue(torch.equal(wrapped_flatten([t1]), t1.view(-1)))
-        self.assertTrue(torch.equal(wrapped_flatten([t1, t2]), torch.tensor([1.0, 2.0, 3.0, 4.0, 5.0, 6.0])))
-        self.assertEqual(len(fallback_calls), 1)
-
+    def test_zero1_bucket_tuning(self):
         class _FakeAccelerator:
             def __init__(self, stage=1, bucket=50_000_000):
                 self.state = types.SimpleNamespace(

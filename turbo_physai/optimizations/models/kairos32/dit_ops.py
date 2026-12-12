@@ -9,20 +9,16 @@ from collections.abc import Mapping
 import functools
 from typing import Any
 
+from turbo_physai.optimizations.common.pytorch.rotary import rotate_pairs
+
 
 def rope_apply_real(x, freqs, num_heads):
-    import torch
-
-    bsz, seq_len, dim = x.shape
-    xr = x.view(bsz, seq_len, num_heads, -1, 2).float()
-    x0, x1 = xr.unbind(-1)
+    heads = x.unflatten(-1, (num_heads, -1)).float()
     if freqs.is_complex():
         cos, sin = freqs.real.float(), freqs.imag.float()
     else:
         cos, sin = freqs.float().unbind(-1)
-    y0 = x0 * cos - x1 * sin
-    y1 = x0 * sin + x1 * cos
-    return torch.stack((y0, y1), dim=-1).reshape(bsz, seq_len, dim).to(x.dtype)
+    return rotate_pairs(heads, cos, sin).flatten(-2).to(x.dtype)
 
 
 def rope_apply_for3d_real(x, num_frames, freqs, num_heads):

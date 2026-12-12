@@ -214,7 +214,8 @@ optimization_groups:
   accuracy_only: false
 - id: kairos32.optim.fused_adamw
   enabled: true
-  options: {}
+  options:
+    cuda_only: true
   trust:
     source_hashes: {}
     ast_hashes: {}
