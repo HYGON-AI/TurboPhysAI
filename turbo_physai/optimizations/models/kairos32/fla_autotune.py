@@ -30,6 +30,8 @@ def _has_ampere_shared_mem(fla_utils: Any) -> bool:
 
 
 def _sanitize_max_warps(kernel: Any, max_warps: int = 16, replace_32: bool = False) -> None:
+    if not hasattr(kernel, "configs"):
+        kernel = getattr(kernel, "fn", kernel)  # @triton.heuristics wraps @triton.autotune
     configs = getattr(kernel, "configs", None)
     if not configs:
         return
@@ -56,6 +58,8 @@ def _sanitize_max_warps(kernel: Any, max_warps: int = 16, replace_32: bool = Fal
 
 
 def _sanitize_num_stages_one(kernel: Any) -> None:
+    if not hasattr(kernel, "configs"):
+        kernel = getattr(kernel, "fn", kernel)  # @triton.heuristics wraps @triton.autotune
     configs = getattr(kernel, "configs", None)
     if not configs:
         return

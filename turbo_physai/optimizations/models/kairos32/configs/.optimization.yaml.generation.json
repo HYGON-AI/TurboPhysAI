@@ -17,7 +17,7 @@
       "role": "catalog",
       "base": "package",
       "path": "optimizations/models/kairos32/catalog.py",
-      "sha256": "e2af15343312ca1358a657e9d28ae174a6283f3487ead451503583a356416bc3"
+      "sha256": "0a59ea6425129685f5fc7fba70632e5a45e6011cf5e673689e86464f78e44eff"
     }
   ]
 }

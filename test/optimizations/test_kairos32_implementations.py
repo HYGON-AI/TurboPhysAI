@@ -115,6 +115,46 @@ class Kairos32OptimizationsTest(unittest.TestCase):
         self.assertEqual(len(delta_kernel.configs), 2)
         self.assertTrue(all(c.num_stages == 1 for c in delta_kernel.configs))
 
+    def test_fla_aliases_and_nested_autotune(self):
+        from turbo_physai.optimizations.models.kairos32.catalog import (
+            FLA_TRITON_AUTOTUNE_COMPAT,
+        )
+
+        by_suffix = {
+            s.target.rsplit(".", 1)[-1]: s.aliases
+            for s in FLA_TRITON_AUTOTUNE_COMPAT.specs
+        }
+        for mod in ("gated_delta_rule", "delta_rule", "comba", "kda"):
+            self.assertIn(
+                f"kairos.pipelines.diffsynth._impl.fla_local.ops.{mod}.chunk."
+                "chunk_gated_delta_rule_fwd_h",
+                by_suffix["chunk_gated_delta_rule_fwd_h"],
+            )
+        self.assertIn(
+            "kairos.pipelines.diffsynth._impl.fla_local.ops.utils.prepare_position_ids",
+            by_suffix["prepare_position_ids"],
+        )
+        self.assertIn(
+            "kairos.pipelines.diffsynth._impl.fla_local.ops.utils.logsumexp_fwd",
+            by_suffix["logsumexp_fwd"],
+        )
+        self.assertIn(
+            "kairos.pipelines.diffsynth._impl.fla_local.modules."
+            "fused_linear_cross_entropy.logsumexp_fwd",
+            by_suffix["logsumexp_fwd"],
+        )
+
+        tuner = types.SimpleNamespace(
+            configs=[
+                _DummyConfig({}, num_warps=4, num_stages=2),
+                _DummyConfig({}, num_warps=32, num_stages=3),
+            ]
+        )
+        kernel = types.SimpleNamespace(fn=tuner)
+        fla_autotune._sanitize_max_warps(kernel)
+        fla_autotune._sanitize_num_stages_one(kernel)
+        self.assertEqual([(c.num_warps, c.num_stages) for c in tuner.configs], [(4, 1)])
+
     def test_sync_and_cache_skips_barrier_and_step_cleanup_window(self):
         self.assertIsNone(sync_and_cache.noop_cacher_hook(None, None, None))
 

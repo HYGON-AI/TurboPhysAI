@@ -114,6 +114,16 @@ FLA_TRITON_AUTOTUNE_COMPAT = group(
             "kairos.pipelines.diffsynth._impl.fla_local.ops.common.chunk_delta_h."
             "chunk_gated_delta_rule_fwd_h"
         ),
+        aliases=(
+            "kairos.pipelines.diffsynth._impl.fla_local.ops.gated_delta_rule.chunk."
+            "chunk_gated_delta_rule_fwd_h",
+            "kairos.pipelines.diffsynth._impl.fla_local.ops.delta_rule.chunk."
+            "chunk_gated_delta_rule_fwd_h",
+            "kairos.pipelines.diffsynth._impl.fla_local.ops.comba.chunk."
+            "chunk_gated_delta_rule_fwd_h",
+            "kairos.pipelines.diffsynth._impl.fla_local.ops.kda.chunk."
+            "chunk_gated_delta_rule_fwd_h",
+        ),
         replacement=(
             "turbo_physai.optimizations.models.kairos32.fla_autotune."
             "chunk_delta_h_fwd_wrapper"
@@ -124,6 +134,10 @@ FLA_TRITON_AUTOTUNE_COMPAT = group(
             "kairos.pipelines.diffsynth._impl.fla_local.ops.utils.index."
             "prepare_position_ids"
         ),
+        aliases=(
+            "kairos.pipelines.diffsynth._impl.fla_local.ops.utils."
+            "prepare_position_ids",
+        ),
         replacement=(
             "turbo_physai.optimizations.models.kairos32.fla_autotune."
             "prepare_position_ids_wrapper"
@@ -133,6 +147,11 @@ FLA_TRITON_AUTOTUNE_COMPAT = group(
         target=(
             "kairos.pipelines.diffsynth._impl.fla_local.ops.utils.logsumexp."
             "logsumexp_fwd"
+        ),
+        aliases=(
+            "kairos.pipelines.diffsynth._impl.fla_local.ops.utils.logsumexp_fwd",
+            "kairos.pipelines.diffsynth._impl.fla_local.modules."
+            "fused_linear_cross_entropy.logsumexp_fwd",
         ),
         replacement=(
             "turbo_physai.optimizations.models.kairos32.fla_autotune."
