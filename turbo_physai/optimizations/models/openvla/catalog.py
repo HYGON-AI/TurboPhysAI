@@ -53,7 +53,7 @@ FUSED_ADAMW = group(
     wrap(
         target="torch.optim.AdamW",
         aliases=("prismatic.training.strategies.fsdp.AdamW",),
-        replacement="turbo_physai.optimizations.models.openvla.fusedAdamW.adamw_fused_wrapper",
+        replacement="turbo_physai.optimizations.common.pytorch.optim.adamw_fused_wrapper",
     ),
 )
 

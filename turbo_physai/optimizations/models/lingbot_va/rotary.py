@@ -4,12 +4,11 @@ import functools
 import os
 import torch
 
+from turbo_physai.optimizations.common.pytorch.rotary import rotate_pairs
+
 
 def rotary_real(x, freqs):
-    pairs = x.to(torch.float64).unflatten(-1, (-1, 2))
-    real, imag = pairs[..., 0], pairs[..., 1]
-    c, s = freqs.real, freqs.imag
-    return torch.stack((real * c - imag * s, real * s + imag * c), dim=-1).flatten(-2).to(x.dtype)
+    return rotate_pairs(x.to(torch.float64), freqs.real, freqs.imag).to(x.dtype)
 
 
 def make_forward(rotate, normalize=None):

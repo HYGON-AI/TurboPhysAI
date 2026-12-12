@@ -1,0 +1,64 @@
+# Copyright 2026 Hygon Information Technology Co., Ltd.
+# SPDX-License-Identifier: BSD-3-Clause
+
+schema_version: turbophysai/optimization-config/v1
+kind: OptimizationConfig
+
+metadata:
+  id: model.kairos32.base.hcu
+  version: "0.1.0"
+  description: HCU adaptation and post-training optimization recipe for Kairos 3.2
+
+model:
+  name: kairos32
+
+optimization_modules:
+  - turbo_physai.optimizations.models.kairos32.catalog
+
+extends: []
+
+compatibility: {}
+
+optimization_groups:
+  - id: kairos32.compat.inductor_cache
+    enabled: true
+
+  - id: kairos32.compat.apex_fused_norm
+    enabled: true
+
+  - id: kairos32.compat.fla_triton_autotune
+    enabled: true
+
+  - id: kairos32.runtime.sync_and_cache
+    enabled: true
+
+  - id: kairos32.runtime.step_gc_guard
+    enabled: true
+
+  - id: kairos32.encoders.qwen_batch
+    enabled: true
+
+  - id: kairos32.encoders.vae_batch_and_reuse
+    enabled: true
+
+  - id: kairos32.scheduler.gpu_cache
+    enabled: true
+
+  - id: kairos32.dit.real_rope
+    enabled: true
+
+  - id: kairos32.optim.fused_adamw
+    enabled: true
+    options:
+      cuda_only: true
+
+  - id: kairos32.zero1.fast_ops
+    enabled: true
+    options:
+      bucket_size: 200000000
+      allgather_bucket_size: 5000000000
+
+  - id: kairos32.dit.selective_grad_ckpt
+    enabled: true
+    options:
+      grad_ckpt_layers: 0
