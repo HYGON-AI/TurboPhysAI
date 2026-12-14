@@ -7,8 +7,6 @@
 - **Stage 1：VLM 全参数微调。** 更新视觉编码器、语言模型和 LM head，冻结动作专家。输入多相机视频和自车历史轨迹，将真实未来轨迹离散成 token，通过自回归交叉熵损失训练 VLM 预测未来轨迹。
 - **Stage 2：动作专家全参数微调。** 冻结 VLM，更新动作输入投影、专家网络和动作输出投影。以 VLM 的 KV cache 为条件，以真实未来轨迹为监督，通过扩散训练学习连续轨迹生成。
 
-本例为上述两个阶段提供海光 HCU 上的训练加速优化。
-
 ## 2. 优化接入基线
 
 TurboPhysAI 的 Alpamayo2 Stage 1 / Stage 2 优化基于官方训练配方仓库 [alpamayo-recipes](https://github.com/NVlabs/alpamayo-recipes) commit `622f9d23ff9e4961ba8c6aac71367776cdf6b016` 接入，模型源码仓库 [alpamayo2](https://github.com/NVlabs/alpamayo2) 固定为 commit `9596749e33552468f3ae70da8c237bdd0401e59a`。优化接入基线的使用建议见[模型支持清单](../../docs/zh/models/support_list.md)。
