@@ -4,20 +4,32 @@
   "model_commit": "be969b8fd117fb70550c5d4bf4bc328211b5b1b6",
   "config": {
     "path": "optimization.yaml",
-    "sha256": "97974118659e0c910f395fa97aa737c1fc6519f0351b8e161d05b063e7e78052"
+    "sha256": "3ae506ef148fd585c076cf77ed1a284c137bda99559c3b41d21b5633fc03fee9"
   },
   "inputs": [
     {
       "role": "recipe",
       "base": "package",
       "path": "optimizations/models/lingbot_vla_v2/configs/recipe.yaml",
-      "sha256": "16875b5ebf9aaa5fc8db0cb703882a7df07177d400051fa560e03def5b9fd665"
+      "sha256": "bf252e7278b3b867fcc71ab8f6dd781b76f83e14812541cff1faaa5b60229bf1"
+    },
+    {
+      "role": "inherited_config",
+      "base": "package",
+      "path": "optimizations/common/moge/configs/optimization.yaml",
+      "sha256": "1e36b3b6e9f54b449819f05b4dfbc91487eca4d3dd476fe15ef707f0e8e3c37e"
+    },
+    {
+      "role": "catalog",
+      "base": "package",
+      "path": "optimizations/common/moge/catalog.py",
+      "sha256": "8123e487d6a60562cced3dc0ea8d3af0bd503e190706c3463bea5e018f1ec9e8"
     },
     {
       "role": "catalog",
       "base": "package",
       "path": "optimizations/models/lingbot_vla_v2/catalog.py",
-      "sha256": "8355a0cfd2fdc5d915b4290145a34fd94aef3daad73638d0a249d50d040da3ee"
+      "sha256": "bd3b9ad0d9a77355c439e91c1c1749fbb146b34beb8cb9147ddf91d0882965b2"
     }
   ]
 }

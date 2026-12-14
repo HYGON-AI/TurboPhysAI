@@ -15,7 +15,8 @@ model:
 optimization_modules:
   - turbo_physai.optimizations.models.lingbot_vla_v2.catalog
 
-extends: []
+extends:
+  - framework.moge.hcu
 
 compatibility: {}
 
@@ -69,7 +70,7 @@ optimization_groups:
   - id: lingbot-vla-v2.moge-depth-only
     enabled: true
 
-  - id: lingbot-vla-v2.moge-focal-gpu
+  - id: moge.focal-gpu
     enabled: true
 
   - id: lingbot-vla-v2.fast-hf-query
