@@ -40,16 +40,7 @@ def scheduler_init_wrapper(original: Any, options: Mapping[str, Any]):
     return wrapped
 
 
-def scheduler_set_timesteps_wrapper(original: Any, options: Mapping[str, Any]):
-    del options
-
-    @functools.wraps(original)
-    def wrapped(self, *args: Any, **kwargs: Any):
-        result = original(self, *args, **kwargs)
-        self._device_cache = {}
-        return result
-
-    return wrapped
+scheduler_set_timesteps_wrapper = scheduler_init_wrapper
 
 
 def scheduler_add_noise(self, original_samples, noise, timestep):

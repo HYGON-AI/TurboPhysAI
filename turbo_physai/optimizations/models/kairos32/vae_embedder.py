@@ -145,25 +145,7 @@ def image_embedder_fused_process(
             resized_input_image = [
                 [vi.resize((width, height)) for vi in v] for v in input_image
             ]
-            v = pipe.preprocess_video(resized_input_image)
-            z = pipe.vae.encode(
-                v,
-                device=pipe.device,
-                tiled=tiled,
-                tile_size=tile_size,
-                tile_stride=tile_stride,
-            )
-            z_2 = (
-                pipe.vae2.encode(
-                    v,
-                    device=pipe.device,
-                    tiled=tiled,
-                    tile_size=tile_size,
-                    tile_stride=tile_stride,
-                )
-                if pipe.vae2 is not None
-                else None
-            )
+            images = pipe.preprocess_video(resized_input_image)
         else:
             images = []
             for image in input_image:
@@ -173,24 +155,9 @@ def image_embedder_fused_process(
                 images.append(
                     pipe.preprocess_image(image.resize((width, height))).transpose(0, 1)
                 )
-            z = pipe.vae.encode(
-                images,
-                device=pipe.device,
-                tiled=tiled,
-                tile_size=tile_size,
-                tile_stride=tile_stride,
-            )
-            z_2 = (
-                pipe.vae2.encode(
-                    images,
-                    device=pipe.device,
-                    tiled=tiled,
-                    tile_size=tile_size,
-                    tile_stride=tile_stride,
-                )
-                if pipe.vae2 is not None
-                else None
-            )
+        options = dict(device=pipe.device, tiled=tiled, tile_size=tile_size, tile_stride=tile_stride)
+        z = pipe.vae.encode(images, **options)
+        z_2 = pipe.vae2.encode(images, **options) if pipe.vae2 is not None else None
 
     t = z.shape[2]
     latents[:, :, 0:t] = z
