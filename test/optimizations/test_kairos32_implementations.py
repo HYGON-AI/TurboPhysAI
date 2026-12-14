@@ -469,6 +469,7 @@ class Kairos32OptimizationsTest(unittest.TestCase):
     def test_zero1_bucket_tuning(self):
         class _FakeAccelerator:
             def __init__(self, stage=1, bucket=50_000_000):
+                self.gradient_state = types.SimpleNamespace(plugin_kwargs={})
                 self.state = types.SimpleNamespace(
                     deepspeed_plugin=types.SimpleNamespace(
                         deepspeed_config={
@@ -501,7 +502,17 @@ class Kairos32OptimizationsTest(unittest.TestCase):
         acc2 = _FakeAccelerator.__new__(_FakeAccelerator)
         wrapped_init(acc2, stage=2, bucket=50_000_000)
         z2 = acc2.state.deepspeed_plugin.deepspeed_config["zero_optimization"]
-        self.assertEqual(z2["reduce_bucket_size"], 50_000_000)
+        self.assertEqual(z2["reduce_bucket_size"], 200_000_000)
+        self.assertTrue(acc2.gradient_state.plugin_kwargs["sync_each_batch"])
+        self.assertNotIn("sync_each_batch", acc1.gradient_state.plugin_kwargs)
+        with mock.patch.dict(os.environ, {"KAIROS_ZERO_STAGE": "2"}):
+            wrapped_init(acc2, stage=1)
+            plugin = acc2.state.deepspeed_plugin
+            self.assertEqual(plugin.zero_stage, 2)
+            self.assertEqual(plugin.deepspeed_config["zero_optimization"]["stage"], 2)
+        with mock.patch.dict(os.environ, {"KAIROS_ZERO_STAGE": "3"}):
+            with self.assertRaises(ValueError):
+                wrapped_init(acc2)
 
     def test_optimizer_and_ema_boundaries(self):
         state = types.SimpleNamespace(sync_gradients=False)

@@ -13,7 +13,7 @@ pipeline = _base_config["pipeline"]
 trainer_cfg = _base_config["trainer_cfg"]
 infer_cfg = _base_config["infer_cfg"]
 
-micro_batch = 2
+micro_batch = int(os.environ.get("KAIROS_MICRO_BATCH", "2"))
 grad_accum = int(os.environ.get("KAIROS_GRAD_ACCUM", "4"))
 data_loader["train"]["batch_size"] = micro_batch
 trainer_cfg.update(

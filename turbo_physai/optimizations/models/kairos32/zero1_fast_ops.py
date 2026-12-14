@@ -1,7 +1,7 @@
 # Copyright 2026 Hygon Information Technology Co., Ltd.
 # SPDX-License-Identifier: BSD-3-Clause
 
-"""Kairos ZeRO-1 bucket settings and communication scheduling."""
+"""Kairos ZeRO-1/2 bucket settings and communication scheduling."""
 
 from __future__ import annotations
 
@@ -23,7 +23,19 @@ def accelerator_zero1_buckets_wrapper(original: Any, options: Mapping[str, Any])
         ds_cfg = getattr(ds_plugin, "deepspeed_config", None)
         if isinstance(ds_cfg, dict):
             zero_cfg = ds_cfg.get("zero_optimization")
-            if isinstance(zero_cfg, dict) and zero_cfg.get("stage") == 1:
+            if isinstance(zero_cfg, dict):
+                stage = zero_cfg.get("stage")
+                override = os.getenv("KAIROS_ZERO_STAGE", "").strip()
+                if override:
+                    if override not in ("1", "2"):
+                        raise ValueError("KAIROS_ZERO_STAGE must be 1 or 2")
+                    stage = ds_plugin.zero_stage = zero_cfg["stage"] = int(override)
+                if stage not in (1, 2):
+                    return result
+                if stage == 2:
+                    # Partitioned gradients are reduced on every backward.
+                    # Accelerate must not enter DeepSpeedEngine.no_sync().
+                    self.gradient_state.plugin_kwargs["sync_each_batch"] = True
                 # Accelerate can drop inline ZeRO keys before Accelerator.__init__.
                 # Set them before prepare() builds the DeepSpeed engine.
                 zero_cfg.update(

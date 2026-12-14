@@ -58,7 +58,11 @@ def scheduler_add_noise(self, original_samples, noise, timestep):
     if isinstance(timestep, torch.Tensor) and timestep.device.type != "cpu":
         timesteps_dev, sigmas_dev, _ = _get_schedule_on_device(self, timestep.device)
         timestep_id = torch.argmin((timesteps_dev - timestep).abs())
-        sigma = sigmas_dev[timestep_id].to(device=original_samples.device)
+        sigma = (
+            sigmas_dev.index_select(0, timestep_id.view(1))
+            .squeeze(0)
+            .to(device=original_samples.device)
+        )
     else:
         if isinstance(timestep, torch.Tensor):
             timestep = timestep.cpu()
@@ -74,7 +78,7 @@ def scheduler_training_weight(self, timestep):
         timesteps_dev, _, weights_dev = _get_schedule_on_device(self, timestep.device)
         if weights_dev is not None:
             timestep_id = torch.argmin((timesteps_dev - timestep).abs())
-            return weights_dev[timestep_id]
+            return weights_dev.index_select(0, timestep_id.view(1)).squeeze(0)
     timestep_id = torch.argmin(
         (self.timesteps - timestep.to(self.timesteps.device)).abs()
     )
@@ -91,10 +95,14 @@ def video_loss_weight_wrapper(original: Any, options: Mapping[str, Any]):
 
         mask = getattr(self, "_simple_wam_pure_mask", None)
         if mask is not None:
-            shared = torch.as_tensor(
-                self.scheduler.training_weight(self._simple_wam_shared_timestep),
-                dtype=torch.float32,
-            ).to(device=mask.device).reshape(())
+            shared = (
+                torch.as_tensor(
+                    self.scheduler.training_weight(self._simple_wam_shared_timestep),
+                    dtype=torch.float32,
+                )
+                .to(device=mask.device)
+                .reshape(())
+            )
             cfg = getattr(self, "simple_wam_cfg", None)
             if cfg is None and callable(normalize_simple_wam_cfg):
                 cfg = normalize_simple_wam_cfg()
