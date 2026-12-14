@@ -1,7 +1,5 @@
 # LeRobot ACT 模型应用说明
 
-本文介绍在海光 HCU 上的 LeRobot-ACT 依赖安装、资源准备及训练启动。
-
 ## 1. 模型简介
 
 [LeRobot ACT](https://github.com/huggingface/lerobot) 是面向机器人操作任务的动作序列预测模型。
