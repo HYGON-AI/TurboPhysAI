@@ -1,43 +1,22 @@
 # Alpamayo 2 应用说明
 
-本文介绍在海光 HCU 上准备 [Alpamayo 2 Super](https://github.com/NVlabs/alpamayo2) Stage 1 / Stage 2 环境、安装 TurboPhysAI，并启动单节点八卡训练。
+本文说明如何在 VLA 配套镜像中，基于 Alpamayo 2 官方仓库接入 TurboPhysAI 的 HCU 优化并启动 Stage 1 / Stage 2 训练。
 
-## 1. 启动容器
+## 1. 模型简介
 
-容器启动参数参考[安装指南](../../docs/zh/get_started/installation.md#使用产品镜像)：
+[Alpamayo 2 Super](https://github.com/NVlabs/alpamayo2) 是面向自动驾驶的 34B 多任务模型，由 32B VLM 和 2B 动作专家组成。本接入覆盖 Stage 1 VLM 微调和 Stage 2 专家网络训练。
 
-```bash
-export ALPA_WORKSPACE="$HOME/alpamayo2"
-mkdir -p "$ALPA_WORKSPACE"
-export CONTAINER_NAME=alpamayo2-v1
-export IMAGE=dit-vla-wm-base:ubuntu22.04-dtk26.10-torch2.13-py3.12-cuiqi-80fkhsqb
+## 2. 优化接入基线
 
-docker run -dit \
-  --network=host \
-  --name="$CONTAINER_NAME" \
-  --privileged \
-  --device=/dev/kfd \
-  --device=/dev/dri \
-  --ipc=host \
-  --shm-size=512G \
-  --group-add video \
-  --cap-add=SYS_PTRACE \
-  --security-opt seccomp=unconfined \
-  -u root \
-  --ulimit stack=-1:-1 \
-  --ulimit memlock=-1:-1 \
-  --workdir=/workspace \
-  -v /opt/hyhal:/opt/hyhal:ro \
-  -v "$ALPA_WORKSPACE:/workspace" \
-  "$IMAGE" \
-  /bin/bash
+TurboPhysAI 的 Alpamayo2 Stage 1 / Stage 2 优化基于官方训练配方仓库 [alpamayo-recipes](https://github.com/NVlabs/alpamayo-recipes) commit `622f9d23ff9e4961ba8c6aac71367776cdf6b016` 接入，模型源码仓库 [alpamayo2](https://github.com/NVlabs/alpamayo2) 固定为 commit `9596749e33552468f3ae70da8c237bdd0401e59a`。优化接入基线的使用建议见[模型支持清单](../../docs/zh/models/support_list.md)。
 
-docker exec -it "$CONTAINER_NAME" bash
-```
+## 3. 构建训练环境
 
-## 2. 获取模型源码
+### 3.1 创建容器并安装 TurboPhysAI
 
-以下命令在容器内执行：
+请先按照[安装指南](../../docs/zh/get_started/installation.md#使用配套镜像)，使用匹配 Python 3.12、DTK 26.10 和海光 PyTorch 2.13 的 VLA 配套镜像创建容器并安装 TurboPhysAI。下文命令均在容器内执行。
+
+### 3.2 获取模型源码
 
 ```bash
 cd /workspace
@@ -49,7 +28,7 @@ git clone https://github.com/NVlabs/alpamayo2.git
 git -C /workspace/alpamayo2 checkout --detach 9596749e33552468f3ae70da8c237bdd0401e59a
 ```
 
-## 3. 安装训练环境
+### 3.3 安装训练依赖
 
 基础镜像提供 Python 3.12、DTK 26.10 和海光 PyTorch 2.13。直接使用容器内的 `/usr/local/bin/python3` 安装依赖；不要直接执行可能安装 CUDA 版 PyTorch 的官方 `uv sync`。安装会改变当前容器中该 Python 环境的包，不会修改基础镜像。
 
@@ -73,22 +52,11 @@ source /opt/dtk/env.sh
   -e /workspace/alpamayo-recipes/recipes/alpamayo2_sft
 ```
 
-## 4. 获取并安装 TurboPhysAI
-
-继续使用容器内的 `/usr/local/bin/python3` 执行：
-
-```bash
-git clone --branch alpamayo2-two-stages --single-branch \
-  https://github.com/Coulsonq/TurboPhysAI.git /workspace/TurboPhysAI
-
-/usr/local/bin/python3 -m pip install --no-build-isolation /workspace/TurboPhysAI
-```
-
-## 5. 数据集与权重
+## 4. 数据集与权重
 
 模型权重和数据集需要 Hugging Face 访问权限。请先在[模型页面](https://huggingface.co/nvidia/Alpamayo2-Super)和[数据集页面](https://huggingface.co/datasets/nvidia/PhysicalAI-Autonomous-Vehicles)阅读并确认许可条款，并按页面要求申请访问权限。
 
-### 5.1 下载模型权重
+### 4.1 下载模型权重
 
 按照 [NVIDIA 官方说明](https://github.com/NVlabs/alpamayo-recipes/blob/622f9d23ff9e4961ba8c6aac71367776cdf6b016/recipes/alpamayo2_sft/README.md#model-access)，下载完整模型快照：
 
@@ -99,7 +67,7 @@ huggingface-cli download nvidia/Alpamayo2-Super --local-dir "$MODEL_DIR"
 
 下载目录应包含模型配置、tokenizer、processor 文件和全部权重分片。
 
-### 5.2 下载数据集
+### 4.2 下载数据集
 
 参考 [NVIDIA 官方数据准备说明](https://github.com/NVlabs/alpamayo-recipes/blob/622f9d23ff9e4961ba8c6aac71367776cdf6b016/recipes/alpamayo2_sft/README.md#prepare-pai-chunks-099)，下载 chunk 0 的 7 路相机、标定和 egomotion 数据：
 
@@ -126,7 +94,6 @@ cd /workspace/alpamayo-recipes
 
 ```text
 /workspace/
-├── TurboPhysAI/                                      # TurboPhysAI 框架、Alpamayo2 优化代码和配置
 ├── alpamayo2/                                        # Alpamayo2 模型源码
 ├── alpamayo-recipes/                                 # 官方训练配方、训练入口和数据下载工具
 ├── alpamayo2-super/                                  # 预训练权重、模型配置及 tokenizer/processor 文件
@@ -136,7 +103,7 @@ cd /workspace/alpamayo-recipes
 └── outputs/                                         # 训练时生成，保存训练配置和运行输出
 ```
 
-## 6. 单节点八卡 Stage 1 训练
+## 5. 单节点八卡 Stage 1 训练
 
 | 变量 / 参数 | 默认值 / 路径 | 说明 |
 | --- | --- | --- |
@@ -177,9 +144,11 @@ LOG_FILE="/workspace/logs/alpamayo2-stage1-${STAMP}.log"
 mkdir -p /workspace/logs "$OUTPUT_DIR"
 set -o pipefail
 
+TURBO_CONFIG_DIR="$(/usr/local/bin/python3 -c 'from pathlib import Path; import turbo_physai; print(Path(turbo_physai.__file__).resolve().parent / "optimizations/models/alpamayo2/stage1/configs")')"
+
 /usr/local/bin/turbo-physai run \
-  --optimization-config /workspace/TurboPhysAI/turbo_physai/optimizations/models/alpamayo2/stage1/configs/optimization.yaml \
-  --runtime-config /workspace/TurboPhysAI/turbo_physai/optimizations/models/alpamayo2/stage1/configs/runtime.yaml \
+  --optimization-config "$TURBO_CONFIG_DIR/optimization.yaml" \
+  --runtime-config "$TURBO_CONFIG_DIR/runtime.yaml" \
   --log-report \
   -- \
   /usr/local/bin/torchrun \
@@ -204,7 +173,7 @@ set -o pipefail
     2>&1 | tee "$LOG_FILE"
 ```
 
-## 7. 单节点八卡 Stage 2 训练
+## 6. 单节点八卡 Stage 2 训练
 
 | 变量 / 参数 | 默认值 / 路径 | 说明 |
 | --- | --- | --- |
@@ -247,9 +216,11 @@ LOG_FILE="/workspace/logs/alpamayo2-stage2-${STAMP}.log"
 mkdir -p /workspace/logs "$OUTPUT_DIR"
 set -o pipefail
 
+TURBO_CONFIG_DIR="$(/usr/local/bin/python3 -c 'from pathlib import Path; import turbo_physai; print(Path(turbo_physai.__file__).resolve().parent / "optimizations/models/alpamayo2/stage2/configs")')"
+
 /usr/local/bin/turbo-physai run \
-  --optimization-config /workspace/TurboPhysAI/turbo_physai/optimizations/models/alpamayo2/stage2/configs/optimization.yaml \
-  --runtime-config /workspace/TurboPhysAI/turbo_physai/optimizations/models/alpamayo2/stage2/configs/runtime.yaml \
+  --optimization-config "$TURBO_CONFIG_DIR/optimization.yaml" \
+  --runtime-config "$TURBO_CONFIG_DIR/runtime.yaml" \
   --log-report \
   -- \
   /usr/local/bin/torchrun \
