@@ -1,0 +1,20 @@
+# Copyright 2026 Hygon Information Technology Co., Ltd.
+# SPDX-License-Identifier: BSD-3-Clause
+
+schema_version: turbophysai/optimization-config/v1
+kind: OptimizationConfig
+metadata:
+  id: framework.moge.hcu
+  version: 0.1.0
+  description: Reusable MoGe HCU optimizations
+model: {}
+compatibility: {}
+optimization_groups:
+- id: moge.focal-gpu
+  enabled: true
+  options: {}
+  trust:
+    source_hashes: {}
+    ast_hashes: {}
+optimization_modules:
+- turbo_physai.optimizations.common.moge.catalog
