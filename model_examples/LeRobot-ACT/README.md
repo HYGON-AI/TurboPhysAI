@@ -2,11 +2,9 @@
 
 ## 1. 模型简介
 
-[LeRobot ACT](https://github.com/huggingface/lerobot)（Action Chunking Transformer）是一种面向机器人操作任务的模仿学习模型，根据多视角相机图像和机器人状态预测未来一段时间的动作序列。
+[LeRobot ACT](https://github.com/huggingface/lerobot) 是一种面向机器人操作任务的模仿学习模型，根据多视角相机图像和机器人状态预测未来一段时间的动作序列。
 
-本示例使用 [lerobot/aloha_mobile_cabinet](https://huggingface.co/datasets/lerobot/aloha_mobile_cabinet) 数据集进行端到端全参数训练。ResNet-18 视觉骨干使用 ImageNet-1K 预训练权重初始化并参与微调，ACT 的其余模块从头训练。
-
-TurboPhysAI 通过优化数据加载与传输、模型编译和注意力计算，加速 LeRobot ACT 在海光 HCU 上的多卡训练。
+本示例使用 [lerobot/aloha_mobile_cabinet](https://huggingface.co/datasets/lerobot/aloha_mobile_cabinet) 数据集进行全参数训练。ResNet-18 视觉骨干使用 ImageNet-1K 预训练权重初始化并参与微调，ACT 的其余模块从头训练。
 
 ## 2. 优化接入基线
 
