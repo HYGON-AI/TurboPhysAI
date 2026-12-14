@@ -1,15 +1,11 @@
 # Alpamayo 2 应用说明
 
-本文说明如何在 VLA 配套镜像中，基于 Alpamayo 2 官方仓库接入 TurboPhysAI 的 HCU 优化并启动 Stage 1 / Stage 2 训练。
-
 ## 1. 模型简介
 
-[Alpamayo 2 Super](https://github.com/NVlabs/alpamayo2) 是面向自动驾驶的 34B 多任务模型，由 32B 视觉语言模型（VLM）和 2B 动作专家组成。本接入采用官方两阶段监督微调配方：
+[Alpamayo 2 Super](https://github.com/NVlabs/alpamayo2) 是面向自动驾驶的 34B 多任务模型，由 32B 视觉语言模型（VLM）和 2B 动作专家组成。使用 [NVIDIA PhysicalAI-Autonomous-Vehicles（PAI）](https://huggingface.co/datasets/nvidia/PhysicalAI-Autonomous-Vehicles) 数据集训练。本接入采用官方两阶段监督微调配方：
 
 - **Stage 1：VLM 全参数微调。** 更新视觉编码器、语言模型和 LM head，冻结动作专家。输入多相机视频和自车历史轨迹，将真实未来轨迹离散成 token，通过自回归交叉熵损失训练 VLM 预测未来轨迹。
 - **Stage 2：动作专家全参数微调。** 冻结 VLM，更新动作输入投影、专家网络和动作输出投影。以 VLM 的 KV cache 为条件，以真实未来轨迹为监督，通过扩散训练学习连续轨迹生成。
-
-两阶段均使用 [NVIDIA PhysicalAI-Autonomous-Vehicles（PAI）](https://huggingface.co/datasets/nvidia/PhysicalAI-Autonomous-Vehicles) 数据集。
 
 本例为上述两个阶段提供海光 HCU 上的训练加速优化。
 
