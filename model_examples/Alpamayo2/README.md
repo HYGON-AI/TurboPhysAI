@@ -151,7 +151,8 @@ cd /workspace/alpamayo-recipes
 | `SAVE_STEPS` | `500` | checkpoint 保存间隔；`SAVE_STRATEGY=steps` 时生效 |
 | `RESUME_CHECKPOINT` | `null` | 从头训练；续训时填写完整 checkpoint 目录的绝对路径 |
 | `data.*.chunk_ids` | `0-1` | 数据分块范围，左闭右开；训练集和验证集可分别修改 |
-| `trainer.deepspeed` | `configs/deepspeed/zero3_optimizer_offload.json` | 全量 CPU optimizer offload；四区域 compile 要求 `ratio=1` |
+| `trainer.deepspeed`（开启 CPU offload，默认） | `configs/deepspeed/zero3_optimizer_offload.json` | 将优化器状态与更新卸载到 CPU；四区域 compile 下使用 `ratio=1` |
+| `trainer.deepspeed`（关闭 CPU offload） | `configs/deepspeed/zero3.json` | 优化器状态与更新保留在 HCU |
 
 ```bash
 export MODEL_DIR=/workspace/alpamayo2-super
