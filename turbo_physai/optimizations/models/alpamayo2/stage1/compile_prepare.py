@@ -1,9 +1,19 @@
 # Copyright 2025 The Qwen Team and The HuggingFace Inc. team. All rights reserved.
 # Copyright 2026 Hygon Information Technology Co., Ltd.
-# SPDX-License-Identifier: Apache-2.0
-# Modified by Hygon. Adapted from HuggingFace Transformers v4.57.1,
-# src/transformers/models/qwen3_vl/modeling_qwen3_vl.py, commit
-# 8cb5963cc22174954e7dca2c0a3320b7dc2f4edc.
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+# Modified by Hygon.
 
 """Complete Qwen3-VL compute regions; batch metadata is prepared outside Dynamo.
 
