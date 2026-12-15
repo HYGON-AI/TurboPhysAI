@@ -13,28 +13,28 @@ def disabled():
     return os.environ.get("TURBO_PHYSAI_DISABLE_TORCH_COMPILE") == "1"
 
 
+def enabled_only(factory):
+    """The compile switch is fixed at installation of this optimization group."""
+    @wraps(factory)
+    def install(original, options):
+        return original if disabled() else factory(original, options)
+    return install
+
+
 def reduction_codegen_condition(*args, **kwargs):
-    if disabled():
-        return False
     import torch
     from torch._inductor.virtualized import V
 
-    if not torch.version.hip:
-        return False
-    device = V.graph.get_current_device_or_throw()
-    return device.type == "cuda"
+    return not disabled() and bool(torch.version.hip) and V.graph.get_current_device_or_throw().type == "cuda"
 
 
+@enabled_only
 def reduction_codegen_wrapper(original, options):
-    if disabled():
-        return original
-
     @wraps(original)
     def wrapped(kernel, *args, **kwargs):
         source = original(kernel, *args, **kwargs)
         return re.sub(r"(?m)^([ \t]*for \w+ in tl\.range\([^\n]*, num_stages = )2(\):)$",
                       r"\g<1>1\2", source)
-
     return wrapped
 
 
@@ -103,10 +103,8 @@ class _Audit:
         self.coverage_checked = True
 
 
+@enabled_only
 def config_wrapper(original, options):
-    if disabled():
-        return original
-
     @wraps(original)
     def wrapped(obj, config, *args, **kwargs):
         config = copy.deepcopy(config)
@@ -116,10 +114,8 @@ def config_wrapper(original, options):
     return wrapped
 
 
+@enabled_only
 def static_parameter_wrapper(original, options):
-    if disabled():
-        return original
-
     @wraps(original)
     def wrapped(compile_kwargs):
         import torch
@@ -139,41 +135,42 @@ def static_parameter_wrapper(original, options):
     return wrapped
 
 
+@enabled_only
 def root_compile_wrapper(original, options):
-    if disabled():
-        return original
-
     @wraps(original)
     def wrapped(model, *args, backend=None, **kwargs):
         import torch
         from transformers.modeling_flash_attention_utils import lazy_import_flash_attention
-        from .compile_prepare import (vision_region, text_region, expert_text_region,
-                                      embedding_region, linear_region)
+        from .compile_prepare import vision_region
 
         state = model._turbo_stage2_compile
         lazy_import_flash_attention("flash_attention_2")
         visual, text = model.vlm.model.visual, model.vlm.model.language_model
-        visual._turbo_stage2_region_dtype = next(visual.parameters()).dtype
-        visual._turbo_stage2_vision_region = torch.compile(
-            vision_region, backend=state.backend("vision", backend), fullgraph=True, dynamic=True)
-        text._turbo_stage2_text_region = torch.compile(
-            text_region, backend=state.backend("vlm_text", backend), fullgraph=True, dynamic=True)
-        model.expert.expert._turbo_stage2_text_region = torch.compile(
-            expert_text_region, backend=state.backend("expert", backend), fullgraph=True, dynamic=True)
-        text.embed_tokens._turbo_stage2_parameter_region = torch.compile(
-            embedding_region, backend=state.backend("embedding", backend), fullgraph=True, dynamic=True)
-        model.expert.action_out_proj._turbo_stage2_parameter_region = torch.compile(
-            linear_region, backend=state.backend("action_out", backend), fullgraph=True, dynamic=True)
-        model.expert.action_in_proj.compile(
-            backend=state.backend("action_in", backend), fullgraph=True, dynamic=True)
+        expert = model.expert
+        expert_forward = type(expert.expert).forward.__wrapped__
 
+        # Use a distinct Dynamo frame for the expert and its cached prefix.
+        def expert_region(module, *args, **kwargs):
+            return expert_forward(module, *args, **kwargs)
+
+        def compile_region(name, fn):
+            return torch.compile(fn, backend=state.backend(name, backend), fullgraph=True, dynamic=True)
+
+        visual._turbo_stage2_region_dtype = next(visual.parameters()).dtype
+        visual._turbo_stage2_vision_region = compile_region("vision", vision_region)
+        text._turbo_stage2_text_region = compile_region("vlm_text", type(text).forward.__wrapped__)
+        expert.expert._turbo_stage2_text_region = compile_region("expert", expert_region)
+        text.embed_tokens._turbo_stage2_parameter_region = compile_region(
+            "embedding", torch.nn.Embedding.forward.__wrapped__)
+        expert.action_out_proj._turbo_stage2_parameter_region = compile_region(
+            "action_out", torch.nn.Linear.forward.__wrapped__)
+        expert.action_in_proj.compile(
+            backend=state.backend("action_in", backend), fullgraph=True, dynamic=True)
     return wrapped
 
 
+@enabled_only
 def prepare_wrapper(original, options):
-    if disabled():
-        return original
-
     @wraps(original)
     def wrapped(accelerator, *args, **kwargs):
         import torch
@@ -202,16 +199,12 @@ def prepare_wrapper(original, options):
 
 
 def engine_condition(*args, **kwargs):
-    if disabled():
-        return False
     engine = args[0] if args else kwargs["self"]
-    return hasattr(engine.module, "_turbo_stage2_compile")
+    return not disabled() and hasattr(engine.module, "_turbo_stage2_compile")
 
 
+@enabled_only
 def step_wrapper(original, options):
-    if disabled():
-        return original
-
     @wraps(original)
     def wrapped(engine, *args, **kwargs):
         state = engine.module._turbo_stage2_compile
@@ -222,10 +215,8 @@ def step_wrapper(original, options):
     return wrapped
 
 
+@enabled_only
 def forward_wrapper(original, options):
-    if disabled():
-        return original
-
     @wraps(original)
     def wrapped(engine, *args, **kwargs):
         state = engine.module._turbo_stage2_compile

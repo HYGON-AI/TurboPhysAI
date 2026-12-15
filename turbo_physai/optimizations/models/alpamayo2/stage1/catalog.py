@@ -46,20 +46,24 @@ CPU_ADAM_COMPAT = group(
 ZERO3_MODULE_COMPILE = group(
     "alpamayo2.zero3_module_compile",
     wrap(
-        target="deepspeed.runtime.zero.stage3.DeepSpeedZeroOptimizer_Stage3.__init__",
-        replacement="turbo_physai.optimizations.models.alpamayo2.stage1.compile_main.offload_optimizer_init_wrapper",
+        target="deepspeed.runtime.zero.stage3.DeepSpeedZeroOptimizer_Stage3._setup_for_real_optimizer",
+        replacement="turbo_physai.optimizations.models.alpamayo2.stage1.compile_main.offload_setup_wrapper",
+        runtime_condition="turbo_physai.optimizations.models.alpamayo2.stage1.compile_main.cpu_offload_condition",
     ),
     wrap(
         target="deepspeed.runtime.zero.stage3.DeepSpeedZeroOptimizer_Stage3._get_norm_groups",
         replacement="turbo_physai.optimizations.models.alpamayo2.stage1.compile_main.offload_norm_groups_wrapper",
+        runtime_condition="turbo_physai.optimizations.models.alpamayo2.stage1.compile_main.cpu_offload_condition",
     ),
     wrap(
         target="deepspeed.runtime.zero.stage3.DeepSpeedZeroOptimizer_Stage3._prepare_sub_group",
         replacement="turbo_physai.optimizations.models.alpamayo2.stage1.compile_main.offload_prepare_sub_group_wrapper",
+        runtime_condition="turbo_physai.optimizations.models.alpamayo2.stage1.compile_main.cpu_offload_condition",
     ),
     wrap(
         target="deepspeed.runtime.zero.stage3.DeepSpeedZeroOptimizer_Stage3.unscale_and_clip_grads",
         replacement="turbo_physai.optimizations.models.alpamayo2.stage1.compile_main.offload_unscale_clip_wrapper",
+        runtime_condition="turbo_physai.optimizations.models.alpamayo2.stage1.compile_main.cpu_offload_condition",
     ),
     wrap(
         target='deepspeed.compile.patch_fake_tensor.patch_fake_tensor',

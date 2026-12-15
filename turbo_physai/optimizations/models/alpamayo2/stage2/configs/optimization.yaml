@@ -100,6 +100,8 @@ optimization_groups:
       - source-v1:1dd1797f482e42eba706513121ea2339b2cf3592c806a4eac2bca0093abac66a
       torch.nn.modules.linear.Linear.forward:
       - source-v1:c0ab8f42cc3bf9489809b19c321cc85f0b1d4eafebacb96bd8e132cb9e95ef76
+      transformers.models.qwen3_vl.modeling_qwen3_vl.Qwen3VLTextModel._deepstack_process:
+      - source-v1:5ddf273c61e5c85319a7f372a50f021ff103f43207ddcb18d85a5987e33be433
     ast_hashes:
       deepspeed.compile.patch_fake_tensor.patch_fake_tensor:
       - ast-v1:fc7cf990e174f14d4c9904f4c0a5ead5888e4fadac713a8c0a9b914827b55579
@@ -137,6 +139,8 @@ optimization_groups:
       - ast-v1:d060c4e01d52dd0ed365cb76d6501140fce79dd8e5f3ce888f7480bb4a504d7a
       torch.nn.modules.linear.Linear.forward:
       - ast-v1:07fc2c98c4d70c8ba518887e5d6a3690be56e6da7976457dd4c6b2b372f30b68
+      transformers.models.qwen3_vl.modeling_qwen3_vl.Qwen3VLTextModel._deepstack_process:
+      - ast-v1:3a76f7abce0bdd8a08f15919959953b13a37c5a3df6f0484c6d4bf463c156772
   accuracy_only: false
 optimization_modules:
 - turbo_physai.optimizations.models.alpamayo2.stage2.catalog

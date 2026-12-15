@@ -1,7 +1,7 @@
 # Copyright 2026 Hygon Information Technology Co., Ltd.
 # SPDX-License-Identifier: BSD-3-Clause
 
-"""Stage 1 DeepCompile with HCU parameter shards and CPU Adam offload."""
+"""Stage 1 DeepCompile with HCU parameter shards and optional CPU Adam offload."""
 
 import copy
 import os
@@ -58,13 +58,19 @@ def validate_engine(engine):
             raise ValueError("expected non-reentrant checkpointing with RNG preservation")
 
 
+def cpu_offload_condition(*args, **kwargs):
+    # DeepSpeed resolves the offload config before creating gradient partitions.
+    optimizer = args[0] if args else kwargs["self"]
+    return not disabled() and optimizer.offload_optimizer
+
+
 @enabled_only
-def offload_optimizer_init_wrapper(original, options):
+def offload_setup_wrapper(original, options):
     @wraps(original)
-    def wrapped(optimizer, *args, **kwargs):
-        original(optimizer, *args, **kwargs)
-        if optimizer.swap_optimizer:
-            raise ValueError("module compile supports CPU optimizer offload, not NVMe swapping")
+    def wrapped(optimizer):
+        if optimizer.swap_optimizer or optimizer.partial_offload != 1.0:
+            raise ValueError("Stage 1 compiled optimizer offload requires CPU with ratio=1")
+        original(optimizer)
         import torch
         from deepspeed.accelerator import get_accelerator
         accelerator = get_accelerator()

@@ -3,11 +3,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Modified by Hygon.
 
-"""Strict Stage-2 compute regions with explicit, transient per-batch KV outputs.
-
-Geometry preparation stays outside Dynamo. Native decoder layers and Attention
-retain the original projections, RoPE, cache concatenation and attention kernels.
-"""
+"""Stage 2 vision and text adapters for Qwen with the native per-batch KV cache."""
 
 from functools import wraps
 from typing import NamedTuple
@@ -163,57 +159,14 @@ def flash_metadata_wrapper(original, options):
     return wrapped
 
 
-class _KVCollector:
-    """Graph-local cache: original Attention supplies post-RoPE K/V tensors."""
-
-    def __init__(self, prefix):
-        self.prefix = prefix
-        self.data = []
-
-    def update(self, key, value, layer_idx, cache_kwargs=None):
-        if self.prefix:
-            old_key, old_value = self.prefix[layer_idx]
-        else:
-            # Match DynamicLayer's first update, including contiguous cat layout.
-            old_key = key.new_empty((0,))
-            old_value = value.new_empty((0,))
-        key = torch.cat((old_key, key), dim=-2)
-        value = torch.cat((old_value, value), dim=-2)
-        self.data.append((key, value))
-        return key, value
-
-
-def text_region(model, hidden_states, attention_mask, position_ids, text_position_ids,
-                cache_position, visual_indices, deepstack_visual_embeds, fa_metadata,
-                prefix, **kwargs):
-    """Native decoder layers, with explicit KV outputs for Stage-2 conditioning."""
-    cache = _KVCollector(prefix)
-    position_embeddings = model.rotary_emb(hidden_states, position_ids)
-    for index, layer in enumerate(model.layers):
-        hidden_states = layer(hidden_states, attention_mask=attention_mask,
-            position_ids=text_position_ids, past_key_values=cache, cache_position=cache_position,
-            position_embeddings=position_embeddings, _alpamayo_fa_metadata=fa_metadata, **kwargs)
-        if deepstack_visual_embeds is not None and index < len(deepstack_visual_embeds):
-            features = deepstack_visual_embeds[index].to(hidden_states.device, hidden_states.dtype)
-            flat = hidden_states.flatten(0, 1)
-            updates = flat.index_select(0, visual_indices) + features
-            hidden_states = flat.index_copy(0, visual_indices, updates).reshape(hidden_states.shape)
-    return model.norm(hidden_states), tuple(cache.data)
-
-
-def expert_text_region(*args, **kwargs):
-    # DeepCompile schedules one graph per Dynamo frame; expert needs its own
-    # top-level code object rather than a second compile of the VLM frame.
-    return text_region(*args, **kwargs)
-
-
-def embedding_region(model, input):
-    return torch.nn.functional.embedding(input, model.weight, model.padding_idx,
-        model.max_norm, model.norm_type, model.scale_grad_by_freq, model.sparse)
-
-
-def linear_region(model, input):
-    return torch.nn.functional.linear(input, model.weight, model.bias)
+def deepstack_wrapper(original, options):
+    """The text wrapper supplies flat row numbers instead of a boolean mask."""
+    @wraps(original)
+    def wrapped(model, hidden_states, visual_pos_masks, visual_embeds):
+        flat = hidden_states.flatten(0, 1)
+        updates = flat.index_select(0, visual_pos_masks) + visual_embeds.to(hidden_states)
+        return flat.index_copy(0, visual_pos_masks, updates).reshape_as(hidden_states)
+    return wrapped
 
 
 def parameter_condition(self, input):
@@ -231,10 +184,7 @@ def vision_condition(self, hidden_states, grid_thw, **kwargs):
     return hasattr(self, "_turbo_stage2_vision_region")
 
 
-def text_condition(self, input_ids=None, attention_mask=None, position_ids=None,
-                   past_key_values=None, inputs_embeds=None, use_cache=None,
-                   cache_position=None, visual_pos_masks=None, deepstack_visual_embeds=None,
-                   **kwargs):
+def text_condition(self, *args, **kwargs):
     return hasattr(self, "_turbo_stage2_text_region")
 
 
@@ -249,50 +199,14 @@ def vision_forward_wrapper(original, options):
 
 def text_forward_wrapper(original, options):
     @wraps(original)
-    def wrapped(model, input_ids=None, attention_mask=None, position_ids=None, past_key_values=None,
-                inputs_embeds=None, use_cache=None, cache_position=None, visual_pos_masks=None,
-                deepstack_visual_embeds=None, **kwargs):
-        from transformers.cache_utils import DynamicCache
-        from transformers.modeling_outputs import BaseModelOutputWithPast
-        from transformers.masking_utils import create_causal_mask
-
-        for name in ("output_attentions", "output_hidden_states"):
-            if kwargs.pop(name, getattr(model.config, name, False)):
-                raise ValueError(f"Stage2 compiled text forward does not support {name}=True")
-        return_dict = kwargs.pop("return_dict", None)
-        if return_dict is None:
-            return_dict = model.config.return_dict
-        batch, length = inputs_embeds.shape[:2]
-        prefix = (() if past_key_values is None else
-                  tuple((layer.keys, layer.values) for layer in past_key_values.layers))
-        if cache_position is None:
-            seen = 0 if past_key_values is None else past_key_values.get_seq_length()
-            cache_position = torch.arange(seen, seen + length, device=inputs_embeds.device)
-        if position_ids is None:
-            position_ids = cache_position.view(1, 1, -1).expand(3, batch, -1)
-        elif position_ids.ndim == 2:
-            position_ids = position_ids[None].expand(3, -1, -1)
-        if position_ids.shape[0] == 4:
-            text_positions, position_ids = position_ids[0], position_ids[1:]
-        else:
-            text_positions = position_ids[0]
-        mask = create_causal_mask(config=model.config, input_embeds=inputs_embeds,
-            attention_mask=attention_mask, cache_position=cache_position,
-            past_key_values=past_key_values, position_ids=text_positions)
-        fa_metadata = (prepare_text_metadata(attention_mask)
-                       if model.config._attn_implementation == "flash_attention_2" else None)
-        visual_indices = None
-        if deepstack_visual_embeds is not None:
-            visual_indices = visual_pos_masks.to(inputs_embeds.device).flatten().nonzero().flatten()
-        hidden, kv = model._turbo_stage2_text_region(model, inputs_embeds, mask,
-            position_ids, text_positions, cache_position, visual_indices,
-            deepstack_visual_embeds, fa_metadata, prefix, **kwargs)
-        cache = DynamicCache(config=model.config) if past_key_values is None else past_key_values
-        for layer, (key, value) in zip(cache.layers, kv):
-            if not layer.is_initialized:
-                layer.lazy_initialization(key)
-            # The graph already performed exactly DynamicLayer.update's cat.
-            layer.keys, layer.values = key, value
-        output = BaseModelOutputWithPast(last_hidden_state=hidden, past_key_values=cache)
-        return output.to_tuple() if return_dict is False else output
+    def wrapped(model, *args, attention_mask, visual_pos_masks=None, **kwargs):
+        # The frozen VLM uses FA2. The SDPA expert consumes its cropped KV cache
+        # and must keep the original mask over the prefix and action tokens.
+        if model.config._attn_implementation == "flash_attention_2":
+            kwargs["_alpamayo_fa_metadata"] = prepare_text_metadata(attention_mask)
+            attention_mask = None
+        if visual_pos_masks is not None:
+            visual_pos_masks = visual_pos_masks.flatten().nonzero().flatten()
+        return model._turbo_stage2_text_region(
+            model, *args, attention_mask=attention_mask, visual_pos_masks=visual_pos_masks, **kwargs)
     return wrapped
