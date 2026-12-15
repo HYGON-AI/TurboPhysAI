@@ -1,12 +1,7 @@
 # Copyright 2026 Hygon Information Technology Co., Ltd.
 # SPDX-License-Identifier: BSD-3-Clause
 
-"""Strict four-region DeepCompile using the installed Hygon DeepSpeed extension.
-
-Native ZeRO-3 owns gather/release/reduce; do not manually gather entire modules,
-remove ZeRO hooks, disable checkpointing, or catch compiler failures here.
-The optimizer bridge targets full CPU optimizer offload (ratio=1).
-"""
+"""Stage 1 DeepCompile with HCU parameter shards and CPU Adam offload."""
 
 import copy
 import os
@@ -18,68 +13,56 @@ def disabled():
     return os.environ.get("TURBO_PHYSAI_DISABLE_TORCH_COMPILE") == "1"
 
 
-def single_stage_reductions(source):
-    """Change only Inductor's literal loop pipeline directive, preserving math."""
-    return re.sub(r"(?m)^([ \t]*for \w+ in tl\.range\([^\n]*, num_stages = )2(\):)$",
-                  r"\g<1>1\2", source)
+def enabled_only(factory):
+    """The compile switch is fixed at installation of this optimization group."""
+    @wraps(factory)
+    def install(original, options):
+        return original if disabled() else factory(original, options)
+    return install
 
 
 def reduction_codegen_condition(*args, **kwargs):
-    if disabled():
-        return False
     import torch
     from torch._inductor.virtualized import V
 
-    return bool(torch.version.hip) and V.graph.get_current_device_or_throw().type == "cuda"
+    return not disabled() and bool(torch.version.hip) and V.graph.get_current_device_or_throw().type == "cuda"
 
 
+@enabled_only
 def reduction_codegen_wrapper(original, options):
-    if disabled():
-        return original
-
     @wraps(original)
     def wrapped(kernel, *args, **kwargs):
-        return single_stage_reductions(original(kernel, *args, **kwargs))
+        source = original(kernel, *args, **kwargs)
+        return re.sub(r"(?m)^([ \t]*for \w+ in tl\.range\([^\n]*, num_stages = )2(\):)$",
+                      r"\g<1>1\2", source)
     return wrapped
 
 
-def validate_checkpointing(blocks):
-    for block in blocks:
-        fn = getattr(block, "_gradient_checkpointing_func", None)
-        keywords = getattr(fn, "keywords", {}) or {}
-        if not getattr(block, "gradient_checkpointing", False) or keywords.get("use_reentrant") is not False:
-            raise ValueError("module compile requires checkpointing with use_reentrant=False in every block")
-        if keywords.get("preserve_rng_state", True) is not True:
-            raise ValueError("module compile requires preserve_rng_state=True")
-
-
 def validate_engine(engine):
-    if engine.zero_optimization_stage() != 3:
-        raise ValueError("module compile requires ZeRO-3")
-    if getattr(engine.zero_offload_param(), "device", "none") not in ("none", None):
-        raise ValueError("module compile requires device-resident parameter shards")
-    if not engine.is_deepcompile_enabled():
-        raise RuntimeError("native DeepCompile must be enabled; ordinary torch.compile is insufficient for ZeRO-3")
-    if engine.is_compiled:
-        raise ValueError("do not also enable Trainer/Accelerate torch_compile")
+    import torch
     model = engine.module
-    if getattr(model, "training_stage", None) != "vlm":
-        raise ValueError("module compile currently supports Alpamayo Stage-1 VLM training only")
+    if model.training_stage != "vlm" or engine.zero_optimization_stage() != 3:
+        raise ValueError("Stage 1 VLM training requires ZeRO-3")
+    if getattr(engine.zero_offload_param(), "device", None) not in ("none", None):
+        raise ValueError("parameter shards must stay on the HCU")
+    if engine.is_compiled or not engine.is_deepcompile_enabled() or torch._dynamo.config.suppress_errors:
+        raise RuntimeError("expected native DeepCompile without prior compile or error suppression")
     visual, text = model.vlm.model.visual, model.vlm.model.language_model
     if any(m.config._attn_implementation != "flash_attention_2" for m in (visual, text)):
-        raise ValueError("module compile requires alpamayo2.flash_attention")
-    validate_checkpointing([*visual.blocks, *text.layers])
-    import torch
-    if torch._dynamo.config.suppress_errors:
-        raise ValueError("compiler error suppression is incompatible with strict module compile")
+        raise ValueError("Stage 1 requires FA2")
+    for block in (*visual.blocks, *text.layers):
+        if not block.gradient_checkpointing:
+            raise ValueError("checkpointing must be enabled on every block")
+        opts = block._gradient_checkpointing_func.keywords
+        if opts.get("use_reentrant") is not False or opts.get("preserve_rng_state", True) is not True:
+            raise ValueError("expected non-reentrant checkpointing with RNG preservation")
 
 
+@enabled_only
 def offload_optimizer_init_wrapper(original, options):
     @wraps(original)
     def wrapped(optimizer, *args, **kwargs):
         original(optimizer, *args, **kwargs)
-        if disabled():
-            return
         if optimizer.swap_optimizer:
             raise ValueError("module compile supports CPU optimizer offload, not NVMe swapping")
         import torch
@@ -103,21 +86,19 @@ def offload_optimizer_init_wrapper(original, options):
     return wrapped
 
 
+@enabled_only
 def offload_norm_groups_wrapper(original, options):
     @wraps(original)
     def wrapped(optimizer):
-        if disabled():
-            return original(optimizer)
         return [optimizer.get_grad_norm_direct(optimizer.averaged_gradients[i], group)
                 for i, group in enumerate(optimizer.fp16_groups)]
     return wrapped
 
 
+@enabled_only
 def offload_prepare_sub_group_wrapper(original, options):
     @wraps(original)
     def wrapped(optimizer, sub_group_id, timer_names):
-        if disabled():
-            return original(optimizer, sub_group_id, timer_names)
         master = optimizer.fp32_partitioned_groups_flat[sub_group_id]
         # Keep DeepSpeed's pinned CPU gradient buffer. The blocking copy
         # also ensures CPU Adam cannot read an incomplete device transfer.
@@ -127,49 +108,39 @@ def offload_prepare_sub_group_wrapper(original, options):
     return wrapped
 
 
+@enabled_only
 def offload_unscale_clip_wrapper(original, options):
     @wraps(original)
     def wrapped(optimizer, sub_group_id, total_norm):
-        if not disabled():
-            total_norm = total_norm.cpu()
-        return original(optimizer, sub_group_id, total_norm)
+        return original(optimizer, sub_group_id, total_norm.cpu())
     return wrapped
 
 
 class CompileState:
+    """Audit only executed graph segments before the first update."""
     def __init__(self, engine):
         self.engine = engine
         self.expected = {p.ds_id for p in engine.module.parameters() if p.requires_grad}
-        self.parameters = {}
-        self.reductions = {}
         self.graph_labels = {}
         self.executed = set()
-        self.coverage_checked = False
-        self.schedule_started = False
+        self.coverage_checked = self.schedule_started = False
 
     def backend(self, name, native_backend):
         def audited(gm, inputs):
-            graph_id = id(gm.graph)
-            self.graph_labels[graph_id] = name
-            if name in ("encoder", "qwen") and not any(
-                    "tag_activation_checkpoint" in str(n.target) for n in gm.graph.nodes):
-                raise RuntimeError(f"{name} did not capture its non-reentrant checkpoint blocks")
-            params = {p.ds_id for p in inputs if hasattr(p, "ds_id") and p.requires_grad}
-            if not params:
-                raise RuntimeError(f"{name} captured no trainable ZeRO-3 parameters")
-            self.parameters[graph_id] = params
-            self.reductions[graph_id] = set()
             import torch
-            # Preserve explicit BF16 rounding points across fused pointwise ops.
+            key = id(gm.graph)
+            params = {p.ds_id for p in inputs if hasattr(p, "ds_id") and p.requires_grad}
+            blocks = sum("tag_activation_checkpoint" in str(n.target) for n in gm.graph.nodes)
+            self.graph_labels[key] = name, params, blocks, set()
             with torch._inductor.config.patch(emulate_precision_casts=True):
-                result = native_backend(gm, inputs)
+                compiled = native_backend(gm, inputs)
 
-            @wraps(result)
-            def execute(*args, **kwargs):
+            @wraps(compiled)
+            def run(*args, **kwargs):
                 if not self.coverage_checked:
-                    self.executed.add(graph_id)
-                return result(*args, **kwargs)
-            return execute
+                    self.executed.add(key)
+                return compiled(*args, **kwargs)
+            return run
         return audited
 
     def zero3_pass(self, gm, graph_id, graph_order, profiling_results,
@@ -177,37 +148,35 @@ class CompileState:
         from deepspeed.compile.passes.zero3_compile import add_z3_gather_release
         result = add_z3_gather_release(gm, graph_id, graph_order, profiling_results,
                                       create_inputs_fn, mem_budget, param_manager, bwd)
-        graph_module = gm if result is None else result
-        name = self.graph_labels[graph_id]
-        nodes = [n for n in graph_module.graph.nodes if n.op == "call_function"]
-        if not bwd and not any(str(n.target).startswith("dc.allgather_param") for n in nodes):
-            raise RuntimeError(f"{name} has no native ZeRO-3 gather nodes")
+        name, params, _, reduced = self.graph_labels[graph_id]
+        nodes = (gm if result is None else result).graph.nodes
         if bwd:
-            reduced = {int(n.args[-1]) for n in nodes if str(n.target).startswith("dc.reduce_grad")}
-            if not reduced:
-                raise RuntimeError(f"{name} backward has no native ZeRO-3 gradient reduction")
-            self.reductions.setdefault(graph_id, set()).update(reduced)
+            reduced.update(int(n.args[-1]) for n in nodes if str(n.target).startswith("dc.reduce_grad"))
+        elif params and not any(str(n.target).startswith("dc.allgather_param") for n in nodes):
+            raise RuntimeError(f"{name} has no native parameter gather")
         return result
 
     def check_before_step(self):
-        captured = set().union(*(self.parameters[g] for g in self.executed))
-        reduced = set().union(*(self.reductions[g] for g in self.executed))
-        labels = {self.graph_labels[g] for g in self.executed}
-        missing = (self.expected - captured) | (self.expected - reduced)
-        regions = {"encoder", "qwen", "embedding", "lm_head"}
-        if missing or not regions <= labels:
-            names = [name for name, p in self.engine.module.named_parameters()
-                     if getattr(p, "ds_id", None) in missing]
-            raise RuntimeError(f"Stage1 compile coverage incomplete: parameters={names[:10]}, "
-                               f"missing_count={len(missing)}, regions={regions-labels}")
-        self.executed.clear()
+        regions = set()
+        covered = set()
+        blocks = {"encoder": 0, "qwen": 0}
+        for graph_id in self.executed:
+            name, params, count, reduced = self.graph_labels[graph_id]
+            regions.add(name)
+            covered.update(params & reduced)
+            if name in blocks:
+                blocks[name] += count
+        model = self.engine.module.vlm.model
+        if blocks != {"encoder": len(model.visual.blocks), "qwen": len(model.language_model.layers)}:
+            raise RuntimeError(f"checkpoint coverage incomplete: {blocks}")
+        missing = self.expected - covered
+        if missing or regions != {"embedding", "encoder", "qwen", "lm_head"}:
+            raise RuntimeError(f"missing captured or reduced parameters: {sorted(missing)[:10]}, regions={regions}")
         self.coverage_checked = True
 
 
+@enabled_only
 def deepspeed_config_wrapper(original, options):
-    if disabled():
-        return original
-
     @wraps(original)
     def wrapped(obj, config, *args, **kwargs):
         if not isinstance(config, dict):
@@ -224,11 +193,8 @@ def deepspeed_config_wrapper(original, options):
     return wrapped
 
 
-
+@enabled_only
 def static_parameter_policy_wrapper(original, options):
-    if disabled():
-        return original
-
     @wraps(original)
     def wrapped(compile_kwargs):
         release = original(compile_kwargs)
@@ -240,44 +206,31 @@ def static_parameter_policy_wrapper(original, options):
     return wrapped
 
 
+@enabled_only
 def root_compile_wrapper(original, options):
-    if disabled():
-        return original
-
     @wraps(original)
     def wrapped(model, *args, backend=None, **kwargs):
         state = getattr(model, "_alpamayo_compile_state", None)
         if state is None or not callable(backend) or not state.engine.is_deepcompile_active():
             raise RuntimeError("module regions must be initialized by native DeepCompile engine.compile()")
         import torch
-        from .compile_prepare import vision_region, text_region
+        from .compile_prepare import vision_region
         from transformers.modeling_flash_attention_utils import lazy_import_flash_attention
 
-        # Transformers requires preloading for fullgraph: imports and signature
-        # inspection must finish before entering the Encoder/Qwen graphs.
         lazy_import_flash_attention("flash_attention_2")
 
         visual, text = model.vlm.model.visual, model.vlm.model.language_model
-        # Each complete network is one fullgraph region. Embedding and LM head
-        # are separate because upstream invokes them outside the text network.
         embedding, head = text.embed_tokens, model.vlm.lm_head
         regions = [
-            ("encoder", visual, vision_region), ("qwen", text, text_region),
+            ("encoder", visual, vision_region), ("qwen", text, type(text).forward.__wrapped__),
             ("embedding", embedding, torch.nn.Embedding.forward.__wrapped__),
             ("lm_head", head, torch.nn.Linear.forward.__wrapped__),
         ]
-        owners = {}
-        for name, module, _ in regions:
-            # text.embed_tokens is deliberately assigned to its own region.
-            for pname, p in module.named_parameters():
-                if name == "qwen" and pname.startswith("embed_tokens."):
-                    continue
-                if p.requires_grad and p.ds_id in owners:
-                    raise ValueError("tied parameters across compile regions are not yet supported")
-                if p.requires_grad:
-                    owners[p.ds_id] = name
-        if set(owners) != state.expected:
-            raise ValueError("Stage-1 trainable parameters exist outside the declared compile regions")
+        # Exclude the separately compiled embedding from the text owner.
+        owners = [p.ds_id for name, module, _ in regions for key, p in module.named_parameters()
+                  if p.requires_grad and not (name == "qwen" and key.startswith("embed_tokens."))]
+        if set(owners) != state.expected or len(owners) != len(state.expected):
+            raise ValueError("each trainable parameter must have exactly one region")
         dynamic = options.get("dynamic", True)
         if not isinstance(dynamic, bool):
             raise ValueError("module compile dynamic must be boolean")
@@ -291,13 +244,10 @@ def root_compile_wrapper(original, options):
     return wrapped
 
 
+@enabled_only
 def accelerator_prepare_wrapper(original, options):
-    if disabled():
-        return original
-
     @wraps(original)
     def wrapped(accelerator, *args, **kwargs):
-        # DeepSpeed can be prepared more than once (e.g. just a DataLoader).
         result = original(accelerator, *args, **kwargs)
         candidates = result if isinstance(result, (tuple, list)) else (result,)
         for engine in candidates:
@@ -319,16 +269,12 @@ def accelerator_prepare_wrapper(original, options):
 
 
 def engine_condition(*args, **kwargs):
-    if disabled():
-        return False
     engine = args[0] if args else kwargs["self"]
-    return hasattr(engine.module, "_alpamayo_compile_state")
+    return not disabled() and hasattr(engine.module, "_alpamayo_compile_state")
 
 
+@enabled_only
 def engine_forward_wrapper(original, options):
-    if disabled():
-        return original
-
     @wraps(original)
     def wrapped(engine, *args, **kwargs):
         state = engine.module._alpamayo_compile_state
@@ -342,10 +288,8 @@ def engine_forward_wrapper(original, options):
     return wrapped
 
 
+@enabled_only
 def engine_step_wrapper(original, options):
-    if disabled():
-        return original
-
     @wraps(original)
     def wrapped(engine, *args, **kwargs):
         state = engine.module._alpamayo_compile_state

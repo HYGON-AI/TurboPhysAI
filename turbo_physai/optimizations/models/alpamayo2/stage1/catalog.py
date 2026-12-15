@@ -147,5 +147,10 @@ ZERO3_MODULE_COMPILE = group(
         replacement="turbo_physai.optimizations.models.alpamayo2.stage1.compile_prepare.parameter_forward_wrapper",
         runtime_condition="turbo_physai.optimizations.models.alpamayo2.stage1.compile_prepare.parameter_condition",
     ),
+    wrap(
+        target="transformers.models.qwen3_vl.modeling_qwen3_vl.Qwen3VLTextModel._deepstack_process",
+        replacement="turbo_physai.optimizations.models.alpamayo2.stage1.compile_prepare.deepstack_wrapper",
+        runtime_condition="turbo_physai.optimizations.models.alpamayo2.stage1.compile_prepare.compiled_module_condition",
+    ),
     depends_on=("alpamayo2.flash_attention",),
 )

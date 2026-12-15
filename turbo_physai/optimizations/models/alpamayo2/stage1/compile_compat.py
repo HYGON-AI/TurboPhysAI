@@ -74,21 +74,6 @@ def fake_from_tensor_wrapper(original, options):
             return original(self,ds.wrap_if_ds_param(t),*args,**kwargs)
     return wrapped
 
-def node_requirements(target_node, scheduled):
-    from torch.fx.node import map_arg
-    scheduled,visited,result=set(scheduled),set(),[]
-    def visit(node):
-        if node in scheduled or node in visited:
-            return
-        visited.add(node)
-        args=[]
-        map_arg((node.args,node.kwargs),args.append)
-        for arg in args:
-            visit(arg)
-        result.append(node)
-    visit(target_node)
-    return result
-
 def node_requirements_wrapper(original, options):
     from .compile_main import disabled
     if disabled():
@@ -96,5 +81,15 @@ def node_requirements_wrapper(original, options):
 
     @wraps(original)
     def wrapped(target_node, scheduled):
-        return node_requirements(target_node,scheduled)
+        seen, ordered = set(scheduled), []
+        def visit(node):
+            if node in seen:
+                return
+            seen.add(node)
+            # FX tracks inputs from both positional and keyword arguments.
+            for parent in node.all_input_nodes:
+                visit(parent)
+            ordered.append(node)
+        visit(target_node)
+        return ordered
     return wrapped
