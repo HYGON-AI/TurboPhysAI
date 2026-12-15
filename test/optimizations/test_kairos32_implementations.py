@@ -3,18 +3,18 @@
 
 """CPU regression tests for Kairos 3.2 HCU optimizations."""
 
-import sys
-from types import ModuleType, SimpleNamespace as NS
+from types import SimpleNamespace as NS
 from unittest.mock import Mock, patch
 
+import numpy as np
 import pytest
 import torch
 
 from turbo_physai.optimizations.models.kairos32 import (
     apex_compat,
     catalog,
+    dit_ops,
     fla_autotune,
-    inductor_cache_compat,
     qwen_encoder,
     scheduler_cache,
     selective_grad_ckpt,
@@ -22,18 +22,6 @@ from turbo_physai.optimizations.models.kairos32 import (
     vae_embedder,
     zero1_fast_ops,
 )
-
-
-def test_inductor_cache(monkeypatch):
-    import torch._inductor.runtime
-
-    cache = ModuleType("torch._inductor.runtime.autotune_cache")
-    monkeypatch.setattr(torch._inductor.runtime, "autotune_cache", cache, raising=False)
-    inductor_cache_compat.install()
-    assert not hasattr(cache, "_LocalAutotuneCacheBackend")
-    backend = cache._LocalAutotuneCacheBackend = type("Backend", (), {})
-    inductor_cache_compat.install()
-    assert backend._kairos_atomic_put and callable(backend._put)
 
 
 @pytest.mark.parametrize("supported", [False, True])
@@ -138,6 +126,52 @@ def test_qwen_batch_and_prompt_cache(monkeypatch, bucket):
         encoder.assert_called_once()
 
 
+def test_qwen_prompt_cache_distinguishes_shape_dtype_and_mode(monkeypatch):
+    monkeypatch.setenv("KAIROS_VLM_PROMPT_CACHE", "1")
+    monkeypatch.setenv("KAIROS_VLM_STATIC_BUCKETS", "0")
+    monkeypatch.setenv("KAIROS_VLM_SKIP_LM_HEAD", "1")
+    hidden = torch.arange(12).reshape(1, 3, 4).float()
+    backbone = Mock(return_value=NS(last_hidden_state=hidden))
+    encoder = Mock(model=backbone, dtype=torch.float32)
+    processor = Mock(
+        return_value=dict(
+            input_ids=torch.ones(1, 3, dtype=torch.long),
+            attention_mask=torch.ones(1, 3, dtype=torch.long),
+        )
+    )
+    qwen = NS(
+        text_encoder=encoder,
+        processor=processor,
+        kairos_rm_sys_prompt_in_vlm=True,
+        tokenizer_max_length=64,
+        prompt_template_encode_start_idx=1,
+        _apply_chat_template=str,
+    )
+
+    class _FakeImage:
+        def __init__(self, arr, mode):
+            self._arr = arr
+            self.mode = mode
+
+        def __array__(self, dtype=None):
+            return np.asarray(self._arr, dtype=dtype)
+
+    # Identical bytes with different shapes, dtypes, and image modes must not collide.
+    same_bytes_a = np.zeros((2, 4, 3), dtype=np.uint8)
+    same_bytes_b = np.zeros((4, 2, 3), dtype=np.uint8)
+    diff_dtype = np.zeros((2, 4, 3), dtype=np.float32)
+    mode_rgb = _FakeImage(same_bytes_a, "RGB")
+    mode_bgr = _FakeImage(same_bytes_a, "BGR")
+
+    for img in (same_bytes_a, same_bytes_b, diff_dtype, mode_rgb, mode_bgr):
+        qwen_encoder.get_qwen_prompt_embeds_batched(qwen, ["same"], [img], device="cpu")
+    assert processor.call_count == 5
+
+    # Repeating the exact same image hits the cache.
+    qwen_encoder.get_qwen_prompt_embeds_batched(qwen, ["same"], [mode_rgb], device="cpu")
+    assert processor.call_count == 5
+
+
 def test_vae_batch_and_frame_reuse():
     encode = Mock(side_effect=lambda self, videos, device, **kw: videos)
     batch = vae_embedder.wan_vae_encode_wrapper(encode, {})
@@ -146,6 +180,13 @@ def test_vae_batch_and_frame_reuse():
         batch(NS(use_parallel=False), clips, device="cpu"), torch.stack(clips)
     )
     assert encode.call_args.kwargs["batch_encode"]
+
+    # Tiled encoding must keep list inputs unstacked with batch_encode=False.
+    encode.reset_mock()
+    out_tiled = batch(NS(use_parallel=False), clips, device="cpu", tiled=True)
+    assert out_tiled is clips
+    assert encode.call_args.kwargs["batch_encode"] is False
+    assert encode.call_args.kwargs["tiled"] is True
 
     frames = [Mock(size=(256, 256)) for _ in range(2)]
     latents = torch.arange(96).float().view(2, 4, 3, 2, 2)
@@ -228,19 +269,6 @@ def test_zero_buckets_and_sync(monkeypatch, stage, override):
         init(acc)
 
 
-def test_optimizer_and_ema_boundaries(monkeypatch):
-    state = NS(sync_gradients=False)
-    monkeypatch.setitem(sys.modules, "accelerate.state", NS(GradientState=lambda: state))
-    log, save = Mock(), Mock()
-    on_step = sync_and_cache.optimizer_step_wrapper(log, {})
-    write = sync_and_cache.ema_save_wrapper(save, {})
-    for boundary in (False, True, False, True):
-        state.sync_gradients = boundary
-        on_step(None, state, None)
-        write(None, "step.safetensors")
-    assert log.call_count == save.call_count == 2
-
-
 def test_vae_layout_preserves_values(monkeypatch):
     monkeypatch.setenv("KAIROS_VAE_CHANNELS_LAST_3D", "1")
     torch.manual_seed(42)
@@ -275,6 +303,7 @@ def test_zero_overlap_dispatch(monkeypatch):
 
 @pytest.mark.parametrize("layers", ["", "0", "1"])
 def test_compile_and_checkpoint_dispatch(monkeypatch, layers):
+    monkeypatch.delenv("TURBO_PHYSAI_DISABLE_TORCH_COMPILE", raising=False)
     monkeypatch.setenv("KAIROS_GRAD_CKPT_LAYERS", layers)
     monkeypatch.setenv("KAIROS_COMPILE_DIT_BLOCKS", "1")
     seen = []
@@ -309,3 +338,17 @@ def test_compile_and_checkpoint_dispatch(monkeypatch, layers):
             )
         assert compile_fn.call_count == 3 - int(layers or 2)
     assert seen == [0, 1, 2] * 2
+
+
+def test_disable_torch_compile_switch_and_dependency(monkeypatch):
+    assert catalog.SELECTIVE_GRAD_CKPT.definition.depends_on == ("kairos32.dit.real_rope",)
+
+    def orig_mot():
+        return "orig"
+
+    def orig_flex():
+        return "flex"
+
+    monkeypatch.setenv("TURBO_PHYSAI_DISABLE_TORCH_COMPILE", "1")
+    assert selective_grad_ckpt.mot_dit_blocks_forward_wrapper(orig_mot, {}) is orig_mot
+    assert dit_ops.flex_dispatch_wrapper(orig_flex, {}) is orig_flex

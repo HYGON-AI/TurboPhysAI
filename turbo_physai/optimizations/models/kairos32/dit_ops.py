@@ -1,5 +1,9 @@
+# Adapted from kairos-agi/kairos32, commit 76533f053ffa0d284df6c231f618b607c5f3b3ab
+# (kairos/pipelines/diffsynth/_impl/models/aceworld_dit_3_1_pre.py,
+# kairos/pipelines/diffsynth/_impl/models/multi_dit_wrapper.py).
 # Copyright 2026 Hygon Information Technology Co., Ltd.
-# SPDX-License-Identifier: BSD-3-Clause
+# Modified by Hygon.
+# SPDX-License-Identifier: Apache-2.0
 
 """FP32 real-arithmetic RoPE and redundant modulation transfer elimination."""
 
@@ -7,6 +11,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 import functools
+import os
 from typing import Any
 
 from turbo_physai.optimizations.common.pytorch.rotary import rotate_pairs
@@ -116,6 +121,9 @@ def real_dit_block_forward_get_qkv_wrapper(original: Any, options: Mapping[str, 
 
 
 def flex_dispatch_wrapper(original, options):
+    del options
+    if os.getenv("TURBO_PHYSAI_DISABLE_TORCH_COMPILE", "0") == "1":
+        return original
     import torch
     from torch.nn.attention.flex_attention import flex_attention
 

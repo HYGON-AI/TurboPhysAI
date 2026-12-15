@@ -1,5 +1,8 @@
+# Adapted from kairos-agi/kairos32, commit 76533f053ffa0d284df6c231f618b607c5f3b3ab
+# (kairos/pipelines/diffsynth/_impl/models/wan_video_text_encoder_qwen3_5.py).
 # Copyright 2026 Hygon Information Technology Co., Ltd.
-# SPDX-License-Identifier: BSD-3-Clause
+# Modified by Hygon.
+# SPDX-License-Identifier: Apache-2.0
 
 """Batched image+text encoding and optional lossless cache for Qwen3.5 VLM."""
 
@@ -93,13 +96,22 @@ def get_qwen_prompt_embeds_batched(
             if img is None:
                 img_sig = None
             elif isinstance(img, torch.Tensor):
-                img_sig = hashlib.blake2b(
-                    img.detach().cpu().numpy().tobytes(), digest_size=16
-                ).hexdigest()
+                arr = img.detach().cpu().numpy()
+                img_sig = (
+                    "tensor",
+                    tuple(img.shape),
+                    str(img.dtype),
+                    hashlib.blake2b(arr.tobytes(), digest_size=16).hexdigest(),
+                )
             else:
-                img_sig = hashlib.blake2b(
-                    np.asarray(img).tobytes(), digest_size=16
-                ).hexdigest()
+                arr = np.asarray(img)
+                img_sig = (
+                    "array",
+                    tuple(arr.shape),
+                    str(arr.dtype),
+                    getattr(img, "mode", None),
+                    hashlib.blake2b(arr.tobytes(), digest_size=16).hexdigest(),
+                )
             key = (p_norm, img_sig, str(dtype))
             cache_keys.append(key)
             if key in self._vlm_prompt_cache:

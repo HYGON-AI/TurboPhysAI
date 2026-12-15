@@ -15,14 +15,13 @@ model:
 optimization_modules:
   - turbo_physai.optimizations.models.kairos32.catalog
 
-extends: []
+extends:
+  - framework.pytorch.hcu
+  - framework.deepspeed.hcu
 
 compatibility: {}
 
 optimization_groups:
-  - id: kairos32.compat.inductor_cache
-    enabled: true
-
   - id: kairos32.compat.apex_fused_norm
     enabled: true
 
@@ -46,11 +45,6 @@ optimization_groups:
 
   - id: kairos32.dit.real_rope
     enabled: true
-
-  - id: kairos32.optim.fused_adamw
-    enabled: true
-    options:
-      cuda_only: true
 
   - id: kairos32.zero1.fast_ops
     enabled: true

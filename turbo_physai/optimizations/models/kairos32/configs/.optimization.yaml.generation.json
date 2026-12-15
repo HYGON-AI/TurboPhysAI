@@ -4,20 +4,44 @@
   "model_commit": "76533f053ffa0d284df6c231f618b607c5f3b3ab",
   "config": {
     "path": "optimization.yaml",
-    "sha256": "513177b3d160f010b4c778162d7cf92d9e5e15ba48e43cf9a24ceb693d285b2b"
+    "sha256": "6d392558fac1b8b54f12f69d117ab767da1644bb00d34e6ac92915bd3b1f6865"
   },
   "inputs": [
     {
       "role": "recipe",
       "base": "package",
       "path": "optimizations/models/kairos32/configs/recipe.yaml",
-      "sha256": "4a64ccf4cc0d68a2deb65d2c01a11082decc5a2ecf406aece065584e868aaecd"
+      "sha256": "dc8d1386515da384bb2e5a8a0a567c6c8ee540e029a945fb6d8881e6749f4e5c"
+    },
+    {
+      "role": "inherited_config",
+      "base": "package",
+      "path": "optimizations/common/pytorch/configs/optimization.yaml",
+      "sha256": "915366b7f3b70e2fb54ced4dedbdf831d386a3356a49f8b2c4be1cb637761290"
+    },
+    {
+      "role": "inherited_config",
+      "base": "package",
+      "path": "optimizations/common/deepspeed/configs/optimization.yaml",
+      "sha256": "e5e70c61d675e3966edf943eb3d32851f8304e21a4c59ad53fec52da556069fa"
+    },
+    {
+      "role": "catalog",
+      "base": "package",
+      "path": "optimizations/common/pytorch/catalog.py",
+      "sha256": "6fb2c020975dd3c75d002e3d537653d4c32c64268d7fa594988135577a9094bb"
+    },
+    {
+      "role": "catalog",
+      "base": "package",
+      "path": "optimizations/common/deepspeed/catalog.py",
+      "sha256": "7b9a9125f474ce5cee4a9b764fc42cb470b0865bfc08e1761f06640f85fdca37"
     },
     {
       "role": "catalog",
       "base": "package",
       "path": "optimizations/models/kairos32/catalog.py",
-      "sha256": "61a749455aa68a0b10cd7812d445966f2f940a6d069b0aef4c69f3cfb03fc26d"
+      "sha256": "18e3bbc598c5e6e6fb6cfc9977a672e25b40d8c872ad0078022e78ef1c5769e3"
     }
   ]
 }

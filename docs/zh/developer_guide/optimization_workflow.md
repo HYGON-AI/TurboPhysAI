@@ -103,8 +103,8 @@ turbo-physai run \
 
 | 复用入口 | 调用方负责 |
 | --- | --- |
-| [PyTorch AdamW 与梯度打包](../../../turbo_physai/optimizations/common/pytorch/optim.py) | AdamW 的导入别名、是否仅在设备可用时启用（`cuda_only`），以及需要替换的打包入口 |
+| [PyTorch 公共配置](../../../turbo_physai/optimizations/common/pytorch/configs/recipe.yaml)（`framework.pytorch.hcu`） | 直接调用 `torch.optim.AdamW` / `torch._utils._flatten_dense_tensors` 的模型在配方中继承 `framework.pytorch.hcu`；存在模块内导入别名时在模型 Catalog 中声明 |
 | [实数 RoPE 旋转](../../../turbo_physai/optimizations/common/pytorch/rotary.py) | 将相邻通道配对，准备可广播的 cos/sin，指定计算精度并恢复输出布局 |
-| [DeepSpeed ZeRO 梯度筛选与 L2 范数](../../../turbo_physai/optimizations/common/deepspeed/zero.py) | 根据分片方式选择归约时机。已有异步归约的模型可仅复用 `selected_gradients`，避免重复归约 |
+| [DeepSpeed ZeRO 公共配置](../../../turbo_physai/optimizations/common/deepspeed/configs/recipe.yaml)（`framework.deepspeed.hcu`） | 使用 DeepSpeed ZeRO-1/2 的模型在配方中继承 `framework.deepspeed.hcu`（含 `deepspeed.zero.fast_flatten_dense_tensors` 与 `deepspeed.zero.fast_grad_norm`）；已有异步归约的模型可仅复用 `selected_gradients` |
 
 提交和评审要求见[贡献指南](../../../CONTRIBUTING.md)。

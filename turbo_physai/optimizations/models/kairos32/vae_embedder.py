@@ -1,5 +1,8 @@
+# Adapted from kairos-agi/kairos32, commit 76533f053ffa0d284df6c231f618b607c5f3b3ab
+# (kairos/pipelines/diffsynth/_impl/pipelines/aceworld_video_3_1_pre_wam.py).
 # Copyright 2026 Hygon Information Technology Co., Ltd.
-# SPDX-License-Identifier: BSD-3-Clause
+# Modified by Hygon.
+# SPDX-License-Identifier: Apache-2.0
 
 """Batched Wan2.2 VAE encoding and zero-error frame-0 latent reuse."""
 
@@ -28,6 +31,7 @@ def wan_vae_encode_wrapper(original: Any, options: Mapping[str, Any]):
 
         if (
             not batch_encode
+            and not tiled
             and not getattr(self, "use_parallel", False)
             and isinstance(videos, (list, tuple))
             and len(videos) > 1

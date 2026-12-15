@@ -1,5 +1,8 @@
+# Adapted from kairos-agi/kairos32, commit 76533f053ffa0d284df6c231f618b607c5f3b3ab
+# (kairos/pipelines/diffsynth/_impl/models/multi_dit_wrapper.py).
 # Copyright 2026 Hygon Information Technology Co., Ltd.
-# SPDX-License-Identifier: BSD-3-Clause
+# Modified by Hygon.
+# SPDX-License-Identifier: Apache-2.0
 
 """Selective per-layer gradient checkpointing for Kairos MoT DiT blocks."""
 
@@ -23,6 +26,8 @@ def _resolve_ckpt_layers(options: Mapping[str, Any], num_layers: int) -> int:
 
 
 def mot_dit_blocks_forward_wrapper(original: Any, options: Mapping[str, Any]):
+    if os.getenv("TURBO_PHYSAI_DISABLE_TORCH_COMPILE", "0") == "1":
+        return original
     forward_one_layer = original.__globals__["forward_one_layer"]
     inner = original.__globals__.get("_forward_one_layer")
     compiled = {}

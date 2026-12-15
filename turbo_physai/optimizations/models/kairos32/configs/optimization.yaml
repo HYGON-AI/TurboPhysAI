@@ -13,16 +13,33 @@ compatibility:
   commits:
   - 76533f053ffa0d284df6c231f618b607c5f3b3ab
 optimization_groups:
-- id: kairos32.compat.inductor_cache
+- id: pytorch.fused_adamw
   enabled: true
   options: {}
   trust:
-    source_hashes:
-      kairos.commons.inductor_atomic_autotune_cache.install:
-      - source-v1:72fa4dfbdac555b2732b3b8b0a4c96d5ea526fad9d6ef15846e8e81cba9d1ec0
-    ast_hashes:
-      kairos.commons.inductor_atomic_autotune_cache.install:
-      - ast-v1:f779ae6eb64c8d7e3f09a7c2283b9422aeb69b635188cdc2a785fd1bf3a990cd
+    source_hashes: {}
+    ast_hashes: {}
+  accuracy_only: false
+- id: pytorch.fast_flatten_dense_tensors
+  enabled: true
+  options: {}
+  trust:
+    source_hashes: {}
+    ast_hashes: {}
+  accuracy_only: false
+- id: deepspeed.zero.fast_flatten_dense_tensors
+  enabled: true
+  options: {}
+  trust:
+    source_hashes: {}
+    ast_hashes: {}
+  accuracy_only: false
+- id: deepspeed.zero.fast_grad_norm
+  enabled: true
+  options: {}
+  trust:
+    source_hashes: {}
+    ast_hashes: {}
   accuracy_only: false
 - id: kairos32.compat.apex_fused_norm
   enabled: true
@@ -95,19 +112,11 @@ optimization_groups:
   options: {}
   trust:
     source_hashes:
-      kairos.pipelines.diffsynth._impl.trainers.utils.ModelLogger.on_step_end:
-      - source-v1:e3e8f0027e3e337fe69860c594ec61508a2cd732d0250de4d52d089bb66d2372
-      kairos.commons.trainers.gpu_sharded_ema.GpuShardedEMA.save:
-      - source-v1:d6cba7072ce6dfdf9fc3ae8ca2dc3ee249ebcc2a4f4fedcc8b224be89af6699d
       kairos.pipelines.diffsynth._impl.models.aceworld_dit_3_1_pre.cacher_hook:
       - source-v1:0817467776dd567b6a8dc4b8354e882b1aa47f9c2696ab1db4b6dab4c817fc5e
       kairos.pipelines.diffsynth._impl.pipelines.aceworld_video_3_1_pre_wam.WanVideoPipelineACE.training_loss:
       - source-v1:6a240b2c1f206ebfc9dd84757aba4d2604a29a645574a3826632b561d01d55bf
     ast_hashes:
-      kairos.pipelines.diffsynth._impl.trainers.utils.ModelLogger.on_step_end:
-      - ast-v1:135ca2af98e82f25ed4c21c1e5b992ae2a8528b420a1b0d81040417ac11989fd
-      kairos.commons.trainers.gpu_sharded_ema.GpuShardedEMA.save:
-      - ast-v1:a5d31ead0ae7a9fa74f21fd4bb5168fad694c0966c87d64b288dd78331e2c0e8
       kairos.pipelines.diffsynth._impl.models.aceworld_dit_3_1_pre.cacher_hook:
       - ast-v1:c6801f983cfc9c79c0f44b50793fb4d46938013eddc5481dc9111e3aa2a9f3a2
       kairos.pipelines.diffsynth._impl.pipelines.aceworld_video_3_1_pre_wam.WanVideoPipelineACE.training_loss:
@@ -212,19 +221,11 @@ optimization_groups:
       kairos.pipelines.diffsynth._impl.models.multi_dit_wrapper.real_dit_block_forward_get_qkv:
       - ast-v1:c70a1c373aae73bf6c11c54f65685ce70672c72052f772835297beb5dd5fd21e
   accuracy_only: false
-- id: kairos32.optim.fused_adamw
-  enabled: true
-  options:
-    cuda_only: true
-  trust:
-    source_hashes: {}
-    ast_hashes: {}
-  accuracy_only: false
 - id: kairos32.zero1.fast_ops
   enabled: true
   options:
-    bucket_size: 200000000
     allgather_bucket_size: 5000000000
+    bucket_size: 200000000
   trust:
     source_hashes: {}
     ast_hashes: {}
@@ -246,4 +247,6 @@ optimization_groups:
       - ast-v1:ba4f11597a3a2600d8a52ce124f7cf1b30ee1f095bfebc6d91fa00dfdcbcb0ff
   accuracy_only: false
 optimization_modules:
+- turbo_physai.optimizations.common.pytorch.catalog
+- turbo_physai.optimizations.common.deepspeed.catalog
 - turbo_physai.optimizations.models.kairos32.catalog

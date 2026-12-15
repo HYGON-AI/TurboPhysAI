@@ -21,15 +21,6 @@ QWEN = f"{IMPL}.models.wan_video_text_encoder_qwen3_5.Qwen3_5_TextEncoder"
 VAE = f"{IMPL}.models.wan_video_vae"
 SCHEDULER = f"{IMPL}.schedulers.flow_match.FlowMatchScheduler"
 ZERO = "deepspeed.runtime.zero.stage_1_and_2"
-COMMON = "turbo_physai.optimizations.common"
-
-INDUCTOR_CACHE_COMPAT = group(
-    "kairos32.compat.inductor_cache",
-    replace(
-        "kairos.commons.inductor_atomic_autotune_cache.install",
-        f"{__package__}.inductor_cache_compat.install",
-    ),
-)
 
 APEX_FUSED_NORM_COMPAT = group(
     "kairos32.compat.apex_fused_norm",
@@ -86,14 +77,6 @@ FLA_TRITON_AUTOTUNE_COMPAT = group(
 
 RUNTIME_SYNC_AND_CACHE = group(
     "kairos32.runtime.sync_and_cache",
-    wrap(
-        f"{IMPL}.trainers.utils.ModelLogger.on_step_end",
-        f"{__package__}.sync_and_cache.optimizer_step_wrapper",
-    ),
-    wrap(
-        "kairos.commons.trainers.gpu_sharded_ema.GpuShardedEMA.save",
-        f"{__package__}.sync_and_cache.ema_save_wrapper",
-    ),
     replace(f"{DIT}.cacher_hook", f"{__package__}.sync_and_cache.noop_cacher_hook"),
     wrap(
         f"{WAM}.WanVideoPipelineACE.training_loss",
@@ -172,31 +155,11 @@ DIT_REAL_ROPE = group(
     ),
 )
 
-FUSED_ADAMW = group(
-    "kairos32.optim.fused_adamw",
-    wrap(
-        "torch.optim.AdamW",
-        f"{COMMON}.pytorch.optim.adamw_fused_wrapper",
-        collect_target_hash=False,
-    ),
-)
-
 ZERO1_FAST_OPS = group(
     "kairos32.zero1.fast_ops",
     wrap(
         f"{ZERO}.DeepSpeedZeroOptimizer.allreduce_and_copy",
         f"{__package__}.zero1_fast_ops.allreduce_and_copy_wrapper",
-        collect_target_hash=False,
-    ),
-    wrap(
-        "torch._utils._flatten_dense_tensors",
-        f"{COMMON}.pytorch.optim.fast_flatten_dense_tensors_wrapper",
-        aliases=(f"{ZERO}._flatten_dense_tensors",),
-        collect_target_hash=False,
-    ),
-    wrap(
-        f"{ZERO}.DeepSpeedZeroOptimizer.get_grad_norm_direct",
-        f"{COMMON}.deepspeed.zero.fast_get_grad_norm_direct_wrapper",
         collect_target_hash=False,
     ),
     wrap(
@@ -214,4 +177,5 @@ SELECTIVE_GRAD_CKPT = group(
         f"{__package__}.selective_grad_ckpt.mot_dit_blocks_forward_wrapper",
         aliases=(f"{WAM}.mot_dit_blocks_forward",),
     ),
+    depends_on=("kairos32.dit.real_rope",),
 )
