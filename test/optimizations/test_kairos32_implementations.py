@@ -116,14 +116,13 @@ def test_cleanup_window():
     assert empty.call_count == 4
 
     # Exception between forward and backward: empty_cache in except handler and after exit both run.
-    with pytest.raises(RuntimeError):
-        with accumulate(None, train_mod):
-            forward(train_mod)
-            try:
-                raise RuntimeError("boom")
-            except RuntimeError:
-                cleanup()
-                raise
+    with pytest.raises(RuntimeError), accumulate(None, train_mod):
+        forward(train_mod)
+        try:
+            raise RuntimeError("boom")
+        except RuntimeError:
+            cleanup()
+            raise
     assert empty.call_count == 5
     cleanup()
     assert empty.call_count == 6

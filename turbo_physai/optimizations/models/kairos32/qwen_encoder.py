@@ -69,19 +69,13 @@ def get_qwen_prompt_embeds_batched(
         self.text_encoder.to(device=device, dtype=dtype)
         self._cached_device_dtype = (device, dtype)
 
-    if isinstance(prompt, str):
-        prompt_list = [prompt]
-    else:
-        prompt_list = prompt
+    prompt_list = [prompt] if isinstance(prompt, str) else prompt
     bsz = len(prompt_list)
 
     if images is None:
         images_list = [None] * bsz
     else:
-        if isinstance(images, list):
-            images_list = images
-        else:
-            images_list = [images]
+        images_list = images if isinstance(images, list) else [images]
         if len(images_list) != bsz:
             raise ValueError(
                 f"len(images)={len(images_list)} must match len(prompt)={bsz}"
