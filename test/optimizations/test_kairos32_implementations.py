@@ -68,22 +68,65 @@ def test_fla_aliases_and_nested_autotune():
 
 
 def test_cleanup_window():
+    from contextlib import nullcontext
+
     assert sync_and_cache.noop_cacher_hook(None, None, None) is None
     loss = sync_and_cache.training_loss_skip_barrier_wrapper(lambda pipe: pipe.call_count % 1, {})
     assert loss(NS()) != 0
     empty = Mock()
     cleanup = sync_and_cache.cuda_empty_cache_wrapper(empty, {})
+    accumulate = sync_and_cache.accelerator_accumulate_wrapper(lambda self, m: nullcontext(), {})
     forward = sync_and_cache.wan_training_forward_wrapper(lambda self: None, {})
     backward = sync_and_cache.accelerator_backward_wrapper(lambda self: None, {})
+    train_mod = NS(training=True)
+    eval_mod = NS(training=False)
+
     with patch("gc.freeze") as freeze:
+        # Normal training step inside accumulate(): skips the single post-forward empty_cache.
         for i in range(2):
-            forward(None)
-            cleanup()
-            backward(None)
-            assert empty.call_count == i
-            cleanup()
+            with accumulate(None, train_mod):
+                forward(train_mod)
+                cleanup()  # skipped once
+                cleanup()  # second call in the same window is NOT skipped
+                backward(None)
+                cleanup()  # after backward is NOT skipped
+            assert empty.call_count == (i + 1) * 2
         freeze.assert_called_once()
+
+    # Non-standard forward outside accumulate() must never suppress empty_cache.
+    empty.reset_mock()
+    forward(train_mod)
+    cleanup()
+    assert empty.call_count == 1
+
+    # Forward in eval mode or no_grad() inside accumulate() must never suppress empty_cache.
+    with accumulate(None, eval_mod):
+        forward(eval_mod)
+        cleanup()
     assert empty.call_count == 2
+    with accumulate(None, train_mod), torch.no_grad():
+        forward(train_mod)
+        cleanup()
+    assert empty.call_count == 3
+
+    # Early exit without backward resets the window on accumulate() exit.
+    with accumulate(None, train_mod):
+        forward(train_mod)
+    cleanup()
+    assert empty.call_count == 4
+
+    # Exception between forward and backward: empty_cache in except handler and after exit both run.
+    with pytest.raises(RuntimeError):
+        with accumulate(None, train_mod):
+            forward(train_mod)
+            try:
+                raise RuntimeError("boom")
+            except RuntimeError:
+                cleanup()
+                raise
+    assert empty.call_count == 5
+    cleanup()
+    assert empty.call_count == 6
 
 
 @pytest.mark.parametrize("bucket", [False, True])

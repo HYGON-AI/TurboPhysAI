@@ -87,6 +87,11 @@ RUNTIME_SYNC_AND_CACHE = group(
 RUNTIME_STEP_GC_GUARD = group(
     "kairos32.runtime.step_gc_guard",
     wrap(
+        "accelerate.Accelerator.accumulate",
+        f"{__package__}.sync_and_cache.accelerator_accumulate_wrapper",
+        collect_target_hash=False,
+    ),
+    wrap(
         "kairos.pipelines.diffsynth.diffsynth_wan_video_pipeline.WanTrainingModule.forward",
         f"{__package__}.sync_and_cache.wan_training_forward_wrapper",
         collect_target_hash=False,
