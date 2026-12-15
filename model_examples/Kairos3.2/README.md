@@ -2,7 +2,7 @@
 
 ## 1. 模型简介
 
-[Kairos 3.2](https://github.com/kairos-agi/kairos32) 是面向具身智能的开源世界-动作模型（World-Action Model, WAM），由冻结的 `Qwen3.5-9B` VLM 文本编码器、冻结的 `Wan2.2` 视频 VAE 与可训练的 `Kairos3.2-WAM-14B-Base`（Video DiT 32 层 `SWA/SWA/DSWA/GATED` 与 Action DiT 32 层 `FA` + Dual-FFN）组成，支持结合 CD-LAM 32-D 潜在动作与 256-D OmniUAS 物理动作的联合去噪（Co-denoising）后训练。后训练使用 Accelerate 和 DeepSpeed，示例训练入口 [train_stage3.py](train_stage3.py) 同时支持 ZeRO-1 与 ZeRO-2（按优化器更新步计数，支持微批级精确续训）。
+[Kairos 3.2](https://github.com/kairos-agi/kairos32) 是面向具身智能的开源世界-动作模型（World-Action Model, WAM），由冻结的 `Qwen3.5-9B` VLM 文本编码器、冻结的 `Wan2.2` 视频 VAE 与可训练的 `Kairos3.2-WAM-14B-Base`（Video DiT 32 层 `SWA/SWA/DSWA/GATED` 与 Action DiT 32 层 `FA` + Dual-FFN）组成，支持结合 CD-LAM 32-D 潜在动作与 256-D OmniUAS 物理动作的联合去噪（Co-denoising）后训练。后训练使用 Accelerate 和 DeepSpeed，示例训练入口 [train.py](train.py) 同时支持 ZeRO-1 与 ZeRO-2（按优化器更新步计数，支持微批级精确续训）。
 
 ## 2. 优化接入基线
 
@@ -93,14 +93,14 @@ turbo-physai run --model kairos32 --log-report \
   accelerate launch --use_deepspeed --zero_stage "$KAIROS_ZERO_STAGE" --mixed_precision bf16 \
     --gradient_accumulation_steps "$KAIROS_GRAD_ACCUM" --gradient_clipping 1.0 \
     --num_processes 8 --num_machines 1 --main_process_port 29500 \
-    "$EXAMPLE/train_stage3.py" --config "$EXAMPLE/libero_hcu.py" --work_dir work/libero_hcu
+    "$EXAMPLE/train.py" --config "$EXAMPLE/libero_hcu.py" --work_dir work/libero_zero1
 ```
 
 短程验证可在启动前设置 `export KAIROS_MAX_STEPS=5`。正式训练前执行 `unset KAIROS_MAX_STEPS`，使用独立输出目录。通过[优化日志](../../docs/zh/get_started/quick_start.md#3-通过日志确认优化状态)确认各组状态。
 
-#### Stage 3 优化（ZeRO-2）
+#### ZeRO-2 推荐配置
 
-沿用上面的工作目录、`PYTHONPATH`、`EXAMPLE` 和数据、权重环境变量，改用以下启动命令。每卡 4 个样本，累积 2 次，全局 batch 仍为 64。这里的 Stage 3 指第三轮性能优化，DeepSpeed 使用 ZeRO-2。
+沿用上面的工作目录、`PYTHONPATH`、`EXAMPLE` 和数据、权重环境变量，改用以下启动命令。每卡 4 个样本，累积 2 次，全局 batch 仍为 64，DeepSpeed 使用 ZeRO-2。
 
 ```bash
 export KAIROS_MICRO_BATCH=4 KAIROS_GRAD_ACCUM=2 KAIROS_ZERO_STAGE=2
@@ -111,7 +111,7 @@ turbo-physai run --model kairos32 --log-report \
   accelerate launch --use_deepspeed --zero_stage "$KAIROS_ZERO_STAGE" --mixed_precision bf16 \
     --gradient_accumulation_steps "$KAIROS_GRAD_ACCUM" --gradient_clipping 1.0 \
     --num_processes 8 --num_machines 1 --main_process_port 29500 \
-    "$EXAMPLE/train_stage3.py" --config "$EXAMPLE/libero_hcu.py" --work_dir work/libero_stage3
+    "$EXAMPLE/train.py" --config "$EXAMPLE/libero_hcu.py" --work_dir work/libero_zero2
 ```
 
 - ZeRO-2 通过 `GradientAccumulationPlugin(sync_each_batch=True)` 在每次反向时同步梯度分片，关闭 `kairos32.zero1.fast_ops` 不会触发 `DeepSpeedEngine.no_sync()` 断言。训练入口只在累积边界统计全局平均 loss、更新日志、调度学习率及检查存盘条件，并记录实际消费的微批数供精确续训。
@@ -126,5 +126,5 @@ turbo-physai run --model kairos32 --log-report \
 ```bash
 KAIROS_INDUCTOR_ATOMIC_AUTOTUNE_CACHE=0 \
 LIBERO_PYTHON=/opt/libero/bin/python bash tools/eval_libero.sh \
-  work/libero_stage3/step-15000-ema.safetensors eval/libero_stage3_ema
+  work/libero_zero2/step-15000-ema.safetensors eval/libero_zero2_ema
 ```

@@ -206,7 +206,7 @@ The Group catalog, compatibility checks, and guarded Flex template adapter are T
 
 | Local file | Upstream file | HYGON modification |
 | --- | --- | --- |
-| `model_examples/Kairos3.2/train_stage3.py` | `tools/train.py` | Modified |
+| `model_examples/Kairos3.2/train.py` | `tools/train.py` | Modified |
 | `turbo_physai/optimizations/models/kairos32/dit_ops.py` | `kairos/pipelines/diffsynth/_impl/models/aceworld_dit_3_1_pre.py` (`rope_apply`, `rope_apply_for3d`); `kairos/pipelines/diffsynth/_impl/models/multi_dit_wrapper.py` (`real_dit_block_forward_get_qkv`) | Modified |
 | `turbo_physai/optimizations/models/kairos32/qwen_encoder.py` | `kairos/pipelines/diffsynth/_impl/models/wan_video_text_encoder_qwen3_5.py` (`Qwen3_5_TextEncoder._get_qwen_prompt_embeds`) | Modified |
 | `turbo_physai/optimizations/models/kairos32/scheduler_cache.py` | `kairos/pipelines/diffsynth/_impl/schedulers/flow_match.py` (`FlowMatchScheduler.add_noise`, `FlowMatchScheduler.training_weight`) | Modified |
