@@ -99,12 +99,14 @@ cd /workspace/alpamayo-recipes
 ├── alpamayo-recipes/                                 # 官方训练配方、训练入口和数据下载工具
 ├── alpamayo2-super/                                  # 预训练权重、模型配置及 tokenizer/processor 文件
 ├── PhysicalAI-Autonomous-Vehicles-stage1-7cam/         # 7 路相机视频、标定、egomotion 标签及数据索引
-├── alpamayo2-compile/                                # 训练时生成，存放 TorchInductor、Triton 编译缓存
+├── alpamayo2-compile/                                # Stage 2 的 TorchInductor、Triton 编译缓存
 ├── logs/                                            # 训练时生成，保存终端运行日志
 └── outputs/                                         # 训练时生成，保存训练配置和运行输出
 ```
 
 ## 5. 单节点八卡 Stage 1 训练
+
+Stage 1 默认在容器内的 `/tmp/alpamayo2-compile/` 复用编译缓存。DeepCompile 按区域分别保存前向和反向调度，只有各 rank 均命中且调度一致时才复用。修改某个区域后，其他区域仍可复用匹配的缓存。日志中的 `Stage1 schedule` 记录调度命中情况，Inductor 和 Triton 独立判断编译产物能否复用。
 
 Stage 1 默认启用 `alpamayo2.reduce_recompute`，保留语言模型最后 32 层的前向激活，减少反向重计算；视觉层和前 32 层语言层继续使用 checkpoint，全部训练参数保持可更新。此项用更高显存占用换取吞吐，可独立关闭，并通过 `retain_last_text_layers` 调整保留层数。
 

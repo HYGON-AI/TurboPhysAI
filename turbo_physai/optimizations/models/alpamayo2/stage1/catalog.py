@@ -46,6 +46,11 @@ CPU_ADAM_COMPAT = group(
 ZERO3_MODULE_COMPILE = group(
     "alpamayo2.zero3_module_compile",
     wrap(
+        target="deepspeed.compile.backend.run_opt_passes",
+        replacement="turbo_physai.optimizations.models.alpamayo2.stage1.compile_cache.pass_wrapper",
+        runtime_condition="turbo_physai.optimizations.models.alpamayo2.stage1.compile_cache.pass_condition",
+    ),
+    wrap(
         target="deepspeed.runtime.zero.stage3.DeepSpeedZeroOptimizer_Stage3._setup_for_real_optimizer",
         replacement="turbo_physai.optimizations.models.alpamayo2.stage1.compile_main.offload_setup_wrapper",
         runtime_condition="turbo_physai.optimizations.models.alpamayo2.stage1.compile_main.cpu_offload_condition",

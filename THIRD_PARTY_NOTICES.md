@@ -118,6 +118,7 @@ The bundled `kernel/sparse_conv/include/prettyprint.h` file is registered separa
 
 | Local file | Upstream file | HYGON modification |
 | --- | --- | --- |
+| `turbo_physai/optimizations/models/alpamayo2/stage1/compile_cache.py` | `deepspeed/compile/passes/zero3_compile.py`, `deepspeed/compile/passes/prefetch.py` | Adapt ZeRO-3 graph reconstruction for cached schedules |
 | `turbo_physai/optimizations/models/alpamayo2/stage1/compile_compat.py` | `deepspeed/compile/patch_fake_tensor.py`; `deepspeed/compile/list_schedule.py` | Modified |
 | `turbo_physai/optimizations/models/alpamayo2/stage2/compile_compat.py` | `deepspeed/compile/patch_fake_tensor.py`; `deepspeed/compile/list_schedule.py` | Modified |
 
