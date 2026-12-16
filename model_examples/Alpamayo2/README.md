@@ -111,6 +111,7 @@ cd /workspace/alpamayo-recipes
 | `MODEL_DIR` | `/workspace/alpamayo2-super` | 初始模型权重目录 |
 | `PAI_DIR` | `/workspace/PhysicalAI-Autonomous-Vehicles-stage1-7cam` | 数据集目录 |
 | `NUM_WORKERS` | `4` | 每个训练进程的 DataLoader worker 数 |
+| `trainer.dataloader_pin_memory` | `false` | 默认关闭 DataLoader 锁页内存 |
 | `OMP_NUM_THREADS` | `1` | 每个进程的 OpenMP 线程数 |
 | `GRADIENT_ACCUMULATION_STEPS` | `1` | 梯度累积次数 |
 | `MAX_STEPS` | `100000` | 目标总步数，包含续训前已完成的步数 |
@@ -164,6 +165,7 @@ TURBO_CONFIG_DIR="$(/usr/local/bin/python3 -c 'from pathlib import Path; import 
     data.val_dataset.chunk_ids="0-1" \
     trainer.deepspeed=configs/deepspeed/zero3_optimizer_offload.json \
     trainer.dataloader_num_workers="$NUM_WORKERS" \
+    trainer.dataloader_pin_memory=false \
     trainer.gradient_accumulation_steps="$GRADIENT_ACCUMULATION_STEPS" \
     trainer.max_steps="$MAX_STEPS" \
     trainer.logging_steps="$LOGGING_STEPS" \
@@ -181,6 +183,7 @@ TURBO_CONFIG_DIR="$(/usr/local/bin/python3 -c 'from pathlib import Path; import 
 | `MODEL_DIR` | `/workspace/alpamayo2-super` | 初始模型权重目录 |
 | `PAI_DIR` | `/workspace/PhysicalAI-Autonomous-Vehicles-stage1-7cam` | 数据集目录 |
 | `NUM_WORKERS` | `4` | 每个训练进程的 DataLoader worker 数 |
+| `trainer.dataloader_pin_memory` | `false` | 默认关闭 DataLoader 锁页内存 |
 | `OMP_NUM_THREADS` | `1` | 每个进程的 OpenMP 线程数 |
 | `GRADIENT_ACCUMULATION_STEPS` | `1` | 梯度累积次数 |
 | `MAX_STEPS` | `100000` | 目标总步数，包含续训前已完成的步数 |
@@ -238,6 +241,7 @@ TURBO_CONFIG_DIR="$(/usr/local/bin/python3 -c 'from pathlib import Path; import 
     data.val_dataset.chunk_ids="0-1" \
     trainer.deepspeed=configs/deepspeed/zero3.json \
     trainer.dataloader_num_workers="$NUM_WORKERS" \
+    trainer.dataloader_pin_memory=false \
     trainer.gradient_accumulation_steps="$GRADIENT_ACCUMULATION_STEPS" \
     trainer.max_steps="$MAX_STEPS" \
     trainer.logging_steps="$LOGGING_STEPS" \
