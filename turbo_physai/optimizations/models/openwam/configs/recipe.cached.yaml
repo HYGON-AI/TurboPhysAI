@@ -11,6 +11,9 @@ model:
   name: OpenWAM
 optimization_modules:
 - turbo_physai.optimizations.models.openwam.catalog
+extends:
+- framework.pytorch.hcu
+- framework.deepspeed.hcu
 compatibility:
   commits:
   - 0c9ed80d80af1d0c5f4148afe65cc7f462ec3995

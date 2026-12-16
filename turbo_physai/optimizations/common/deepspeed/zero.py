@@ -127,13 +127,37 @@ def fast_get_grad_norm_direct_wrapper(original: Any, options: Mapping[str, Any])
 
     @functools.wraps(original)
     def wrapped(self, gradients, params, norm_type=2):
+        norm_overlap = getattr(self, "_turbo_norm_overlap", None)
+        precomputed = (
+            norm_overlap.take(gradients, params)
+            if float(norm_type) == 2.0 and norm_overlap is not None
+            else None
+        )
         return compute_batched_grad_norm_l2(
             self,
             gradients,
             params,
             lambda grads, ps, nt: original(self, grads, ps, norm_type=nt),
             norm_type=norm_type,
+            precomputed=precomputed,
         )
+
+    return wrapped
+
+
+def fast_has_overflow_partitioned_grads_wrapper(
+    original: Any, options: Mapping[str, Any]
+):
+    """Turbo wrapper replacing ``DeepSpeedZeroOptimizer.has_overflow_partitioned_grads_serial``."""
+    del options
+
+    @functools.wraps(original)
+    def wrapped(self):
+        if getattr(self, "cpu_offload", False) or not getattr(
+            self, "partition_gradients", False
+        ):
+            return original(self)
+        return fast_has_overflow_partitioned_grads(self)
 
     return wrapped
 

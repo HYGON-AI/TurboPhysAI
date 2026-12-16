@@ -158,6 +158,19 @@ def test_install_fast_overflow_detects_finite_inf_nan_and_uses_peek():
     assert opt.has_overflow_partitioned_grads_serial().item() is True
     assert len(peeked_calls) == 1
 
+    # Class-level wrapper delegates to original on CPU offload or ZeRO-1
+    orig_called = []
+    wrapped = common_zero.fast_has_overflow_partitioned_grads_wrapper(
+        lambda self: (orig_called.append(1) or torch.tensor([False])), {}
+    )
+    opt_offload = types.SimpleNamespace(cpu_offload=True, partition_gradients=True)
+    wrapped(opt_offload)
+    assert len(orig_called) == 1
+    opt.cpu_offload = False
+    opt.partition_gradients = True
+    assert wrapped(opt).item() is True
+    assert len(orig_called) == 1
+
 
 # ---------------------------------------------------------------------------
 # common/pytorch/{rotary,memory_format,optim}.py

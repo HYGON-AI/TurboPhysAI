@@ -38,7 +38,7 @@ python3 -m pip install -r /path/to/TurboPhysAI/model_examples/OpenWAM/requiremen
 
 ## 4. 启动训练
 
-后续命令均在 `OpenWAM` 根目录执行。保留 `training.speed_preset=null`，由 TurboPhysAI 的 RuntimeConfig 统一管理 HCU 运行时环境变量；`--log-report` 用于在 rank 0 输出优化应用报告，确认 6 个 `openwam.*` Group 均为 `APPLIED`。
+后续命令均在 `OpenWAM` 根目录执行。保留 `training.speed_preset=null`，由 TurboPhysAI 的 RuntimeConfig 统一管理 HCU 运行时环境变量；`--log-report` 用于在 rank 0 输出优化应用报告，确认公共框架 Group（`pytorch.*`、`deepspeed.*`）及 `openwam.*` Group 均为 `applied`。
 
 ### 4.1 在线训练（默认模式）
 

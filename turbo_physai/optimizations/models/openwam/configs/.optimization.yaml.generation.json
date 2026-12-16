@@ -4,14 +4,38 @@
   "model_commit": "0c9ed80d80af1d0c5f4148afe65cc7f462ec3995",
   "config": {
     "path": "optimization.yaml",
-    "sha256": "09151941c0883c6a95284c41bc597870bdf302e1a3559c70988ebbf847e290e3"
+    "sha256": "1f96d02d81273a7e14b81aa7f500d097c24392eba1277b7378d421116c9ba9d0"
   },
   "inputs": [
     {
       "role": "recipe",
       "base": "package",
       "path": "optimizations/models/openwam/configs/recipe.yaml",
-      "sha256": "7a44d6ecd18873d729c229e95608f3da6486ac0d8e0290332778e791e0d3bab0"
+      "sha256": "e3313b694a0641e036af96ca980fec3025df66240ea36d2e5f3fe8e786758251"
+    },
+    {
+      "role": "inherited_config",
+      "base": "package",
+      "path": "optimizations/common/pytorch/configs/optimization.yaml",
+      "sha256": "915366b7f3b70e2fb54ced4dedbdf831d386a3356a49f8b2c4be1cb637761290"
+    },
+    {
+      "role": "inherited_config",
+      "base": "package",
+      "path": "optimizations/common/deepspeed/configs/optimization.yaml",
+      "sha256": "3b05410fbf3cc15bf960e1ac4d58618183a7cdaefd686ad937b1b139af18563e"
+    },
+    {
+      "role": "catalog",
+      "base": "package",
+      "path": "optimizations/common/pytorch/catalog.py",
+      "sha256": "6fb2c020975dd3c75d002e3d537653d4c32c64268d7fa594988135577a9094bb"
+    },
+    {
+      "role": "catalog",
+      "base": "package",
+      "path": "optimizations/common/deepspeed/catalog.py",
+      "sha256": "33df38676e2b05434d8c6fe53b3906d881de1e7147beec128702598f00b6bea5"
     },
     {
       "role": "catalog",

@@ -79,7 +79,8 @@ def convert_adamw_to_fused(optimizer: Any) -> Any:
     """Rebuild an uninitialized native ``torch.optim.AdamW`` with ``fused=True``."""
     import torch
 
-    if type(optimizer) is not torch.optim.AdamW:
+    adamw_cls = getattr(torch.optim.AdamW, "__wrapped__", torch.optim.AdamW)
+    if type(optimizer) is not adamw_cls:
         raise TypeError("fused_adamw requires native torch.optim.AdamW")
     if optimizer.state:
         raise ValueError(
@@ -92,7 +93,7 @@ def convert_adamw_to_fused(optimizer: Any) -> Any:
     # PyTorch 2.x injects decoupled_weight_decay into Adam's defaults dict,
     # but AdamW.__init__ does not accept it as a keyword argument.
     defaults.pop("decoupled_weight_decay", None)
-    return torch.optim.AdamW(
+    return adamw_cls(
         [
             dict(group, fused=True, foreach=False)
             for group in optimizer.param_groups

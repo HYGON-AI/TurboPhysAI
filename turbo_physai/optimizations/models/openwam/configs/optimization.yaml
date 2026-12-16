@@ -13,6 +13,41 @@ compatibility:
   commits:
   - 0c9ed80d80af1d0c5f4148afe65cc7f462ec3995
 optimization_groups:
+- id: pytorch.fused_adamw
+  enabled: true
+  options: {}
+  trust:
+    source_hashes: {}
+    ast_hashes: {}
+  accuracy_only: false
+- id: pytorch.fast_flatten_dense_tensors
+  enabled: true
+  options: {}
+  trust:
+    source_hashes: {}
+    ast_hashes: {}
+  accuracy_only: false
+- id: deepspeed.zero.fast_flatten_dense_tensors
+  enabled: true
+  options: {}
+  trust:
+    source_hashes: {}
+    ast_hashes: {}
+  accuracy_only: false
+- id: deepspeed.zero.fast_grad_norm
+  enabled: true
+  options: {}
+  trust:
+    source_hashes: {}
+    ast_hashes: {}
+  accuracy_only: false
+- id: deepspeed.zero.fast_overflow
+  enabled: true
+  options: {}
+  trust:
+    source_hashes: {}
+    ast_hashes: {}
+  accuracy_only: false
 - id: openwam.data
   enabled: true
   options:
@@ -307,4 +342,6 @@ optimization_groups:
       - ast-v1:5bebf81e5a9dd280684d03c34317bb007d86662d405c6d47ea8343411f013d9b
   accuracy_only: false
 optimization_modules:
+- turbo_physai.optimizations.common.pytorch.catalog
+- turbo_physai.optimizations.common.deepspeed.catalog
 - turbo_physai.optimizations.models.openwam.catalog
