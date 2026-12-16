@@ -22,6 +22,7 @@ from .contracts import (
     CheckStatus,
     Decision,
     ExecutionStatus,
+    IMPORT_COMPATIBILITY_MECHANISMS,
     OptimizationConfig,
     OptimizationReport,
     PreparedGroup,
@@ -32,6 +33,7 @@ from .definitions import (
     Optimization,
     group,
     import_alias,
+    add_module_attr,
     optional_import,
     registry_override,
     replace,
@@ -45,14 +47,6 @@ from .config.loader import OptimizationConfigCatalog, load_optimization_config, 
 
 
 PathLike = Union[str, os.PathLike]
-
-
-_IMPORT_COMPATIBILITY_MECHANISMS = {
-    "import_replace",
-    "import_alias",
-    "optional_import",
-    "registry_override",
-}
 
 
 _apply_lock = Lock()
@@ -217,12 +211,12 @@ class _Application:
         for entry in self.config.optimization_groups:
             definition = self.registry.get_group(entry.id)
             mechanisms = {
-                spec.mechanism.value
+                spec.mechanism
                 for member in (definition.members if definition else ())
                 if (spec := self.registry.get_spec(member)) is not None
             }
-            if mechanisms & _IMPORT_COMPATIBILITY_MECHANISMS:
-                if not mechanisms.issubset(_IMPORT_COMPATIBILITY_MECHANISMS):
+            if mechanisms & IMPORT_COMPATIBILITY_MECHANISMS:
+                if not mechanisms.issubset(IMPORT_COMPATIBILITY_MECHANISMS):
                     raise OptimizationConfigError(
                         "import compatibility and runtime replacements must use "
                         f"separate OptimizationGroups: {entry.id}"
@@ -409,6 +403,7 @@ __all__ = [
     "apply",
     "group",
     "import_alias",
+    "add_module_attr",
     "optional_import",
     "registry_override",
     "replace",

@@ -66,7 +66,7 @@ turbo-physai optimization generate \
 
 - Python 函数、方法、类和 `property` 生成源码及 AST 证据；
 - PyBind 或其他原生扩展入口没有 Python 源码时，生成其扩展文件的 `artifact-v1` 证据；
-- `replace_import`、`import_alias`、`optional_import` 和 `registry_override` 不生成目标 Hash；
+- `replace_import`、`import_alias`、`add_module_attr`、`optional_import` 和 `registry_override` 不生成目标 Hash；
 - Replacement 源码和底层 Kernel 不写入 OptimizationConfig，其一致性由 TurboPhysAI 包版本、代码评审和测试保证。
 
 配置或生成记录已存在时，命令默认拒绝覆盖。确认需要同时更新二者时使用 `--force`：

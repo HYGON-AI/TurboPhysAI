@@ -59,6 +59,29 @@ class ImportTransactionsTest(unittest.TestCase):
         self.modules.start()
         self.addCleanup(self.modules.stop)
 
+    def test_alias_reads_dynamic_names_once_per_phase(self):
+        reads = []
+        value = object()
+
+        def lookup(name):
+            reads.append(name)
+            return value
+
+        self.module.__getattr__ = lookup
+        spec = ReplacementSpec(
+            "alias",
+            Mechanism.IMPORT_ALIAS,
+            "transaction_fixture.alias",
+            "transaction_fixture.dynamic_source",
+        )
+        handler = ImportAliasHandler()
+        prepared = handler.prepare(spec, {})
+        self.assertEqual(reads, ["dynamic_source", "alias"])
+        reads.clear()
+        handler.apply(prepared)
+        self.assertEqual(reads, ["alias"])
+        self.assertIs(vars(self.module)["alias"], value)
+
     def test_alias_rejects_cross_module_missing_source_and_intervening_mutation(self):
         handler = ImportAliasHandler()
         spec = ReplacementSpec(

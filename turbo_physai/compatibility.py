@@ -3,7 +3,12 @@
 
 """Restricted import-compatibility declarations for optimization catalogs."""
 
-from .engine.definitions import import_alias, optional_import, registry_override
+from .engine.definitions import (
+    import_alias,
+    add_module_attr,
+    optional_import,
+    registry_override,
+)
 
 
-__all__ = ["import_alias", "optional_import", "registry_override"]
+__all__ = ["import_alias", "add_module_attr", "optional_import", "registry_override"]
