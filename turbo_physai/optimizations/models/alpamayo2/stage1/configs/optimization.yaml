@@ -201,5 +201,16 @@ optimization_groups:
       alpamayo2_sft.models.trainable_alpamayo2_super.TrainableAlpamayo2Super.gradient_checkpointing_enable:
       - ast-v1:11edab21750da212a73c4ed73eddd948d170815ae5dd3f21c241b2b6840c2ee8
   accuracy_only: false
+- id: alpamayo2.gemm_layout
+  enabled: true
+  options: {}
+  trust:
+    source_hashes:
+      deepspeed.compile.inductor.patch_compiler:
+      - source-v1:d92900ac710bed031586aad02093e791c46ee318637ddd58592b6f4a25bed380
+    ast_hashes:
+      deepspeed.compile.inductor.patch_compiler:
+      - ast-v1:a121ef80046ff2194301187d5a4db21ce8af2e292eea499c52e48893e88bb862
+  accuracy_only: false
 optimization_modules:
 - turbo_physai.optimizations.models.alpamayo2.stage1.catalog

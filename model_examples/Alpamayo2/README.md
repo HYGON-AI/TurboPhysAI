@@ -112,6 +112,8 @@ Stage 1 默认启用 `alpamayo2.reduce_recompute`，保留语言模型最后 32 
 
 Stage 1 默认启用后缀 LM head 优化。Transformer 仍处理完整上下文，词表投影仅计算首个受监督 token 的前一位置到序列末尾，保留原有两项加权交叉熵损失。此优化用于训练，返回值不包含完整 logits，可通过配置中的 `alpamayo2.loss_only_lm_head` 开关控制。
 
+Stage 1 默认启用 `alpamayo2.gemm_layout`，依赖 `alpamayo2.zero3_module_compile`。它在 ZeRO-3 调度前匹配特定形状和步幅的 BF16 矩阵乘法，对下投影、K/V 投影及后缀 LM head 权重梯度选择连续的输入布局。可通过 `--disable-group alpamayo2.gemm_layout` 单独关闭。
+
 | 变量 / 参数 | 默认值 / 路径 | 说明 |
 | --- | --- | --- |
 | `MODEL_DIR` | `/workspace/alpamayo2-super` | 初始模型权重目录 |

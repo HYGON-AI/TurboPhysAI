@@ -197,3 +197,14 @@ REDUCE_RECOMPUTE = group(
         replacement="turbo_physai.optimizations.models.alpamayo2.stage1.reduce_recompute.gradient_checkpointing_enable_wrapper",
     ),
 )
+
+
+GEMM_LAYOUT = group(
+    "alpamayo2.gemm_layout",
+    wrap(
+        target="deepspeed.compile.inductor.patch_compiler",
+        replacement="turbo_physai.optimizations.models.alpamayo2.stage1.gemm_layout.compiler_wrapper",
+        runtime_condition="turbo_physai.optimizations.models.alpamayo2.stage1.gemm_layout.zero3_condition",
+    ),
+    depends_on=("alpamayo2.zero3_module_compile",),
+)
