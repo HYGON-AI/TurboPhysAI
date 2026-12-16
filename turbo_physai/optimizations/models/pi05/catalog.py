@@ -3,12 +3,13 @@
 
 """TurboPhysAI catalog for OpenPI optimization groups."""
 
-from turbo_physai import group, wrap
+from turbo_physai import group, replace, wrap
 
 CATALOG_GROUPS = (
     "openpi.compile_stack",
     "openpi.gemma_checkpoint_stride",
     "openpi.fused_adamw",
+    "openpi.deferred_metric_sync",
 )
 
 COMPILE_STACK = group(
@@ -40,3 +41,11 @@ FUSED_ADAMW = group(
 )
 
 
+
+DEFERRED_METRIC_SYNC = group(
+    "openpi.deferred_metric_sync",
+    replace(
+        target="scripts.train_pytorch.train_loop",
+        replacement="turbo_physai.optimizations.models.pi05.deferred_metric_sync.deferred_metric_train_loop",
+    ),
+)

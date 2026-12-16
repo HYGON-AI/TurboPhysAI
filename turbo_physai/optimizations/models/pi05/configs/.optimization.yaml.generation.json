@@ -4,20 +4,20 @@
   "model_commit": "215abfb217dbac7d5f1273282331b9b1866c0479",
   "config": {
     "path": "optimization.yaml",
-    "sha256": "6fed35373cba12111a699c80202753f3989f450c8debba731243e974a53dd037"
+    "sha256": "7c7f5332da6622648c7ddf41cf99313fbabae1dfe42fcdccf43f9dc7f902afca"
   },
   "inputs": [
     {
       "role": "recipe",
       "base": "package",
       "path": "optimizations/models/pi05/configs/recipe.yaml",
-      "sha256": "9755c9418d20333f6957270fd22db0768d2d4caafc7eb8080b16e946d291225c"
+      "sha256": "c91ef7684385ee8723e706587bee70781db71743f6656193f9780b1cc51a3910"
     },
     {
       "role": "catalog",
       "base": "package",
       "path": "optimizations/models/pi05/catalog.py",
-      "sha256": "c86bf6af50b13b64d293a3a19290d302f4c95d244120288e7429ad4d7ffd76f4"
+      "sha256": "d2b740af06a32d63722f56acec3b74495da4863c45c76e576eea1333ea986f5e"
     }
   ]
 }

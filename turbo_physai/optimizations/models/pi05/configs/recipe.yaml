@@ -31,3 +31,5 @@ optimization_groups:
   - id: openpi.fused_adamw
     enabled: true
 
+  - id: openpi.deferred_metric_sync
+    enabled: true
