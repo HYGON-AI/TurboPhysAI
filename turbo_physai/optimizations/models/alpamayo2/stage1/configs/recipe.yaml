@@ -31,3 +31,7 @@ optimization_groups:
     dynamic: true
 - id: alpamayo2.loss_only_lm_head
   enabled: true
+- id: alpamayo2.reduce_recompute
+  enabled: true
+  options:
+    retain_last_text_layers: 32

@@ -52,7 +52,7 @@ def validate_engine(engine):
         raise ValueError("Stage 1 requires FA2")
     for block in (*visual.blocks, *text.layers):
         if not block.gradient_checkpointing:
-            raise ValueError("checkpointing must be enabled on every block")
+            continue
         opts = block._gradient_checkpointing_func.keywords
         if opts.get("use_reentrant") is not False or opts.get("preserve_rng_state", True) is not True:
             raise ValueError("expected non-reentrant checkpointing with RNG preservation")
@@ -173,7 +173,11 @@ class CompileState:
             if name in blocks:
                 blocks[name] += count
         model = self.engine.module.vlm.model
-        if blocks != {"encoder": len(model.visual.blocks), "qwen": len(model.language_model.layers)}:
+        expected_blocks = {
+            "encoder": sum(bool(block.gradient_checkpointing) for block in model.visual.blocks),
+            "qwen": sum(bool(block.gradient_checkpointing) for block in model.language_model.layers),
+        }
+        if blocks != expected_blocks:
             raise RuntimeError(f"checkpoint coverage incomplete: {blocks}")
         missing = self.expected - covered
         if missing or regions != {"embedding", "encoder", "qwen", "lm_head"}:

@@ -167,3 +167,12 @@ LOSS_ONLY_LM_HEAD = group(
         replacement="turbo_physai.optimizations.models.alpamayo2.stage1.loss_only_lm_head.forward_wrapper",
     ),
 )
+
+
+REDUCE_RECOMPUTE = group(
+    "alpamayo2.reduce_recompute",
+    wrap(
+        target="alpamayo2_sft.models.trainable_alpamayo2_super.TrainableAlpamayo2Super.gradient_checkpointing_enable",
+        replacement="turbo_physai.optimizations.models.alpamayo2.stage1.reduce_recompute.gradient_checkpointing_enable_wrapper",
+    ),
+)

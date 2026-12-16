@@ -106,6 +106,8 @@ cd /workspace/alpamayo-recipes
 
 ## 5. 单节点八卡 Stage 1 训练
 
+Stage 1 默认启用 `alpamayo2.reduce_recompute`，保留语言模型最后 32 层的前向激活，减少反向重计算；视觉层和前 32 层语言层继续使用 checkpoint，全部训练参数保持可更新。此项用更高显存占用换取吞吐，可独立关闭，并通过 `retain_last_text_layers` 调整保留层数。
+
 Stage 1 默认启用后缀 LM head 优化。Transformer 仍处理完整上下文，词表投影仅计算首个受监督 token 的前一位置到序列末尾，保留原有两项加权交叉熵损失。此优化用于训练，返回值不包含完整 logits，可通过配置中的 `alpamayo2.loss_only_lm_head` 开关控制。
 
 | 变量 / 参数 | 默认值 / 路径 | 说明 |

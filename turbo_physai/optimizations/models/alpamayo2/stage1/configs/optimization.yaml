@@ -170,5 +170,17 @@ optimization_groups:
       alpamayo2_sft.models.trainable_alpamayo2_super.TrainableAlpamayo2Super.forward:
       - ast-v1:536bffef344f7970ee41e904b8c18e655b152c4bef4583beaf1b92be611c0042
   accuracy_only: false
+- id: alpamayo2.reduce_recompute
+  enabled: true
+  options:
+    retain_last_text_layers: 32
+  trust:
+    source_hashes:
+      alpamayo2_sft.models.trainable_alpamayo2_super.TrainableAlpamayo2Super.gradient_checkpointing_enable:
+      - source-v1:f7e6493dadd1d665a7ddf1b93c31ca4d3eb07b7a37a68896f5ab094a0c313638
+    ast_hashes:
+      alpamayo2_sft.models.trainable_alpamayo2_super.TrainableAlpamayo2Super.gradient_checkpointing_enable:
+      - ast-v1:11edab21750da212a73c4ed73eddd948d170815ae5dd3f21c241b2b6840c2ee8
+  accuracy_only: false
 optimization_modules:
 - turbo_physai.optimizations.models.alpamayo2.stage1.catalog
