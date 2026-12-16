@@ -100,6 +100,16 @@ The bundled `kernel/sparse_conv/include/prettyprint.h` file is registered separa
 | `turbo_physai/optimizations/models/bevformer/mdc.py` | `mmcv/ops/modulated_deform_conv.py` | Modified |
 | `test/msda_reference.py` | `mmcv/ops/multi_scale_deform_attn.py` | Modified |
 
+### NVIDIA Alpamayo recipes
+
+- Repository: <https://github.com/NVlabs/alpamayo-recipes>
+- Fixed commit: `622f9d23ff9e4961ba8c6aac71367776cdf6b016`
+- License: Apache-2.0
+
+| Local file | Upstream file | HYGON modification |
+| --- | --- | --- |
+| `turbo_physai/optimizations/models/alpamayo2/stage1/loss_only_lm_head.py` | `recipes/alpamayo2_sft/models/trainable_alpamayo2_super.py` (`TrainableAlpamayo2Super.forward`) | Compute vocabulary logits for the supervised suffix while retaining both weighted losses |
+
 ### DeepSpeed
 
 - Repository: <https://github.com/HYGON-AI/Deepspeed-das>

@@ -106,6 +106,8 @@ cd /workspace/alpamayo-recipes
 
 ## 5. 单节点八卡 Stage 1 训练
 
+Stage 1 默认启用后缀 LM head 优化。Transformer 仍处理完整上下文，词表投影仅计算首个受监督 token 的前一位置到序列末尾，保留原有两项加权交叉熵损失。此优化用于训练，返回值不包含完整 logits，可通过配置中的 `alpamayo2.loss_only_lm_head` 开关控制。
+
 | 变量 / 参数 | 默认值 / 路径 | 说明 |
 | --- | --- | --- |
 | `MODEL_DIR` | `/workspace/alpamayo2-super` | 初始模型权重目录 |

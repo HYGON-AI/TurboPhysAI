@@ -158,3 +158,12 @@ ZERO3_MODULE_COMPILE = group(
     ),
     depends_on=("alpamayo2.flash_attention",),
 )
+
+
+LOSS_ONLY_LM_HEAD = group(
+    "alpamayo2.loss_only_lm_head",
+    wrap(
+        target="alpamayo2_sft.models.trainable_alpamayo2_super.TrainableAlpamayo2Super.forward",
+        replacement="turbo_physai.optimizations.models.alpamayo2.stage1.loss_only_lm_head.forward_wrapper",
+    ),
+)

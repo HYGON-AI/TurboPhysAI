@@ -159,5 +159,16 @@ optimization_groups:
       transformers.models.qwen3_vl.modeling_qwen3_vl.Qwen3VLTextModel._deepstack_process:
       - ast-v1:3a76f7abce0bdd8a08f15919959953b13a37c5a3df6f0484c6d4bf463c156772
   accuracy_only: false
+- id: alpamayo2.loss_only_lm_head
+  enabled: true
+  options: {}
+  trust:
+    source_hashes:
+      alpamayo2_sft.models.trainable_alpamayo2_super.TrainableAlpamayo2Super.forward:
+      - source-v1:de607cfcbea754a73bc7bd79041f749d723a1a235bc345a917615f6ca04bc865
+    ast_hashes:
+      alpamayo2_sft.models.trainable_alpamayo2_super.TrainableAlpamayo2Super.forward:
+      - ast-v1:536bffef344f7970ee41e904b8c18e655b152c4bef4583beaf1b92be611c0042
+  accuracy_only: false
 optimization_modules:
 - turbo_physai.optimizations.models.alpamayo2.stage1.catalog
