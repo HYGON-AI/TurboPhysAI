@@ -3,7 +3,7 @@
 
 """Alpamayo 2 stage1 optimization declarations."""
 
-from turbo_physai.engine.definitions import group, wrap
+from turbo_physai.engine.definitions import group, replace, wrap
 
 
 DATALOADER_PADDING_CROP = group(
@@ -207,4 +207,13 @@ GEMM_LAYOUT = group(
         runtime_condition="turbo_physai.optimizations.models.alpamayo2.stage1.gemm_layout.zero3_condition",
     ),
     depends_on=("alpamayo2.zero3_module_compile",),
+)
+
+
+FUSED_ROPE = group(
+    "alpamayo2.fused_rope",
+    replace(
+        target="transformers.models.qwen3_vl.modeling_qwen3_vl.apply_rotary_pos_emb",
+        replacement="turbo_physai.optimizations.models.alpamayo2.stage1.fused_rope.apply_rotary_pos_emb",
+    ),
 )

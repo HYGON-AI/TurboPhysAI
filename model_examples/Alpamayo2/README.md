@@ -114,6 +114,8 @@ Stage 1 默认启用后缀 LM head 优化。Transformer 仍处理完整上下文
 
 Stage 1 默认启用 `alpamayo2.gemm_layout`，依赖 `alpamayo2.zero3_module_compile`。它在 ZeRO-3 调度前匹配特定形状和步幅的 BF16 矩阵乘法，对下投影、K/V 投影及后缀 LM head 权重梯度选择连续的输入布局。可通过 `--disable-group alpamayo2.gemm_layout` 单独关闭。
 
+Stage 1 默认启用 `alpamayo2.fused_rope`。文本注意力沿用 Qwen3-VL 的多模态位置编码表，调用 AITER 的 `rope_cached_2c_fwd` 和 `rope_cached_2c_bwd` 同时旋转 Q、K。验证环境使用海光 AITER `0.1.8+dtk2610.torch2130.2611032033.ga1a2bc`。融合计算的 BF16 舍入可能与原实现略有差异，可通过 `--disable-group alpamayo2.fused_rope` 关闭。
+
 | 变量 / 参数 | 默认值 / 路径 | 说明 |
 | --- | --- | --- |
 | `MODEL_DIR` | `/workspace/alpamayo2-super` | 初始模型权重目录 |

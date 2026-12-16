@@ -212,5 +212,16 @@ optimization_groups:
       deepspeed.compile.inductor.patch_compiler:
       - ast-v1:a121ef80046ff2194301187d5a4db21ce8af2e292eea499c52e48893e88bb862
   accuracy_only: false
+- id: alpamayo2.fused_rope
+  enabled: true
+  options: {}
+  trust:
+    source_hashes:
+      transformers.models.qwen3_vl.modeling_qwen3_vl.apply_rotary_pos_emb:
+      - source-v1:d1e7d21b55bc5ca988047b17ea15ac7d674428b30073c3e101eb782180a58a25
+    ast_hashes:
+      transformers.models.qwen3_vl.modeling_qwen3_vl.apply_rotary_pos_emb:
+      - ast-v1:86f8d79c68d7b0d490f8fc1602b82586a3e685aaedfe17c14b2453a405baa4f7
+  accuracy_only: false
 optimization_modules:
 - turbo_physai.optimizations.models.alpamayo2.stage1.catalog
