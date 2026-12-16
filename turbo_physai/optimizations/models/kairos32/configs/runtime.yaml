@@ -1,0 +1,23 @@
+# Copyright 2026 Hygon Information Technology Co., Ltd.
+# SPDX-License-Identifier: BSD-3-Clause
+
+schema_version: turbophysai/runtime-config/v1
+kind: RuntimeConfig
+
+# Machine-independent defaults for Kairos 3.2 post-training on HCU.
+# Network interface, master address/port, and storage paths stay deployer
+# overrides because they vary across nodes and clusters.
+environment:
+  set:
+    KAIROS_INDUCTOR_ATOMIC_AUTOTUNE_CACHE: "0"
+    KAIROS_FLEX_COMPILE_MODE: "max-autotune-no-cudagraphs"
+    GPU_MAX_HW_QUEUES: "16"
+    TORCHINDUCTOR_COMPILE_THREADS: "1"
+    TORCHINDUCTOR_COORDINATE_DESCENT_TUNING: "1"
+    KAIROS_GRAD_CKPT_LAYERS: "0"
+    KAIROS_COMPILE_DIT_BLOCKS: "1"
+    KAIROS_VLM_STATIC_BUCKETS: "1"
+    KAIROS_VAE_CHANNELS_LAST_3D: "1"
+    PYTORCH_MIOPEN_SUGGEST_NHWC: "1"
+    TORCH_NCCL_HIGH_PRIORITY: "1"
+  unset: []

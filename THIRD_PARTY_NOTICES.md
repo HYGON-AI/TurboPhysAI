@@ -198,6 +198,23 @@ The complete Boost Software License 1.0 text is in [third_party/licenses/Boost-1
 
 The Group catalog, compatibility checks, and guarded Flex template adapter are TurboPhysAI integration code. The PyTorch-derived Flex implementation and four templates are registered in the BSD-3-Clause table above and retain their upstream source and license notices.
 
+### Kairos 3.2
+
+- Repository: <https://github.com/kairos-agi/kairos32>
+- Fixed commit: `76533f053ffa0d284df6c231f618b607c5f3b3ab`
+- License: Apache-2.0; see [`third_party/licenses/Apache-2.0.txt`](third_party/licenses/Apache-2.0.txt).
+
+| Local file | Upstream file | HYGON modification |
+| --- | --- | --- |
+| `model_examples/Kairos3.2/train.py` | `tools/train.py` | Modified |
+| `turbo_physai/optimizations/models/kairos32/dit_ops.py` | `kairos/pipelines/diffsynth/_impl/models/aceworld_dit_3_1_pre.py` (`rope_apply`, `rope_apply_for3d`); `kairos/pipelines/diffsynth/_impl/models/multi_dit_wrapper.py` (`real_dit_block_forward_get_qkv`) | Modified |
+| `turbo_physai/optimizations/models/kairos32/qwen_encoder.py` | `kairos/pipelines/diffsynth/_impl/models/wan_video_text_encoder_qwen3_5.py` (`Qwen3_5_TextEncoder._get_qwen_prompt_embeds`) | Modified |
+| `turbo_physai/optimizations/models/kairos32/scheduler_cache.py` | `kairos/pipelines/diffsynth/_impl/schedulers/flow_match.py` (`FlowMatchScheduler.add_noise`, `FlowMatchScheduler.training_weight`) | Modified |
+| `turbo_physai/optimizations/models/kairos32/selective_grad_ckpt.py` | `kairos/pipelines/diffsynth/_impl/models/multi_dit_wrapper.py` (`mot_dit_blocks_forward`) | Modified |
+| `turbo_physai/optimizations/models/kairos32/vae_embedder.py` | `kairos/pipelines/diffsynth/_impl/pipelines/aceworld_video_3_1_pre_wam.py` (`WanVideoUnit_ImageEmbedderFused.process`) | Modified |
+
+The Group catalog, compatibility wrappers (`apex_compat.py`, `fla_autotune.py`), synchronization/GC guard wrappers (`sync_and_cache.py`), ZeRO bucket wrapper (`zero1_fast_ops.py`), and HCU example config (`libero_hcu.py`) are TurboPhysAI integration code.
+
 ## Provenance policy for future additions
 
 Before public release, every newly introduced third-party or mixed-source file must be resolved to an upstream path and 40-character commit and added here.
