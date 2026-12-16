@@ -9,7 +9,6 @@ environment:
     MIOPEN_FIND_MODE: "1"
     PYTORCH_MIOPEN_SUGGEST_NHWC: "1"
     ALPAMAYO2_GRAPH_CACHE_DIR: "/tmp/alpamayo2-compile/stage1/schedules"
-    TORCHINDUCTOR_FX_GRAPH_CACHE: "1"
     TORCHINDUCTOR_CACHE_DIR: "/tmp/alpamayo2-compile/inductor/default"
     TRITON_CACHE_DIR: "/tmp/alpamayo2-compile/triton/default"
   unset: []
