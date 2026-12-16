@@ -106,7 +106,7 @@ cd /workspace/alpamayo-recipes
 
 ## 5. 单节点八卡 Stage 1 训练
 
-Stage 1 默认在容器内的 `/tmp/alpamayo2-compile/` 复用编译缓存。DeepCompile 按区域分别保存前向和反向调度，只有各 rank 均命中且调度一致时才复用。修改某个区域后，其他区域仍可复用匹配的缓存。日志中的 `Stage1 schedule` 记录调度命中情况，Inductor 和 Triton 独立判断编译产物能否复用。
+Stage 1 默认在容器内的 `/tmp/alpamayo2-compile/` 复用编译缓存。调度缓存由 `alpamayo2.compile_cache` 单独控制，依赖 `alpamayo2.zero3_module_compile`。关闭调度缓存后，四区域编译仍按原流程执行。DeepCompile 按区域分别保存前向和反向调度，只有各 rank 均命中且调度一致时才复用。修改某个区域后，其他区域仍可复用匹配的缓存。日志中的 `Stage1 schedule` 记录调度命中情况，Inductor 和 Triton 独立判断编译产物能否复用。
 
 Stage 1 默认启用 `alpamayo2.reduce_recompute`，保留语言模型最后 32 层的前向激活，减少反向重计算；视觉层和前 32 层语言层继续使用 checkpoint，全部训练参数保持可更新。此项用更高显存占用换取吞吐，可独立关闭，并通过 `retain_last_text_layers` 调整保留层数。
 

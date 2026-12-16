@@ -46,11 +46,6 @@ CPU_ADAM_COMPAT = group(
 ZERO3_MODULE_COMPILE = group(
     "alpamayo2.zero3_module_compile",
     wrap(
-        target="deepspeed.compile.backend.run_opt_passes",
-        replacement="turbo_physai.optimizations.models.alpamayo2.stage1.compile_cache.pass_wrapper",
-        runtime_condition="turbo_physai.optimizations.models.alpamayo2.stage1.compile_cache.pass_condition",
-    ),
-    wrap(
         target="deepspeed.runtime.zero.stage3.DeepSpeedZeroOptimizer_Stage3._setup_for_real_optimizer",
         replacement="turbo_physai.optimizations.models.alpamayo2.stage1.compile_main.offload_setup_wrapper",
         runtime_condition="turbo_physai.optimizations.models.alpamayo2.stage1.compile_main.cpu_offload_condition",
@@ -162,6 +157,27 @@ ZERO3_MODULE_COMPILE = group(
         runtime_condition="turbo_physai.optimizations.models.alpamayo2.stage1.compile_prepare.compiled_module_condition",
     ),
     depends_on=("alpamayo2.flash_attention",),
+)
+
+
+COMPILE_CACHE = group(
+    "alpamayo2.compile_cache",
+    wrap(
+        target="deepspeed.runtime.engine.DeepSpeedEngine.register_compile_pass",
+        replacement="turbo_physai.optimizations.models.alpamayo2.stage1.compile_cache.registration_wrapper",
+        runtime_condition="turbo_physai.optimizations.models.alpamayo2.stage1.compile_cache.registration_condition",
+    ),
+    wrap(
+        target="deepspeed.compile.backend.run_opt_passes",
+        replacement="turbo_physai.optimizations.models.alpamayo2.stage1.compile_cache.pass_wrapper",
+        runtime_condition="turbo_physai.optimizations.models.alpamayo2.stage1.compile_cache.pass_condition",
+    ),
+    wrap(
+        target="deepspeed.compile.passes.zero3_compile.add_z3_gather_release",
+        replacement="turbo_physai.optimizations.models.alpamayo2.stage1.compile_cache.gather_wrapper",
+        runtime_condition="turbo_physai.optimizations.models.alpamayo2.stage1.compile_cache.gather_condition",
+    ),
+    depends_on=("alpamayo2.zero3_module_compile",),
 )
 
 

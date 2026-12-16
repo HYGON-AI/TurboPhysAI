@@ -9,18 +9,56 @@ import os
 from functools import lru_cache, wraps
 from pathlib import Path
 from tempfile import NamedTemporaryFile
-
-from .compile_main import CompileState, disabled
+from weakref import WeakKeyDictionary
 
 ROOT = "ALPAMAYO2_GRAPH_CACHE_DIR"
+
+
+# DeepSpeed owns the registered callable. Do not retain the engine or its model.
+_settings = WeakKeyDictionary()
+
+
+def registration_condition(self, pass_name, pass_fn, contract=None):
+    return pass_name == "alpamayo2_stage1_z3" and bool(os.getenv(ROOT))
+
+
+def registration_wrapper(original, options):
+    @wraps(original)
+    def wrapped(self, pass_name, pass_fn, contract=None):
+        result = original(self, pass_name, pass_fn, contract)
+        _settings[pass_fn] = (str(self.zero_offload_optimizer()), str(self.communication_data_type))
+        return result
+    return wrapped
 
 
 def pass_condition(*args, **kwargs):
     from deepspeed.compile.passes.prefetch import schedule_prefetch
     passes = kwargs.get("opt_passes")
-    return (not disabled() and bool(os.getenv(ROOT)) and bool(passes) and len(passes) == 2
-            and getattr(passes[0], "__func__", None) is CompileState.zero3_pass
-            and passes[1] is schedule_prefetch)
+    return (bool(os.getenv(ROOT)) and bool(passes) and len(passes) == 2
+            and passes[1] is schedule_prefetch and passes[0] in _settings)
+
+
+class _Profiles(dict):
+    """Call-local bridge between the original pass ID and the native executor ID."""
+
+    def __init__(self, key, profile, replay):
+        super().__init__({key: profile})
+        self.key = key
+        self.replay = replay
+
+
+def gather_condition(gm, graph_id, graph_order, profiling_results, *args, **kwargs):
+    return isinstance(profiling_results, _Profiles)
+
+
+def gather_wrapper(original, options):
+    @wraps(original)
+    def wrapped(gm, graph_id, graph_order, profiling_results, *args, **kwargs):
+        # The enclosing Stage 1 pass audits both restored and freshly scheduled graphs.
+        if profiling_results.replay:
+            return gm
+        return original(gm, profiling_results.key, graph_order, profiling_results, *args, **kwargs)
+    return wrapped
 
 
 def _digest(data):
@@ -136,23 +174,23 @@ def pass_wrapper(original, options):
         import torch
         import torch.distributed as dist
         from deepspeed.compile.passes import zero3_compile as z3
-        state = kw["opt_passes"][0].__self__
+        first, prefetch = kw["opt_passes"]
         gid, gm, bwd = kw["graph_id"], kw["gm"], kw["bwd"]
         profile, manager = kw["profiling_results"][gid], kw["param_manager"][gid]
         group = kw.get("process_group")
         rank = dist.get_rank(group) if dist.is_initialized() else 0
         world = dist.get_world_size(group) if dist.is_initialized() else 1
-        region = state.graph_labels[gid][0]
+        config = _settings[first]
         phase = "bwd" if bwd else "fwd"
         release = bwd and z3.should_release_reduce_buckets(kw["graph_order"], gid)
         indices = profile.param_indices
-        # Keep DS's bookkeeping keyed by object identity. Only native ops use this ID.
+        # Parameter bindings identify a region without knowing the model's module names.
+        # Count only matching frames so changes in other regions do not shift this ID.
+        region = _digest(indices)[:16]
         if not bwd:
-            slot = sum(label[0] == region for label in state.graph_labels.values())
+            slot = sum(p.param_indices == indices for p in kw["profiling_results"].values())
             profile.turbo_id = (1 << 62) | int(_digest([region, slot, indices])[:15], 16)
         key = profile.turbo_id
-        engine = state.engine
-        config = [str(engine.zero_offload_optimizer()), str(engine.communication_data_type)]
         inputs = kw["create_inputs_fn"]()
         device = next((v.device for v in inputs if isinstance(v, torch.Tensor) and v.is_cuda),
                       torch.device("cpu"))
@@ -179,20 +217,27 @@ def pass_wrapper(original, options):
         hit = _agree(token, group, device)
         if rank == 0:
             print(f"Stage1 schedule {region}/{phase} {'HIT' if hit else 'MISS'}", flush=True)
+        profiles = _Profiles(key, profile, hit)
+        managers = {key: manager}
+        order = [(key if g == gid else g, need) for g, need in kw["graph_order"]]
+
+        def audited_pass(gm, native_id, *args):
+            # Preserve the ID under which the original pass tracks gradient coverage.
+            return first(gm, gid, *args)
+
         if hit:
             if not bwd:
                 z3.get_deepcompile_handle().register_graph_z3(key, [v[1] for v in indices])
             gm.graph = graph
+            first(gm, gid, order, profiles, kw["create_inputs_fn"], kw["mem_budget"], managers, bwd)
             gm.recompile()
             setattr(profile, phase + "_graph", graph)
             setattr(profile, phase + "_mem_complete", False)
-        else:
-            kw.update(graph_id=key, profiling_results={key: profile}, param_manager={key: manager},
-                      graph_order=[(key if g == gid else g, need) for g, need in kw["graph_order"]],
-                      opt_passes=[z3.add_z3_gather_release, kw["opt_passes"][1]])
-            original(**kw)
-        state.audit_graph(gid, gm.graph, bwd)
-        if not hit and getattr(profile, phase + "_mem_complete") and not z3.is_profile_incomplete(gm.graph):
+            return
+        kw.update(graph_id=key, profiling_results=profiles, param_manager=managers,
+                  graph_order=order, opt_passes=[audited_pass, prefetch])
+        original(**kw)
+        if getattr(profile, phase + "_mem_complete") and not z3.is_profile_incomplete(gm.graph):
             mem = getattr(profile, phase + "_mem")
             if mem:
                 peak = max(m[3] for m in mem)

@@ -29,6 +29,8 @@ optimization_groups:
   enabled: true
   options:
     dynamic: true
+- id: alpamayo2.compile_cache
+  enabled: true
 - id: alpamayo2.loss_only_lm_head
   enabled: true
 - id: alpamayo2.reduce_recompute

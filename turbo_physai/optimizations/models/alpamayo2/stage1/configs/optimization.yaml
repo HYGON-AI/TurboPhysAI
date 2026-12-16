@@ -65,8 +65,6 @@ optimization_groups:
     dynamic: true
   trust:
     source_hashes:
-      deepspeed.compile.backend.run_opt_passes:
-      - source-v1:e93fd96c5e81b0da22a7d714c0da7344b07d1e65628c1ee93cfce08cca1fa148
       deepspeed.runtime.zero.stage3.DeepSpeedZeroOptimizer_Stage3._setup_for_real_optimizer:
       - source-v1:501df2275cc2960cc64dcdf85ac1fc80126e536e04ccac771560f9ffc5ce224d
       deepspeed.runtime.zero.stage3.DeepSpeedZeroOptimizer_Stage3._get_norm_groups:
@@ -114,8 +112,6 @@ optimization_groups:
       transformers.models.qwen3_vl.modeling_qwen3_vl.Qwen3VLTextModel._deepstack_process:
       - source-v1:5ddf273c61e5c85319a7f372a50f021ff103f43207ddcb18d85a5987e33be433
     ast_hashes:
-      deepspeed.compile.backend.run_opt_passes:
-      - ast-v1:bb26d3a0504c3c463d0633a31f821d96a5c9f95ec98318f5255c973bfdbddb99
       deepspeed.runtime.zero.stage3.DeepSpeedZeroOptimizer_Stage3._setup_for_real_optimizer:
       - ast-v1:063a0a6db86580ccd1c5784a3952c43f56d46a9c8aeb4238457b3429d75a3157
       deepspeed.runtime.zero.stage3.DeepSpeedZeroOptimizer_Stage3._get_norm_groups:
@@ -162,6 +158,25 @@ optimization_groups:
       - ast-v1:07fc2c98c4d70c8ba518887e5d6a3690be56e6da7976457dd4c6b2b372f30b68
       transformers.models.qwen3_vl.modeling_qwen3_vl.Qwen3VLTextModel._deepstack_process:
       - ast-v1:3a76f7abce0bdd8a08f15919959953b13a37c5a3df6f0484c6d4bf463c156772
+  accuracy_only: false
+- id: alpamayo2.compile_cache
+  enabled: true
+  options: {}
+  trust:
+    source_hashes:
+      deepspeed.runtime.engine.DeepSpeedEngine.register_compile_pass:
+      - source-v1:9ab17c5205890b3147ea2082894563b9be72a45ca5406fd537aae741e473578a
+      deepspeed.compile.backend.run_opt_passes:
+      - source-v1:e93fd96c5e81b0da22a7d714c0da7344b07d1e65628c1ee93cfce08cca1fa148
+      deepspeed.compile.passes.zero3_compile.add_z3_gather_release:
+      - source-v1:1b58c9e738f726a45e9622ef374d153bd94000c3a8d0f2794227f97ffa22180d
+    ast_hashes:
+      deepspeed.runtime.engine.DeepSpeedEngine.register_compile_pass:
+      - ast-v1:a7609bcdae5c2abfc953d3df70508b78105280c90c6ff8cf0b11bcc9a0129a06
+      deepspeed.compile.backend.run_opt_passes:
+      - ast-v1:bb26d3a0504c3c463d0633a31f821d96a5c9f95ec98318f5255c973bfdbddb99
+      deepspeed.compile.passes.zero3_compile.add_z3_gather_release:
+      - ast-v1:b9eb47763f70684eb91a01add2c9f59d29d10ccb01ba24df5699db0ba2af898d
   accuracy_only: false
 - id: alpamayo2.loss_only_lm_head
   enabled: true

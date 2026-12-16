@@ -154,16 +154,13 @@ class CompileState:
         from deepspeed.compile.passes.zero3_compile import add_z3_gather_release
         result = add_z3_gather_release(gm, graph_id, graph_order, profiling_results,
                                       create_inputs_fn, mem_budget, param_manager, bwd)
-        self.audit_graph(graph_id, (gm if result is None else result).graph, bwd)
-        return result
-
-    def audit_graph(self, graph_id, graph, bwd):
         name, params, _, reduced = self.graph_labels[graph_id]
-        nodes = graph.nodes
+        nodes = (gm if result is None else result).graph.nodes
         if bwd:
             reduced.update(int(n.args[-1]) for n in nodes if str(n.target).startswith("dc.reduce_grad"))
         elif params and not any(str(n.target).startswith("dc.allgather_param") for n in nodes):
             raise RuntimeError(f"{name} has no native parameter gather")
+        return result
 
     def check_before_step(self):
         regions = set()
