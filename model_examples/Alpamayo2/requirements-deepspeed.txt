@@ -1,0 +1,4 @@
+# The HCU DeepCompile integration requires the DTK 26.10 build for PyTorch 2.13.
+--index-url https://pypi.sourcefind.cn/nightly/dtk2610/+simple/
+--only-binary :all:
+deepspeed==0.19.7+dtk2610.torch2130.2611241241.g0b8d6a

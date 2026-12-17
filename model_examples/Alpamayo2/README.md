@@ -31,22 +31,16 @@ git -C /workspace/alpamayo2 checkout --detach 9596749e33552468f3ae70da8c237bdd04
 
 ### 3.3 安装训练依赖
 
-基础镜像提供 Python 3.12、DTK 26.10 和海光 PyTorch 2.13。直接使用容器内的 `/usr/local/bin/python3` 安装依赖；不要直接执行可能安装 CUDA 版 PyTorch 的官方 `uv sync`。安装会改变当前容器中该 Python 环境的包，不会修改基础镜像。
+本示例使用的 DTK 26.10 镜像已预装海光 PyTorch 2.13、FlashAttention 和 AITER。使用 [requirements.txt](requirements.txt) 安装额外依赖，再通过 [requirements-deepspeed.txt](requirements-deepspeed.txt) 单独安装支持 DeepCompile 的海光版 DeepSpeed。请勿运行 `uv sync`，以免替换镜像中的海光 PyTorch。
+
+以下命令假设两个依赖文件位于 `/workspace/TurboPhysAI/model_examples/Alpamayo2`。若仅安装了 TurboPhysAI wheel，请将两个文件下载到同一目录，并将 `DEPS_DIR` 指向该目录。
 
 ```bash
 cd /workspace
-/usr/local/bin/python3 -m pip install \
-  huggingface_hub==0.36.0 transformers==4.57.1 accelerate==1.14.0 \
-  av==18.0.0 hydra-core==1.3.4 hydra-colorlog==1.2.0 \
-  mediapy==1.2.7 physical-ai-av==0.2.2 torchmetrics==1.8.2 \
-  opencv-python==5.0.0.93 rich==15.0.0 wandb==0.28.1 pytest==8.4.2 \
-  ninja wheel 'setuptools<81'
-
 source /opt/dtk/env.sh
-/usr/local/bin/python3 -m pip install --no-deps hjson msgpack py-cpuinfo
-/usr/local/bin/python3 -m pip install --no-deps --only-binary=:all: \
-  --index-url https://pypi.sourcefind.cn/nightly/dtk2610/+simple/ \
-  'deepspeed==0.19.7+dtk2610.torch2130.2611241241.g0b8d6a'
+DEPS_DIR=/workspace/TurboPhysAI/model_examples/Alpamayo2
+/usr/local/bin/python3 -m pip install -r "$DEPS_DIR/requirements.txt"
+/usr/local/bin/python3 -m pip install --no-deps -r "$DEPS_DIR/requirements-deepspeed.txt"
 
 /usr/local/bin/python3 -m pip install --no-deps -e /workspace/alpamayo2 \
   -e /workspace/alpamayo-recipes/src \
@@ -124,7 +118,7 @@ cd /workspace/alpamayo-recipes
 | `trainer.deepspeed`（开启 CPU offload，默认） | `configs/deepspeed/zero3_optimizer_offload.json` | 将优化器状态与更新卸载到 CPU；四区域 compile 下使用 `ratio=1` |
 | `trainer.deepspeed`（关闭 CPU offload） | `configs/deepspeed/zero3.json` | 优化器状态与更新保留在 HCU |
 
-在小显存设备上运行时，请启用 CPU offload，并禁用 `alpamayo2.reduce_recompute` 优化组。
+在小显存设备上运行时，请保持 CPU offload 开启，并在下方命令的 `--log-report` 前加上 `--disable-group alpamayo2.reduce_recompute`，恢复完整重计算。
 
 ```bash
 export MODEL_DIR=/workspace/alpamayo2-super
@@ -191,10 +185,11 @@ TURBO_CONFIG_DIR="$(/usr/local/bin/python3 -c 'from pathlib import Path; import 
 | `GRADIENT_ACCUMULATION_STEPS` | `1` | 梯度累积次数 |
 | `MAX_STEPS` | `100000` | 目标总步数，包含续训前已完成的步数 |
 | `LOGGING_STEPS` | `1` | 日志记录间隔，单位为优化器更新步 |
-| `SAVE_STRATEGY` | `no` | `steps` 按步保存 checkpoint；`no` 不保存 |
+| `SAVE_STRATEGY` | `steps` | `steps` 按步保存 checkpoint；`no` 不保存 |
 | `SAVE_STEPS` | `500` | checkpoint 保存间隔；`SAVE_STRATEGY=steps` 时生效 |
 | `RESUME_CHECKPOINT` | `null` | 从头训练；续训时填写完整 checkpoint 目录的绝对路径 |
-| `data.*.chunk_ids` | `0-1` | 数据分块范围，左闭右开；训练集和验证集可分别修改 |
+| `data.train_dataset.chunk_ids` | `0-99` | 训练集使用 chunk 0–98 |
+| `data.val_dataset.chunk_ids` | `99-100` | 验证集使用 chunk 99 |
 | `trainer.deepspeed` | `configs/deepspeed/zero3.json` | ZeRO-3 配置 |
 
 ```bash
@@ -205,7 +200,7 @@ NUM_WORKERS=4
 GRADIENT_ACCUMULATION_STEPS=1
 MAX_STEPS=100000
 LOGGING_STEPS=1
-SAVE_STRATEGY=no
+SAVE_STRATEGY=steps
 SAVE_STEPS=500
 RESUME_CHECKPOINT=null
 
@@ -239,9 +234,9 @@ TURBO_CONFIG_DIR="$(/usr/local/bin/python3 -c 'from pathlib import Path; import 
     model.pretrained_model_name_or_path="$MODEL_DIR" \
     model.stage1_vlm_checkpoint_path="$STAGE1_VLM_CHECKPOINT" \
     data.train_dataset.local_dir="$PAI_DIR" \
-    data.train_dataset.chunk_ids="0-1" \
+    data.train_dataset.chunk_ids="0-99" \
     data.val_dataset.local_dir="$PAI_DIR" \
-    data.val_dataset.chunk_ids="0-1" \
+    data.val_dataset.chunk_ids="99-100" \
     trainer.deepspeed=configs/deepspeed/zero3.json \
     trainer.dataloader_num_workers="$NUM_WORKERS" \
     trainer.dataloader_pin_memory=false \
