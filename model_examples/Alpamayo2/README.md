@@ -116,7 +116,7 @@ Stage 1 的 `alpamayo2.zero3_module_compile` 默认设置 `segment_padding: true
 
 Stage 1 默认启用后缀 LM head 优化。Transformer 仍处理完整上下文，词表投影仅计算首个受监督 token 的前一位置到序列末尾，保留原有两项加权交叉熵损失。此优化用于训练，返回值不包含完整 logits，可通过配置中的 `alpamayo2.loss_only_lm_head` 开关控制。
 
-Stage 1 默认启用 `alpamayo2.gemm_layout`，依赖 `alpamayo2.zero3_module_compile`。它在 ZeRO-3 调度前匹配特定形状和步幅的 BF16 矩阵乘法，对下投影、K/V 投影及后缀 LM head 权重梯度选择连续的输入布局。可通过 `--disable-group alpamayo2.gemm_layout` 单独关闭。
+Stage 1 默认启用 `alpamayo2.gemm_layout`，依赖 `alpamayo2.zero3_module_compile`。仅当每卡实际 micro batch size 为 1 时，对匹配形状和步幅的 BF16 下投影、K/V 投影及后缀 LM head 权重梯度选择连续布局。可通过 `--disable-group alpamayo2.gemm_layout` 单独关闭。
 
 Stage 1 默认启用 `alpamayo2.fused_rope`。文本注意力沿用 Qwen3-VL 的多模态位置编码表，调用 AITER 的 `rope_cached_2c_fwd` 和 `rope_cached_2c_bwd` 同时旋转 Q、K。验证环境使用海光 AITER `0.1.8+dtk2610.torch2130.2611032033.ga1a2bc`。融合计算的 BF16 舍入可能与原实现略有差异，可通过 `--disable-group alpamayo2.fused_rope` 关闭。
 
@@ -124,7 +124,7 @@ Stage 1 默认启用 `alpamayo2.fused_rope`。文本注意力沿用 Qwen3-VL 的
 
 | Group ID | 作用与适用范围 |
 | --- | --- |
-| `alpamayo2.kv_pacing` | 在文本 K/V 投影处用设备事件限制预先提交的计算，减少 ZeRO-3 参数等待释放时占用的显存。依赖 `alpamayo2.gemm_layout`。 |
+| `alpamayo2.kv_pacing` | 在文本 K/V 投影处用设备事件限制预先提交的计算，减少 ZeRO-3 参数等待释放时占用的显存。依赖 `alpamayo2.zero3_module_compile`，可独立于 `gemm_layout` 使用，支持每卡多条样本。 |
 
 在 96 GiB HCU 上使用 `configs/deepspeed/zero3.json` 关闭 CPU offload 时，添加 `--disable-group alpamayo2.reduce_recompute` 保留完整重计算。
 

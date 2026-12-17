@@ -5,48 +5,77 @@
 
 """Declared DeepCompile compatibility targets; no hidden global replacements."""
 from functools import wraps
-from importlib import import_module
+from weakref import WeakSet
 
-_ACTIVE = False
+from deepspeed.compile import patch_fake_tensor as ds
 
-def fake_tensor_condition(*args, **kwargs):
-    from .compile_main import disabled
-    return _ACTIVE and not disabled()
+from .compile_main import enabled_only
 
-def activate_fake_compat_wrapper(original, options):
-    from .compile_main import disabled
-    if disabled():
-        return original
+# Keep the compatibility hooks active only while DeepSpeed owns the Dynamo config.
+_active_configs = WeakSet()
 
+
+def active():
+    return bool(_active_configs)
+
+
+@enabled_only
+def static_parameter_policy_wrapper(original, options):
+    @wraps(original)
+    def wrapped(compile_kwargs):
+        import torch
+
+        release = original(compile_kwargs)
+        if release is None:
+            raise RuntimeError("DeepCompile did not acquire the ZeRO-3 Dynamo configuration")
+        torch._dynamo.config.force_parameter_static_shapes = True
+        torch._dynamo.config.force_nn_module_property_static_shapes = True
+        _active_configs.add(release)
+
+        def restore():
+            _active_configs.discard(release)
+            release()
+
+        return restore
+    return wrapped
+
+
+@enabled_only
+def skip_native_patch_wrapper(original, options):
     @wraps(original)
     def wrapped():
-        global _ACTIVE
-        _ACTIVE = True
-        # Torch targets are installed and restored by the Engine, not here.
+        # Turbo installs the three Torch targets. Do not let DeepSpeed patch them twice.
+        return None
     return wrapped
+
+
+def fake_tensor_condition(e, *args, **kwargs):
+    return active() and hasattr(e, "ds_id")
+
+
+def fake_from_tensor_condition(self, tensor, *args, **kwargs):
+    return fake_tensor_condition(tensor)
 
 
 def fake_record_wrapper(original, options):
     @wraps(original)
-    def wrapped(t, *args, **kwargs):
+    def wrapped(e, tx, *, source, **kwargs):
         import torch
-        ds = import_module('deepspeed.compile.patch_fake_tensor')
-        dummy = ds.wrap_if_ds_param(t)
-        result = original(dummy, *args, **kwargs)
+
+        dummy = ds.wrap_if_ds_param(e)
+        result = original(dummy, tx, source=source, **kwargs)
         if tracing := torch._guards.TracingContext.try_get():
-            tracing.tensor_to_context[t] = tracing.tensor_to_context.pop(dummy)
-        source = kwargs.get('source')
-        if source is not None and hasattr(t, 'ds_id'):
-            tx = kwargs.get('tx') if 'tx' in kwargs else args[0]
-            size, stride = ds._get_guard_sizes_strides(t)
-            tx.output.input_source_to_sizes_strides[source] = {'size':size, 'stride':stride}
+            tracing.tensor_to_context[e] = tracing.tensor_to_context.pop(dummy)
+        if source is not None:
+            size, stride = ds._get_guard_sizes_strides(e)
+            tx.output.input_source_to_sizes_strides[source] = {"size": size, "stride": stride}
         return result
     return wrapped
 
+
 def tensor_match_condition(self, guard, value=None):
-    if not fake_tensor_condition():
+    if not active():
         return False
-    ds = import_module('deepspeed.compile.patch_fake_tensor')
     param = ds._resolve_zero3_guarded_value(self, guard, value)
     return hasattr(param, 'ds_id') and hasattr(param, 'ds_shape')
 
@@ -54,11 +83,12 @@ def tensor_match_condition(self, guard, value=None):
 def tensor_match_wrapper(original, options):
     @wraps(original)
     def wrapped(self, guard, value=None):
-        ds = import_module('deepspeed.compile.patch_fake_tensor')
         param = ds._resolve_zero3_guarded_value(self, guard, value)
         expected = ds._zero3_parameter_guard_metadata(param)
+
         def matches(p):
             return ds._matches_zero3_parameter_metadata(p, expected)
+
         code = f'DeepCompile ZeRO-3 semantic parameter ds_id={expected[-2]} shape={expected[-1]}'
         manager = self.get_guard_manager(guard)
         verbose = ds.get_verbose_code_parts(code, guard)
@@ -68,28 +98,26 @@ def tensor_match_wrapper(original, options):
 
 def fake_from_tensor_wrapper(original, options):
     @wraps(original)
-    def wrapped(self, t, *args, **kwargs):
-        ds = import_module('deepspeed.compile.patch_fake_tensor')
+    def wrapped(self, tensor, *args, **kwargs):
         with ds.unset_fake_temporarily():
-            return original(self,ds.wrap_if_ds_param(t),*args,**kwargs)
+            return original(self, ds.wrap_if_ds_param(tensor), *args, **kwargs)
     return wrapped
 
-def node_requirements_wrapper(original, options):
-    from .compile_main import disabled
-    if disabled():
-        return original
 
+@enabled_only
+def node_requirements_wrapper(original, options):
     @wraps(original)
     def wrapped(target_node, scheduled):
         seen, ordered = set(scheduled), []
-        def visit(node):
-            if node in seen:
-                return
-            seen.add(node)
-            # FX tracks inputs from both positional and keyword arguments.
-            for parent in node.all_input_nodes:
-                visit(parent)
-            ordered.append(node)
-        visit(target_node)
+        # Iterative postorder preserves FX's positional and keyword dependency order.
+        stack = [(target_node, False)]
+        while stack:
+            node, expanded = stack.pop()
+            if expanded:
+                ordered.append(node)
+            elif node not in seen:
+                seen.add(node)
+                stack.append((node, True))
+                stack.extend((parent, False) for parent in reversed(node.all_input_nodes))
         return ordered
     return wrapped

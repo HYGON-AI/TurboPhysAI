@@ -5,10 +5,24 @@
 
 """Stage 1 vision region and Qwen text forward with explicit FA2 and DeepStack indices."""
 
-from functools import wraps
+from functools import lru_cache, wraps
+from threading import local
 from typing import NamedTuple
 
 import torch
+
+
+_region = local()
+
+
+def _run_region(model, *args, **kwargs):
+    # This scope is outside torch.compile. Missing metadata must not select ordinary FA2.
+    previous = getattr(_region, "active", False)
+    _region.active = True
+    try:
+        return model._alpamayo_compiled_region(model, *args, **kwargs)
+    finally:
+        _region.active = previous
 
 
 class AttentionMetadata(NamedTuple):
@@ -27,11 +41,9 @@ class VisionMetadata(NamedTuple):
     attention: AttentionMetadata
 
 
-def prepare_vision_metadata(model, grid_thw, device, dtype):
-    """Prepare only non-trainable geometry, with upstream interpolation rounding."""
-    grids = grid_thw.detach().to(device="cpu", dtype=torch.long).tolist()
-    merge = model.spatial_merge_size
-    side = model.num_grid_per_side
+@lru_cache(maxsize=1)
+def _vision_geometry(grids, merge, side, dtype, device):
+    """Keep only the last grid's immutable geometry on the consuming device."""
     indices = [[] for _ in range(4)]
     weights = [[] for _ in range(4)]
     orders, coords, lengths = [], [], []
@@ -41,7 +53,8 @@ def prepare_vision_metadata(model, grid_thw, device, dtype):
     for t, h, w in grids:
         if min(t, h, w) <= 0 or h % merge or w % merge:
             raise ValueError("vision grid must be positive and divisible by spatial_merge_size")
-        hi, wi = torch.linspace(0, side - 1, h), torch.linspace(0, side - 1, w)
+        hi = torch.linspace(0, side - 1, h, device="cpu")
+        wi = torch.linspace(0, side - 1, w, device="cpu")
         hf, wf = hi.int(), wi.int()
         hc, wc = (hf + 1).clip(max=side - 1), (wf + 1).clip(max=side - 1)
         dh, dw = hi - hf, wi - wf
@@ -50,25 +63,29 @@ def prepare_vision_metadata(model, grid_thw, device, dtype):
         for i, ((row, col), (a, b)) in enumerate(zip(corners, coeffs)):
             indices[i].extend((row[:, None] + col[None, :]).flatten().tolist())
             weights[i].extend((a[:, None] * b[None, :]).flatten().tolist())
-        order = (torch.arange(h * w) + offset).repeat(t)
+        order = (torch.arange(h * w, device="cpu") + offset).repeat(t)
         orders.append(order.view(t, h // merge, merge, w // merge, merge)
                       .permute(0, 1, 3, 2, 4).flatten())
-        rows = torch.arange(h).view(h // merge, merge)
-        cols = torch.arange(w).view(w // merge, merge)
+        rows = torch.arange(h, device="cpu").view(h // merge, merge)
+        cols = torch.arange(w, device="cpu").view(w // merge, merge)
         rr = rows[:, None, :, None].expand(h // merge, w // merge, merge, merge)
         cc = cols[None, :, None, :].expand(h // merge, w // merge, merge, merge)
         coords.append(torch.stack((rr.flatten(), cc.flatten()), -1).repeat(t, 1))
         lengths.extend([h * w] * t)
         offset += h * w
-    coords = torch.cat(coords).to(device)
+    cu = torch.tensor([0] + lengths, device="cpu", dtype=torch.int32).cumsum(0, dtype=torch.int32).to(device)
+    return (torch.tensor(indices, device=device, dtype=torch.long),
+            torch.tensor(weights, device=device, dtype=dtype),
+            torch.cat(orders).to(device), torch.cat(coords).to(device),
+            AttentionMetadata(None, cu, max(lengths), cu.clone()))
+
+
+def prepare_vision_metadata(model, grid_thw, device, dtype):
+    grids = tuple(map(tuple, grid_thw.detach().to(device="cpu", dtype=torch.long).tolist()))
+    indices, weights, order, coords, attention = _vision_geometry(
+        grids, model.spatial_merge_size, model.num_grid_per_side, dtype, device)
     freq = model.rotary_pos_emb(max(max(h, w) for _, h, w in grids))
-    rotary = freq[coords].flatten(1)
-    cu = torch.tensor([0] + lengths, device=device, dtype=torch.int32).cumsum(0, dtype=torch.int32)
-    return VisionMetadata(
-        torch.tensor(indices, dtype=torch.long, device=device),
-        torch.tensor(weights, dtype=dtype, device=device),
-        torch.cat(orders).to(device), rotary,
-        AttentionMetadata(None, cu, max(lengths), cu.clone()))
+    return VisionMetadata(indices, weights, order, freq[coords].flatten(1), attention)
 
 
 def vision_region(model, hidden_states, metadata, **kwargs):
@@ -93,8 +110,14 @@ def vision_region(model, hidden_states, metadata, **kwargs):
     return model.merger(hidden_states), deepstack
 
 
-def prepare_text_metadata(attention_mask, segment_padding=False):
+def prepare_text_metadata(attention_mask, segment_padding=False, inputs=None):
     """Prepare FA2 boundaries once for the Stage 1 left-padded batch."""
+    if attention_mask is None:
+        if inputs is None:
+            raise ValueError("Stage 1 requires input_ids or inputs_embeds when attention_mask is absent")
+        batch, width = inputs.shape[:2]
+        cu = torch.arange(batch + 1, device=inputs.device, dtype=torch.int32) * width
+        return AttentionMetadata(None, cu, width, cu.clone())
     lengths = attention_mask.sum(-1, dtype=torch.int32)
     if segment_padding:
         # Each row contributes a separate padding prefix and a causal text suffix.
@@ -142,7 +165,7 @@ def flash_import_wrapper(original, options):
 def flash_metadata_condition(*args, **kwargs):
     from .compile_main import disabled
 
-    return not disabled() and "_alpamayo_fa_metadata" in kwargs
+    return not disabled() and ("_alpamayo_fa_metadata" in kwargs or getattr(_region, "active", False))
 
 
 def flash_metadata_wrapper(original, options):
@@ -192,10 +215,9 @@ def parameter_condition(self, *args, **kwargs):
 def vision_forward_wrapper(original, options):
     @wraps(original)
     def wrapped(model, hidden_states, grid_thw, **kwargs):
-        region = model._alpamayo_compiled_region
         metadata = prepare_vision_metadata(model, grid_thw, hidden_states.device,
                                            model._alpamayo_region_dtype)
-        return region(model, hidden_states, metadata, **kwargs)
+        return _run_region(model, hidden_states, metadata, **kwargs)
     return wrapped
 
 
@@ -205,13 +227,19 @@ def text_forward_wrapper(original, options):
         raise ValueError("segment_padding must be a boolean")
 
     @wraps(original)
-    def wrapped(model, *args, attention_mask, visual_pos_masks=None, **kwargs):
+    def wrapped(model, input_ids=None, attention_mask=None, position_ids=None,
+                past_key_values=None, inputs_embeds=None, use_cache=None, cache_position=None,
+                visual_pos_masks=None, deepstack_visual_embeds=None, **kwargs):
         # FA2 handles padding through the explicit varlen metadata below.
-        meta = prepare_text_metadata(attention_mask, segment_padding)
+        inputs = inputs_embeds if inputs_embeds is not None else input_ids
+        meta = prepare_text_metadata(attention_mask, segment_padding, inputs)
         if visual_pos_masks is not None:
             visual_pos_masks = visual_pos_masks.flatten().nonzero().flatten()
-        return model._alpamayo_compiled_region(
-            model, *args, attention_mask=None, visual_pos_masks=visual_pos_masks,
+        return _run_region(
+            model, input_ids=input_ids, attention_mask=None, position_ids=position_ids,
+            past_key_values=past_key_values, inputs_embeds=inputs_embeds, use_cache=use_cache,
+            cache_position=cache_position, visual_pos_masks=visual_pos_masks,
+            deepstack_visual_embeds=deepstack_visual_embeds,
             _alpamayo_fa_metadata=meta, **kwargs)
     return wrapped
 

@@ -24,17 +24,21 @@ def enabled_only(factory):
 def reduction_codegen_condition(*args, **kwargs):
     import torch
     from torch._inductor.virtualized import V
+    from .compile_compat import active
 
-    return not disabled() and bool(torch.version.hip) and V.graph.get_current_device_or_throw().type == "cuda"
+    return active() and bool(torch.version.hip) and V.graph.get_current_device_or_throw().type == "cuda"
 
 
-@enabled_only
+_REDUCTION_LOOP = re.compile(
+    r"(?m)^([ \t]*for r(?:\d+_)?offset in tl\.range\([^\n]*,\s*num_stages\s*=\s*)2(\):)$"
+)
+
+
 def reduction_codegen_wrapper(original, options):
     @wraps(original)
     def wrapped(kernel, *args, **kwargs):
         source = original(kernel, *args, **kwargs)
-        return re.sub(r"(?m)^([ \t]*for \w+ in tl\.range\([^\n]*, num_stages = )2(\):)$",
-                      r"\g<1>1\2", source)
+        return _REDUCTION_LOOP.sub(r"\g<1>1\2", source)
     return wrapped
 
 
@@ -64,7 +68,6 @@ def cpu_offload_condition(*args, **kwargs):
     return not disabled() and optimizer.offload_optimizer
 
 
-@enabled_only
 def offload_setup_wrapper(original, options):
     @wraps(original)
     def wrapped(optimizer):
@@ -92,7 +95,6 @@ def offload_setup_wrapper(original, options):
     return wrapped
 
 
-@enabled_only
 def offload_norm_groups_wrapper(original, options):
     @wraps(original)
     def wrapped(optimizer):
@@ -101,7 +103,6 @@ def offload_norm_groups_wrapper(original, options):
     return wrapped
 
 
-@enabled_only
 def offload_prepare_sub_group_wrapper(original, options):
     @wraps(original)
     def wrapped(optimizer, sub_group_id, timer_names):
@@ -114,12 +115,26 @@ def offload_prepare_sub_group_wrapper(original, options):
     return wrapped
 
 
-@enabled_only
 def offload_unscale_clip_wrapper(original, options):
     @wraps(original)
     def wrapped(optimizer, sub_group_id, total_norm):
         return original(optimizer, sub_group_id, total_norm.cpu())
     return wrapped
+
+
+def _region_cache_tag(name):
+    from torch.compiler import config
+
+    if name not in ("qwen", "lm_head"):
+        return config.cache_key_tag
+    # AOTAutograd can load a graph before DeepSpeed runs its FX rewrites.
+    from deepspeed.compile import inductor
+
+    hooks = (inductor._patch_deepcompile_aot_kwargs,)
+    if name == "qwen":
+        hooks += (inductor.patch_compiler,)
+    rewrites = tuple(getattr(fn, "__turbo_physai_runtime_condition__", None) for fn in hooks)
+    return f"{config.cache_key_tag}|alpamayo2:{name}:{rewrites}"
 
 
 class CompileState:
@@ -129,6 +144,7 @@ class CompileState:
         self.expected = {p.ds_id for p in engine.module.parameters() if p.requires_grad}
         self.graph_labels = {}
         self.executed = set()
+        self.regions = {}
         self.coverage_checked = self.schedule_started = False
 
     def backend(self, name, native_backend):
@@ -138,8 +154,11 @@ class CompileState:
             params = {p.ds_id for p in inputs if hasattr(p, "ds_id") and p.requires_grad}
             blocks = sum("tag_activation_checkpoint" in str(n.target) for n in gm.graph.nodes)
             self.graph_labels[key] = name, params, blocks, set()
-            with torch._inductor.config.patch(emulate_precision_casts=True):
+            with (torch._inductor.config.patch(emulate_precision_casts=True),
+                  torch.compiler.config.patch(cache_key_tag=_region_cache_tag(name))):
                 compiled = native_backend(gm, inputs)
+            if self.coverage_checked:
+                return compiled
 
             @wraps(compiled)
             def run(*args, **kwargs):
@@ -203,19 +222,6 @@ def deepspeed_config_wrapper(original, options):
     return wrapped
 
 
-@enabled_only
-def static_parameter_policy_wrapper(original, options):
-    @wraps(original)
-    def wrapped(compile_kwargs):
-        release = original(compile_kwargs)
-        import torch
-        # Keep logical parameter shapes static; tensor inputs remain dynamic.
-        torch._dynamo.config.force_parameter_static_shapes = True
-        torch._dynamo.config.force_nn_module_property_static_shapes = True
-        return release
-    return wrapped
-
-
 def embedding_region(model, input):
     import torch
     return torch.nn.functional.embedding(input, model.weight, model.padding_idx, model.max_norm,
@@ -226,7 +232,7 @@ def embedding_region(model, input):
 def root_compile_wrapper(original, options):
     @wraps(original)
     def wrapped(model, *args, backend=None, **kwargs):
-        state = getattr(model, "_alpamayo_compile_state", None)
+        state = getattr(model, "_alpamayo_pending_compile", None)
         if state is None or not callable(backend) or not state.engine.is_deepcompile_active():
             raise RuntimeError("module regions must be initialized by native DeepCompile engine.compile()")
         import torch
@@ -247,39 +253,65 @@ def root_compile_wrapper(original, options):
                   if p.requires_grad and not (name == "qwen" and key.startswith("embed_tokens."))]
         if set(owners) != state.expected or len(owners) != len(state.expected):
             raise ValueError("each trainable parameter must have exactly one region")
-        dynamic = options.get("dynamic", True)
-        if not isinstance(dynamic, bool):
-            raise ValueError("module compile dynamic must be boolean")
-        for name, module, fn in regions:
-            compiled = torch.compile(fn, backend=state.backend(name, backend), fullgraph=True, dynamic=dynamic)
-            if name in ("encoder", "qwen"):
-                module._alpamayo_compiled_region = compiled
-                module._alpamayo_region_dtype = next(module.parameters()).dtype
-            else:
-                module._alpamayo_compiled_parameter_region = compiled
+        # Publish only after DeepSpeed has accepted all four regions.
+        state.regions = {
+            name: (module, torch.compile(fn, backend=state.backend(name, backend),
+                                         fullgraph=True, dynamic=kwargs["dynamic"]))
+            for name, module, fn in regions
+        }
     return wrapped
+
+
+def _prepare_engine(engine, dynamic):
+    from deepspeed.compile.passes.zero3_compile import CONTRACT
+
+    model = engine.module
+    existing = getattr(model, "_alpamayo_compile_state", None)
+    if existing is not None:
+        if existing.engine is engine and engine.is_deepcompile_active() and engine._deepcompile_native_initialized:
+            return
+        raise RuntimeError("Stage 1 model already belongs to a different or inactive DeepCompile engine")
+    validate_engine(engine)
+    state = CompileState(engine)
+    engine.register_compile_pass("alpamayo2_stage1_z3", state.zero3_pass, CONTRACT)
+    model._alpamayo_pending_compile = state
+    try:
+        engine.compile(backend="inductor", compile_kwargs={"fullgraph": True, "dynamic": dynamic},
+                       schedule=[(0, ["alpamayo2_stage1_z3", "prefetch"])])
+    finally:
+        del model._alpamayo_pending_compile
+    if not engine.is_deepcompile_active() or not getattr(engine, "_deepcompile_native_initialized", False):
+        raise RuntimeError("native DeepCompile initialization fell back to ordinary torch.compile")
+    if not state.regions:
+        raise RuntimeError("DeepCompile did not build the Stage 1 regions")
+    visual = model.vlm.model.visual
+    visual._alpamayo_region_dtype = next(visual.parameters()).dtype
+    for name, (module, compiled) in state.regions.items():
+        if name in ("encoder", "qwen"):
+            module._alpamayo_compiled_region = compiled
+        else:
+            module._alpamayo_compiled_parameter_region = compiled
+    state.regions.clear()
+    model._alpamayo_compile_state = state
 
 
 @enabled_only
 def accelerator_prepare_wrapper(original, options):
+    dynamic = options.get("dynamic", True)
+    if not isinstance(dynamic, bool):
+        raise ValueError("module compile dynamic must be boolean")
+
     @wraps(original)
     def wrapped(accelerator, *args, **kwargs):
         result = original(accelerator, *args, **kwargs)
         candidates = result if isinstance(result, (tuple, list)) else (result,)
-        for engine in candidates:
-            if not hasattr(engine, "zero_optimization_stage") or not hasattr(engine, "module"):
-                continue
-            if getattr(engine.module, "_alpamayo_compile_state", None) is not None:
-                continue
-            validate_engine(engine)
-            from deepspeed.compile.passes.zero3_compile import CONTRACT
-            state = CompileState(engine)
-            engine.module._alpamayo_compile_state = state
-            engine.register_compile_pass("alpamayo2_stage1_z3", state.zero3_pass, CONTRACT)
-            engine.compile(backend="inductor", compile_kwargs={"fullgraph": True, "dynamic": options.get("dynamic", True)},
-                schedule=[(0, ["alpamayo2_stage1_z3", "prefetch"])])
-            if not engine.is_deepcompile_active() or not getattr(engine, "_deepcompile_native_initialized", False):
-                raise RuntimeError("native DeepCompile initialization fell back to ordinary torch.compile")
+        engines = [obj for obj in candidates if hasattr(obj, "zero_optimization_stage") and hasattr(obj, "module")]
+        # Accelerate also prepares stand-alone dataloaders without an engine.
+        for obj in args:
+            if getattr(obj, "training_stage", None) == "vlm" and not any(e.module is obj for e in engines):
+                raise RuntimeError("Accelerate did not return a DeepSpeed engine for the Stage 1 model")
+        for engine in engines:
+            _prepare_engine(engine, dynamic)
         return result
     return wrapped
 
@@ -289,7 +321,6 @@ def engine_condition(*args, **kwargs):
     return not disabled() and hasattr(engine.module, "_alpamayo_compile_state")
 
 
-@enabled_only
 def engine_forward_wrapper(original, options):
     @wraps(original)
     def wrapped(engine, *args, **kwargs):
@@ -304,7 +335,6 @@ def engine_forward_wrapper(original, options):
     return wrapped
 
 
-@enabled_only
 def engine_step_wrapper(original, options):
     @wraps(original)
     def wrapped(engine, *args, **kwargs):

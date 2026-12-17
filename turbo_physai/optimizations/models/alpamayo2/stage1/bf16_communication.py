@@ -6,6 +6,11 @@
 from functools import wraps
 
 
+def use_bf16_communication(self, mixed_precision):
+    # Accelerate supplies its ROCm default inside set_mixed_precision.
+    return mixed_precision == "bf16" and "communication_data_type" not in self.deepspeed_config
+
+
 def bf16_communication_wrapper(original, options):
     @wraps(original)
     def wrapped(self, mixed_precision):

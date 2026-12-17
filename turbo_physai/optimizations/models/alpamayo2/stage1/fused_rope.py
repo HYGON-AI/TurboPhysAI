@@ -40,10 +40,21 @@ torch.library.register_autograd(
 )
 
 
+def supports_rope(q, k, cos, sin, position_ids=None, unsqueeze_dim=1):
+    # AITER consumes one full-width frequency row per token, with no table gradients.
+    return (
+        unsqueeze_dim == 1 and torch.version.hip is not None and q.is_cuda
+        and q.ndim == k.ndim == 4 and q.shape[0] == k.shape[0] and q.shape[2:] == k.shape[2:]
+        and q.device == k.device == cos.device == sin.device
+        and q.dtype == k.dtype == cos.dtype == sin.dtype
+        and q.dtype in (torch.float16, torch.bfloat16)
+        and cos.shape == sin.shape == (q.shape[0], q.shape[2], q.shape[3])
+        and not cos.requires_grad and not sin.requires_grad
+    )
+
+
 def apply_rotary_pos_emb(q, k, cos, sin, position_ids=None, unsqueeze_dim=1):
     """Flatten batch and sequence together so each sample keeps its own MRoPE table."""
-    if unsqueeze_dim != 1:
-        raise ValueError("Stage 1 AITER RoPE expects Q and K in [batch, heads, sequence, dim] order")
     batch, _, length, dim = q.shape
     tokens = batch * length
     q_out, k_out = torch.ops.turbo_physai.alpamayo2_qk_rope.default(

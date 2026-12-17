@@ -1,7 +1,7 @@
 # Copyright 2026 Hygon Information Technology Co., Ltd.
 # SPDX-License-Identifier: BSD-3-Clause
 
-"""Stage 1 BF16 GEMM layouts, applied after autograd and before ZeRO scheduling."""
+"""Stage 1 BF16 GEMM layouts for single-sample text and LM head graphs."""
 
 from functools import wraps
 
@@ -26,8 +26,7 @@ def _layout_mm(a, b):
     return torch.mm(a, b)
 
 
-# Resolve the Engine-installed layout implementation on each dispatch.
-_lib.impl("alpamayo2_layout_mm", lambda a, b: _layout_mm(a, b), "CUDA")
+_lib.impl("alpamayo2_layout_mm", _layout_mm, "CUDA")
 _lib.impl("alpamayo2_layout_mm", lambda a, b: a.new_empty((a.shape[0], b.shape[1])), "Meta")
 
 
@@ -47,17 +46,29 @@ def _rewrite(gm, bwd):
         gm.recompile()
 
 
-def zero3_condition(original_compiler, dc_compiler, z3_partition, *args, **kwargs):
-    return z3_partition
+def single_sample_condition(kwargs, *, z3_partition, real_inputs, **options):
+    from .compile_main import disabled
+
+    # Only the unflattened [batch, sequence, hidden] input identifies the batch.
+    # DeepCompile shares this decision between the forward and backward graphs.
+    if not z3_partition or disabled():
+        return False
+    batches = [x.shape[0] for x in real_inputs if isinstance(x, torch.Tensor)
+               and x.ndim == 3 and x.dtype == torch.bfloat16 and x.shape[2] == 5120]
+    return bool(batches) and all(batch == 1 for batch in batches)
 
 
 def compiler_wrapper(original, options):
-    @wraps(original)
-    def wrapped(original_compiler, dc_compiler, z3_partition, graph_id, graph_param_manager, bwd):
+    def with_layout(dc_compiler, bwd):
         @wraps(dc_compiler)
         def schedule(gm, fake_inputs):
             _rewrite(gm, bwd)
             return dc_compiler(gm, fake_inputs)
 
-        return original(original_compiler, schedule, z3_partition, graph_id, graph_param_manager, bwd)
+        return schedule
+
+    @wraps(original)
+    def wrapped(kwargs, *, make_fw_graph, make_bw_graph, **params):
+        return original(kwargs, make_fw_graph=with_layout(make_fw_graph, False),
+                        make_bw_graph=with_layout(make_bw_graph, True), **params)
     return wrapped

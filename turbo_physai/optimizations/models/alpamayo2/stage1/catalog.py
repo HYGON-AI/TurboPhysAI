@@ -29,6 +29,7 @@ BF16_COMMUNICATION = group(
     wrap(
         target="accelerate.utils.dataclasses.DeepSpeedPlugin.set_mixed_precision",
         replacement="turbo_physai.optimizations.models.alpamayo2.stage1.bf16_communication.bf16_communication_wrapper",
+        runtime_condition="turbo_physai.optimizations.models.alpamayo2.stage1.bf16_communication.use_bf16_communication",
     ),
 )
 
@@ -67,7 +68,7 @@ ZERO3_MODULE_COMPILE = group(
     ),
     wrap(
         target='deepspeed.compile.patch_fake_tensor.patch_fake_tensor',
-        replacement='turbo_physai.optimizations.models.alpamayo2.stage1.compile_compat.activate_fake_compat_wrapper',
+        replacement='turbo_physai.optimizations.models.alpamayo2.stage1.compile_compat.skip_native_patch_wrapper',
         aliases=('deepspeed.compile.init_z3.patch_fake_tensor',),
     ),
     wrap(
@@ -83,7 +84,7 @@ ZERO3_MODULE_COMPILE = group(
     wrap(
         target='torch._subclasses.fake_tensor.FakeTensorMode.from_tensor',
         replacement='turbo_physai.optimizations.models.alpamayo2.stage1.compile_compat.fake_from_tensor_wrapper',
-        runtime_condition='turbo_physai.optimizations.models.alpamayo2.stage1.compile_compat.fake_tensor_condition',
+        runtime_condition='turbo_physai.optimizations.models.alpamayo2.stage1.compile_compat.fake_from_tensor_condition',
     ),
     wrap(
         target='deepspeed.compile.list_schedule.get_node_requirements',
@@ -96,7 +97,7 @@ ZERO3_MODULE_COMPILE = group(
     ),
     wrap(
         target="deepspeed.compile.init_z3._allow_dynamo_dynamic_parameter_shapes_for_z3",
-        replacement="turbo_physai.optimizations.models.alpamayo2.stage1.compile_main.static_parameter_policy_wrapper",
+        replacement="turbo_physai.optimizations.models.alpamayo2.stage1.compile_compat.static_parameter_policy_wrapper",
     ),
     wrap(
         target="deepspeed.runtime.config.DeepSpeedConfig.__init__",
@@ -132,6 +133,7 @@ ZERO3_MODULE_COMPILE = group(
     ),
     wrap(
         target="transformers.modeling_flash_attention_utils.lazy_import_flash_attention",
+        aliases=("transformers.modeling_utils.lazy_import_flash_attention",),
         replacement="turbo_physai.optimizations.models.alpamayo2.stage1.compile_prepare.flash_import_wrapper",
         runtime_condition="turbo_physai.optimizations.models.alpamayo2.stage1.compile_prepare.flash_import_condition",
     ),
@@ -202,9 +204,9 @@ REDUCE_RECOMPUTE = group(
 GEMM_LAYOUT = group(
     "alpamayo2.gemm_layout",
     wrap(
-        target="deepspeed.compile.inductor.patch_compiler",
+        target="deepspeed.compile.inductor._patch_deepcompile_aot_kwargs",
         replacement="turbo_physai.optimizations.models.alpamayo2.stage1.gemm_layout.compiler_wrapper",
-        runtime_condition="turbo_physai.optimizations.models.alpamayo2.stage1.gemm_layout.zero3_condition",
+        runtime_condition="turbo_physai.optimizations.models.alpamayo2.stage1.gemm_layout.single_sample_condition",
     ),
     depends_on=("alpamayo2.zero3_module_compile",),
 )
@@ -215,6 +217,7 @@ FUSED_ROPE = group(
     replace(
         target="transformers.models.qwen3_vl.modeling_qwen3_vl.apply_rotary_pos_emb",
         replacement="turbo_physai.optimizations.models.alpamayo2.stage1.fused_rope.apply_rotary_pos_emb",
+        runtime_condition="turbo_physai.optimizations.models.alpamayo2.stage1.fused_rope.supports_rope",
     ),
 )
 
@@ -222,9 +225,9 @@ FUSED_ROPE = group(
 KV_PACING = group(
     "alpamayo2.kv_pacing",
     wrap(
-        target="turbo_physai.optimizations.models.alpamayo2.stage1.gemm_layout._layout_mm",
-        replacement="turbo_physai.optimizations.models.alpamayo2.stage1.kv_pacing.layout_wrapper",
-        runtime_condition="turbo_physai.optimizations.models.alpamayo2.stage1.kv_pacing.kv_projection",
+        target="deepspeed.compile.inductor.patch_compiler",
+        replacement="turbo_physai.optimizations.models.alpamayo2.stage1.kv_pacing.compiler_wrapper",
+        runtime_condition="turbo_physai.optimizations.models.alpamayo2.stage1.kv_pacing.zero3_condition",
     ),
-    depends_on=("alpamayo2.gemm_layout",),
+    depends_on=("alpamayo2.zero3_module_compile",),
 )

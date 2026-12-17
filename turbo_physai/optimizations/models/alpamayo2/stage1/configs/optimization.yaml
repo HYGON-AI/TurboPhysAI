@@ -208,11 +208,11 @@ optimization_groups:
   options: {}
   trust:
     source_hashes:
-      deepspeed.compile.inductor.patch_compiler:
-      - source-v1:d92900ac710bed031586aad02093e791c46ee318637ddd58592b6f4a25bed380
+      deepspeed.compile.inductor._patch_deepcompile_aot_kwargs:
+      - source-v1:90b5043211211528bb1387e299c1a858d40146e61756f58fe86e24f138b88a78
     ast_hashes:
-      deepspeed.compile.inductor.patch_compiler:
-      - ast-v1:a121ef80046ff2194301187d5a4db21ce8af2e292eea499c52e48893e88bb862
+      deepspeed.compile.inductor._patch_deepcompile_aot_kwargs:
+      - ast-v1:53e25bc1e54e246adab9988715ed95be76f6f3a2935eba5d20794a9b459ee0c3
   accuracy_only: false
 - id: alpamayo2.fused_rope
   enabled: true
@@ -230,11 +230,11 @@ optimization_groups:
   options: {}
   trust:
     source_hashes:
-      turbo_physai.optimizations.models.alpamayo2.stage1.gemm_layout._layout_mm:
-      - source-v1:f9371a7177934c984e3ab4dff987ae3e9a064c938cda7a612aa91ec723dcddbc
+      deepspeed.compile.inductor.patch_compiler:
+      - source-v1:d92900ac710bed031586aad02093e791c46ee318637ddd58592b6f4a25bed380
     ast_hashes:
-      turbo_physai.optimizations.models.alpamayo2.stage1.gemm_layout._layout_mm:
-      - ast-v1:31c12e623a1f82d96f64c3c6e15d96ca6606124de14c991374d135761d28fb16
+      deepspeed.compile.inductor.patch_compiler:
+      - ast-v1:a121ef80046ff2194301187d5a4db21ce8af2e292eea499c52e48893e88bb862
   accuracy_only: false
 optimization_modules:
 - turbo_physai.optimizations.models.alpamayo2.stage1.catalog
