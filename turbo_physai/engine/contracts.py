@@ -80,8 +80,18 @@ class Mechanism(StrEnum):
     WRAPPER = "wrapper"
     IMPORT_REPLACE = "import_replace"
     IMPORT_ALIAS = "import_alias"
+    ADD_MODULE_ATTR = "add_module_attr"
     OPTIONAL_IMPORT = "optional_import"
     REGISTRY_OVERRIDE = "registry_override"
+
+
+IMPORT_COMPATIBILITY_MECHANISMS = frozenset({
+    Mechanism.IMPORT_REPLACE,
+    Mechanism.IMPORT_ALIAS,
+    Mechanism.ADD_MODULE_ATTR,
+    Mechanism.OPTIONAL_IMPORT,
+    Mechanism.REGISTRY_OVERRIDE,
+})
 
 
 class CheckStatus(StrEnum):

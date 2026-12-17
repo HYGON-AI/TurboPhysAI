@@ -219,6 +219,10 @@ def prepare_runtime_condition(
 class MechanismHandler:
     mechanism: Mechanism
 
+    def should_inspect_replacement(self, spec: ReplacementSpec) -> bool:
+        """Whether configuration generation should inspect this implementation."""
+        return True
+
     def prepare(
         self,
         spec: ReplacementSpec,

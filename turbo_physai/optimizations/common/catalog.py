@@ -5,3 +5,4 @@
 
 from . import mmcv as _mmcv  # noqa: F401 - registers MMCV optimizations
 from . import mmdet3d as _mmdet3d  # noqa: F401 - registers MMDetection3D optimizations
+from . import numpy as _numpy  # noqa: F401 - registers NumPy compatibility groups
