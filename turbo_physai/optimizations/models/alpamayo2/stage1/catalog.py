@@ -219,36 +219,6 @@ FUSED_ROPE = group(
 )
 
 
-STAGED_ALLOCATOR = group(
-    "alpamayo2.staged_allocator",
-    wrap(
-        target="transformers.training_args.TrainingArguments.__post_init__",
-        replacement="turbo_physai.optimizations.models.alpamayo2.stage1.staged_allocator.init_wrapper",
-        runtime_condition="turbo_physai.optimizations.models.alpamayo2.stage1.staged_allocator.default_allocator",
-    ),
-    wrap(
-        target="transformers.trainer_callback.CallbackHandler.on_train_begin",
-        replacement="turbo_physai.optimizations.models.alpamayo2.stage1.staged_allocator.begin_wrapper",
-        runtime_condition="turbo_physai.optimizations.models.alpamayo2.stage1.staged_allocator.default_allocator",
-    ),
-    wrap(
-        target="transformers.trainer_callback.CallbackHandler.on_step_end",
-        replacement="turbo_physai.optimizations.models.alpamayo2.stage1.staged_allocator.end_wrapper",
-        runtime_condition="turbo_physai.optimizations.models.alpamayo2.stage1.staged_allocator.first_step",
-    ),
-)
-
-
-EMBEDDING_GRAD = group(
-    "alpamayo2.embedding_grad",
-    replace(
-        target="turbo_physai.optimizations.models.alpamayo2.stage1.compile_main.embedding_region",
-        replacement="turbo_physai.optimizations.models.alpamayo2.stage1.embedding_grad.embedding_region",
-    ),
-    depends_on=("alpamayo2.zero3_module_compile",),
-)
-
-
 KV_PACING = group(
     "alpamayo2.kv_pacing",
     wrap(

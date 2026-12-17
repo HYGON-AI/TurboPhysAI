@@ -124,8 +124,6 @@ Stage 1 默认启用 `alpamayo2.fused_rope`。文本注意力沿用 Qwen3-VL 的
 
 | Group ID | 作用与适用范围 |
 | --- | --- |
-| `alpamayo2.staged_allocator` | 模型初始化、首个训练步分别使用 32 MiB、128 MiB 的显存块拆分阈值，随后恢复默认。已设置 PyTorch 分配器环境变量时保留用户配置。 |
-| `alpamayo2.embedding_grad` | 仅为当前批次出现的 token 分配 FP32 梯度累加空间，再写回完整词表梯度。依赖四区域编译。 |
 | `alpamayo2.kv_pacing` | 在文本 K/V 投影处用设备事件限制预先提交的计算，减少 ZeRO-3 参数等待释放时占用的显存。依赖 `alpamayo2.gemm_layout`。 |
 
 在 96 GiB HCU 上使用 `configs/deepspeed/zero3.json` 关闭 CPU offload 时，添加 `--disable-group alpamayo2.reduce_recompute` 保留完整重计算。

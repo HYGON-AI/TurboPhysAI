@@ -225,36 +225,6 @@ optimization_groups:
       transformers.models.qwen3_vl.modeling_qwen3_vl.apply_rotary_pos_emb:
       - ast-v1:86f8d79c68d7b0d490f8fc1602b82586a3e685aaedfe17c14b2453a405baa4f7
   accuracy_only: false
-- id: alpamayo2.staged_allocator
-  enabled: true
-  options: {}
-  trust:
-    source_hashes:
-      transformers.training_args.TrainingArguments.__post_init__:
-      - source-v1:0c86eb7d4096e88a9a093249dbc171e7a269d1b27677ae548e69654416070e54
-      transformers.trainer_callback.CallbackHandler.on_train_begin:
-      - source-v1:eadba8c10d1a1e948cdb2b320b0d3d5cb3dacc77d6a29b713dca4baabc7192f3
-      transformers.trainer_callback.CallbackHandler.on_step_end:
-      - source-v1:8bbcb450de4fe51cb4efdd9c88ed5c802d288cbedb51912b7055e218e725eac4
-    ast_hashes:
-      transformers.training_args.TrainingArguments.__post_init__:
-      - ast-v1:40382fde9bf2f76f67f354049ca62b29055b6b848c8e9b9f9f0bd23e67f0b63c
-      transformers.trainer_callback.CallbackHandler.on_train_begin:
-      - ast-v1:3f25eab0227571154490416aa315cf2ec682f5d5edf01886de5ac736d84d3936
-      transformers.trainer_callback.CallbackHandler.on_step_end:
-      - ast-v1:4d1475386836dcc2fb4f4e5b0e6a7a921185bee3cf5c73231a716ad338d33409
-  accuracy_only: false
-- id: alpamayo2.embedding_grad
-  enabled: true
-  options: {}
-  trust:
-    source_hashes:
-      turbo_physai.optimizations.models.alpamayo2.stage1.compile_main.embedding_region:
-      - source-v1:25ea9b130ac74857108062d4e4e16474e84264a2b44e2d3ea491520f779ada08
-    ast_hashes:
-      turbo_physai.optimizations.models.alpamayo2.stage1.compile_main.embedding_region:
-      - ast-v1:0510ada0013583490f5d91aa798f9b3ab16353a6245874097d0913dee5ecc834
-  accuracy_only: false
 - id: alpamayo2.kv_pacing
   enabled: true
   options: {}
