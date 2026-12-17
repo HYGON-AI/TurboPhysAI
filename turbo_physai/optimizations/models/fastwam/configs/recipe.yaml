@@ -6,7 +6,7 @@ kind: OptimizationConfig
 metadata:
   id: model.fastwam.base
   version: "1.0.0"
-  description: FastWAM optimized DiT, MoT, VAE and inference integration
+  description: FastWAM optimized DiT, MoT, VAE, data, training and inference integration
 model:
   name: FastWAM
 optimization_modules:
@@ -16,4 +16,8 @@ optimization_groups:
   - id: fastwam.vae
     enabled: true
   - id: fastwam.model
+    enabled: true
+  - id: fastwam.training
+    enabled: true
+  - id: fastwam.data
     enabled: true

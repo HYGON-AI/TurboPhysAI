@@ -75,19 +75,24 @@ python scripts/precompute_text_embeds.py task=libero_uncond_2cam224_1e-4
 
 `turbo-physai run --model fastwam` 自动加载内置 [OptimizationConfig](../../docs/zh/user_guide/optimization_config.md)，在各训练 rank 中应用优化，无需修改原模型训练入口。需要自定义运行环境时，通过 `--runtime-config` 指定 [RuntimeConfig](../../docs/zh/user_guide/runtime_config.md)。
 
+在官方 FastWAM 根目录执行单机 ZeRO-1 示例。脚本从 TurboPhysAI 源码树加载 CLI，使用随示例提供的 [DeepSpeed 配置](configs/ds_zero1_config.json)，将日志写入本次运行目录。
+
 ```bash
-turbo-physai run \
-  --model fastwam \
-  --log-report \
-  python -m accelerate.commands.launch \
-    --config_file scripts/accelerate_configs/accelerate_zero1_ds.yaml \
-    --num_processes 8 --num_machines 1 \
-    scripts/train.py \
-    task=libero_uncond_2cam224_1e-4 \
-    batch_size=16 \
-    model.action_scheduler.train_shift=5.0 \
-    model.action_scheduler.infer_shift=5.0
+bash "$TURBO_PHYSAI_ROOT/model_examples/FastWAM/train_zero1.sh" 8 task=libero_uncond_2cam224_1e-4
 ```
+
+[启动脚本](train_zero1.sh) 保留每卡 16 个样本和动作调度器 shift 5.0。可以在命令末尾追加 `vae_encode_batch_size=4`、`async_param_allgather=false` 或 `profiler_active_steps=5`。VAE 默认每次编码最多 16 个视频，最后一块可以不足 16 个。Profiler 默认关闭，开启后等待 80 步，预热 5 步，采集指定步数。
+
+| 优化组 | 作用 |
+| --- | --- |
+| `fastwam.vae` | 分块编码、Conv3D 通道后置、时序拼接和 AvgDown3D 通道顺序修复 |
+| `fastwam.model` | 按帧调制、RoPE 设备缓存、注意力内核、训练和推理编译缓存隔离 |
+| `fastwam.training` | Apex FusedAdam、ZeRO 梯度处理、异步参数同步、指标合并和吞吐统计 |
+| `fastwam.data` | 对兼容变换提前选帧、保留 uint8、PyAV 回退和每个 worker 最多 64 条文本缓存 |
+
+异步同步仅在该示例的 LIBERO 任务上默认开启，要求 DeepSpeed 0.18.5、ZeRO-1、无 CPU offload 且 VAE 已冻结。其他版本请关闭异步同步。ZeRO 钩子优化仅支持已验证的实现，遇到未知实现会拒绝修改。没有 Apex 时使用 AdamW。训练热路径默认使用 PyTorch 默认编译模式，可通过 `TURBO_PHYSAI_FASTWAM_COMPILE_MODE` 显式指定模式。
+
+[RuntimeConfig](../../turbo_physai/optimizations/models/fastwam/configs/runtime.yaml) 启用 NUMA 自动绑定和 MIOpen 布局提示。精度模式下移除示例中的两个 TF32 环境变量。ZeRO-2 可沿用官方启动参数，按需设置 `PYTORCH_HIP_ALLOC_CONF=expandable_segments:True`，并关闭异步参数同步。
 
 优化应用状态的确认方法见[快速开始：通过日志确认优化状态](../../docs/zh/get_started/quick_start.md#3-通过日志确认优化状态)。
 

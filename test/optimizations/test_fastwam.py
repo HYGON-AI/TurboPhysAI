@@ -232,7 +232,7 @@ def test_packaged_config_applies_to_real_upstream_in_fresh_process():
         import turbo_physai
         from turbo_physai.optimizations.models.fastwam import catalog, loader, fastwam_idm
         report = turbo_physai.apply(model="fastwam")
-        assert report.summary["applied"] == 2, report
+        assert report.summary["applied"] == 4, report
         from fastwam.models.wan22.fastwam import FastWAM
         from fastwam.models.wan22.fastwam_joint import FastWAMJoint
         from fastwam.models.wan22.fastwam_idm import FastWAMIDM
@@ -344,7 +344,7 @@ def test_inference_compile_flag_and_global_override(monkeypatch, variant, cls_na
     mot_cls = module(OPT, "mot").MoT
     for name in ("_mixed_attention", "_build_expert_attention_io", "_apply_post_with_optional_checkpoint"):
         original = getattr(mot_cls, name).__wrapped__
-        monkeypatch.setattr(mot_cls, name, compile_hotpath(original))
+        monkeypatch.setattr(mot_cls, name, compile_hotpath(original, by_path=name != "_mixed_attention"))
     monkeypatch.setenv("TURBO_PHYSAI_DISABLE_TORCH_COMPILE", "0")
     model = tiny_inference_model(variant, cls_name)
     kwargs = inference_kwargs()
@@ -460,3 +460,77 @@ def test_infer_rejects_unsupported_action_cfg_scale():
     with pytest.raises(TypeError, match="action_cfg_scale"):
         model.infer(prompt=None, input_image=torch.zeros(1, 3, 16, 16),
                     num_frames=5, action_cfg_scale=2.0)
+
+
+@pytest.mark.parametrize("chunk", [2, 4, 8, 16])
+@pytest.mark.parametrize("as_list", [True, False])
+def test_vae_chunks_and_tail(chunk, as_list):
+    videos = torch.randn(17, 3, 5, 4, 4)
+    calls = []
+
+    def single(x, device):
+        calls.append(len(x))
+        return x[:, :2, ::4]
+
+    vae = SimpleNamespace(single_encode=single, encode_batch_size=chunk)
+    actual = module(OPT, "vae").encode_videos(vae, list(videos) if as_list else videos, "cpu")
+    assert calls == [chunk] * (17 // chunk) + [1]
+    torch.testing.assert_close(actual, videos[:, :2, ::4], rtol=0, atol=0)
+
+
+def test_vae_layout_and_channel_time_order():
+    upstream = module(UP, "wan_video_vae")
+    optimized = module(OPT, "vae")
+    conv = upstream.CausalConv3d(4, 8, 3, padding=1)
+    x = torch.randn(4, 4, 2, 8, 8).contiguous(memory_format=torch.channels_last_3d)
+    cache = torch.randn_like(x)
+    torch.testing.assert_close(optimized.causal_conv(conv, x, cache), conv(x, cache))
+    pool = upstream.AvgDown3D(4, 8, 2, 2)
+    forward = optimized.wrap_avg_down(type(pool).forward, {})
+    with torch.no_grad():
+        torch.testing.assert_close(forward(pool, x), pool(x))
+    x.requires_grad_()
+    forward(pool, x).sum().backward()
+    torch.testing.assert_close(x.grad, torch.full_like(x, 0.25))
+
+
+def test_collation_and_metric_gather():
+    trainer = module(OPT, "trainer")
+    samples = [{"context_mask": torch.ones(2, dtype=torch.bool)} for _ in range(2)]
+    assert trainer._collate_training_batch(samples)["context_all_valid"] is True
+    samples[0]["context_mask"][1] = False
+    assert trainer._collate_training_batch(samples)["context_all_valid"] is False
+    obj = SimpleNamespace(accelerator=SimpleNamespace(gather=lambda x: torch.cat([x, x + 2])))
+    values = trainer.Wan22Trainer._gather_train_metrics(obj, torch.tensor(2.), {"b": 3., "a": 1.}, 4.)
+    assert values == (3., 5., {"a": 2., "b": 4.})
+
+
+def test_async_parameter_gather_fence():
+    from unittest.mock import Mock
+    gather = module(OPT, "async_param_gather").AsyncParameterGather
+    controller = gather.__new__(gather)
+    controller._dist = Mock()
+    controller._dist.get_world_size.return_value = 2
+    controller._dist.get_rank.return_value = 1
+    controller._queued = None
+    controller._inflight = []
+    output = torch.empty(8)
+    parts = output.chunk(2)
+    controller._defer([output], [parts], ["group"], 1, 8)
+    launch = controller._dist.all_gather_into_tensor
+    launch.assert_not_called()
+    controller.start()
+    launch.assert_called_once_with(output, parts[1], group="group", async_op=True)
+    launch.return_value.wait.assert_not_called()
+    controller.wait()
+    controller.wait()
+    launch.return_value.wait.assert_called_once()
+
+
+def test_video_repeated_timestamps_and_pixel_dtype():
+    select = module(OPT, "video")._select_video_frames
+    frames = torch.randint(256, (3, 3, 8, 8), dtype=torch.uint8)
+    args = (frames, [0., .1, .2], [.1, .2, .2], .01, "video", "pyav", False)
+    expected = frames[[1, 2, 2]]
+    assert torch.equal(select(*args, True), expected)
+    assert torch.equal(select(*args, False), expected.float() / 255)

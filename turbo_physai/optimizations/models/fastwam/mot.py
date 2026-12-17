@@ -8,6 +8,7 @@ from __future__ import annotations
 from typing import Dict, Optional
 
 import torch
+from functools import partial
 from .compile import compile_hotpath
 import torch.nn as nn
 
@@ -15,6 +16,25 @@ from .wan_video_dit import flash_attention, modulate, rope_apply
 from fastwam.utils.logging_config import get_logger
 
 logger = get_logger(__name__)
+
+
+def _is_framewise(x, modulation):
+    """A separate modulation per frame broadcasts across its spatial tokens."""
+    return modulation.ndim == 3 and modulation.size(1) not in (1, x.size(1))
+
+
+def _modulate_tokens(x, shift, scale):
+    if _is_framewise(x, shift):
+        frames = shift.size(1)
+        return modulate(x.unflatten(1, (frames, -1)), shift.unsqueeze(2), scale.unsqueeze(2)).flatten(1, 2)
+    return modulate(x, shift, scale)
+
+
+def _gate_tokens(block, x, gate, residual):
+    if _is_framewise(x, gate):
+        shape = (gate.size(1), -1)
+        return block.gate(x.unflatten(1, shape), gate.unsqueeze(2), residual.unflatten(1, shape)).flatten(1, 2)
+    return block.gate(x, gate, residual)
 
 
 class MoT(nn.Module):
@@ -114,7 +134,7 @@ class MoT(nn.Module):
         gate_mlp: torch.Tensor,
         context_payload: Optional[dict],
     ) -> torch.Tensor:
-        x = block.gate(residual_x, gate_msa, block.self_attn.o(mixed_attn_out))
+        x = _gate_tokens(block, residual_x, gate_msa, block.self_attn.o(mixed_attn_out))
 
         if context_payload is not None:
             context = context_payload.get("context")
@@ -124,11 +144,11 @@ class MoT(nn.Module):
                     context_mask = context_mask.unsqueeze(1)
                 x = x + block.cross_attn(block.norm3(x), context, ctx_mask=context_mask)
 
-        mlp_input = modulate(block.norm2(x), shift_mlp, scale_mlp)
-        x = block.gate(x, gate_mlp, block.ffn(mlp_input))
+        mlp_input = _modulate_tokens(block.norm2(x), shift_mlp, scale_mlp)
+        x = _gate_tokens(block, x, gate_mlp, block.ffn(mlp_input))
         return x
 
-    @compile_hotpath
+    @partial(compile_hotpath, by_path=True)
     def _build_expert_attention_io(
         self,
         expert,
@@ -169,7 +189,7 @@ class MoT(nn.Module):
             use_gradient_checkpointing: Whether this expert enables checkpointing.
         """
         shift_msa, scale_msa, gate_msa, shift_mlp, scale_mlp, gate_mlp = self._split_modulation(block, t_mod)
-        attn_input = modulate(block.norm1(x), shift_msa, scale_msa)
+        attn_input = _modulate_tokens(block.norm1(x), shift_msa, scale_msa)
 
         q = block.self_attn.norm_q(block.self_attn.q(attn_input))
         k = block.self_attn.norm_k(block.self_attn.k(attn_input))
@@ -191,7 +211,7 @@ class MoT(nn.Module):
             use_gradient_checkpointing,
         )
 
-    @compile_hotpath
+    @partial(compile_hotpath, by_path=True)
     def _apply_post_with_optional_checkpoint(
         self,
         block,
@@ -321,6 +341,7 @@ class MoT(nn.Module):
                 gate_mlp,
                 use_gradient_checkpointing,
             ) = self._build_expert_attention_io(
+                _kv_cache=True,
                 expert=expert,
                 block=block,
                 x=x,
@@ -336,6 +357,7 @@ class MoT(nn.Module):
             )
             # Update video tokens for the next layer and persist current layer K/V.
             x = self._apply_post_with_optional_checkpoint(
+                _kv_cache=True,
                 block=block,
                 residual_x=residual_x,
                 gate_msa=gate_msa,
@@ -412,6 +434,7 @@ class MoT(nn.Module):
                 gate_mlp,
                 use_gradient_checkpointing,
             ) = self._build_expert_attention_io(
+                _kv_cache=True,
                 expert=expert,
                 block=block,
                 x=x,
@@ -441,6 +464,7 @@ class MoT(nn.Module):
                 attention_mask=action_attention_mask,
             )
             x = self._apply_post_with_optional_checkpoint(
+                _kv_cache=True,
                 block=block,
                 residual_x=residual_x,
                 gate_msa=gate_msa,

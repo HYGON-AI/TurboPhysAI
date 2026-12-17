@@ -291,6 +291,11 @@ class FastWAM(torch.nn.Module):
             frames.append(Image.fromarray(frame))
         return frames
 
+    def _wait_for_parameter_sync(self):
+        waiter = getattr(self, "_parameter_sync_waiter", None)
+        if waiter is not None:
+            waiter()
+
     def build_inputs(self, sample, tiled: bool = False):
         video = sample["video"]
         context = sample.get("context")
@@ -356,6 +361,7 @@ class FastWAM(torch.nn.Module):
 
         input_video = video.to(device=self.device, dtype=self.torch_dtype, non_blocking=True)
         input_latents = self._encode_video_latents(input_video, tiled=tiled)
+        self._wait_for_parameter_sync()
 
         first_frame_latents = None
         fuse_flag = False
@@ -521,6 +527,21 @@ class FastWAM(torch.nn.Module):
             video_tokens_per_frame=int(video_pre["meta"]["tokens_per_frame"]),
             device=video_tokens.device,
         )
+        # Only the unconditioned video branch has a redundant text mask.
+        # The short action branch is faster with its existing masked path.
+        video_mask = video_pre["context_mask"]
+        if (
+            sample.get("context_all_valid") is True
+            and not self.video_expert.action_conditioned
+            and video_mask is not None
+            and video_mask.shape == (16, 294, 129)
+        ):
+            video_mask = None
+
+        video_mod = video_pre["t_mod"]
+        if self.mot.training and video_mod.ndim == 4 and self.video_expert.seperated_timestep:
+            # pre_dit assigns the same timestep to every patch in each frame.
+            video_mod = video_mod[:, ::video_pre["meta"]["tokens_per_frame"]].contiguous()
         tokens_out = self.mot(
             embeds_all={
                 "video": video_tokens,
@@ -534,7 +555,7 @@ class FastWAM(torch.nn.Module):
             context_all={
                 "video": {
                     "context": video_pre["context"],
-                    "mask": video_pre["context_mask"],
+                    "mask": video_mask,
                 },
                 "action": {
                     "context": action_pre["context"],
@@ -542,7 +563,7 @@ class FastWAM(torch.nn.Module):
                 },
             },
             t_mod_all={
-                "video": video_pre["t_mod"],
+                "video": video_mod,
                 "action": action_pre["t_mod"],
             },
         )
@@ -582,8 +603,8 @@ class FastWAM(torch.nn.Module):
 
         loss_total = self.loss_lambda_video * loss_video + self.loss_lambda_action * loss_action
         loss_dict = {
-            "loss_video": self.loss_lambda_video * float(loss_video.detach().item()),
-            "loss_action": self.loss_lambda_action * float(loss_action.detach().item()),
+            "loss_video": self.loss_lambda_video * loss_video.detach().float(),
+            "loss_action": self.loss_lambda_action * loss_action.detach().float(),
         }
         return loss_total, loss_dict
 
@@ -1110,6 +1131,7 @@ class FastWAM(torch.nn.Module):
         )
 
     def save_checkpoint(self, path, optimizer=None, step=None):
+        self._wait_for_parameter_sync()
         payload = {
             "mot": self.mot.state_dict(),
             "step": step,
@@ -1122,6 +1144,7 @@ class FastWAM(torch.nn.Module):
         torch.save(payload, path)
 
     def load_checkpoint(self, path, optimizer=None):
+        self._wait_for_parameter_sync()
         payload = torch.load(path, map_location="cpu", weights_only=True)
         if "mot" in payload:
             self.mot.load_state_dict(payload["mot"], strict=False)

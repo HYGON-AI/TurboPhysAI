@@ -7,6 +7,13 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 import math
+try:
+    from .softmax_ops import attention_with_softmax
+except ModuleNotFoundError as exc:
+    if exc.name != "triton":
+        raise
+    attention_with_softmax = F.scaled_dot_product_attention
+
 from typing import Any, Dict, Tuple, Optional
 from einops import rearrange
 from fastwam.models.wan22.helpers.gradient import gradient_checkpoint_forward
@@ -21,7 +28,7 @@ def flash_attention(q: torch.Tensor, k: torch.Tensor, v: torch.Tensor, num_heads
         q = rearrange(q, "b s (n d) -> b n s d", n=num_heads)
         k = rearrange(k, "b s (n d) -> b n s d", n=num_heads)
         v = rearrange(v, "b s (n d) -> b n s d", n=num_heads)
-        x = F.scaled_dot_product_attention(q, k, v, attn_mask=ctx_mask)
+        x = attention_with_softmax(q, k, v, ctx_mask)
         x = rearrange(x, "b n s d -> b s (n d)", n=num_heads)
         return x
     else:

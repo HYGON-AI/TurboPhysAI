@@ -6,7 +6,7 @@ kind: OptimizationConfig
 metadata:
   id: model.fastwam.base
   version: 1.0.0
-  description: FastWAM optimized DiT, MoT, VAE and inference integration
+  description: FastWAM optimized DiT, MoT, VAE, data, training and inference integration
 model:
   name: FastWAM
 compatibility:
@@ -18,15 +18,24 @@ optimization_groups:
   options: {}
   trust:
     source_hashes:
+      fastwam.models.wan22.wan_video_vae.CausalConv3d.forward:
+      - source-v1:3e219cf77fc12f5b5939813e8bfb204a6b4b43bed4ed16b0bc83f5b1f5289e26
+      fastwam.models.wan22.wan_video_vae.AvgDown3D.forward:
+      - source-v1:e689d6dbbfffc17425abef37ef67e99ce70b56ba3985fecf2ae6ebd0e0d0526c
       fastwam.models.wan22.wan_video_vae.WanVideoVAE.encode:
       - source-v1:6daa1c6a4777f90dda7260529ca4bf031eb8c64e902f04edcb0d3fef4fec6087
       fastwam.models.wan22.wan_video_vae.VideoVAE38_.encode:
       - source-v1:c1a56e2b990d656bfee8fde3021971547e8c2a8752fe74dd07872e2a8fa6b020
     ast_hashes:
+      fastwam.models.wan22.wan_video_vae.CausalConv3d.forward:
+      - ast-v1:204ccbc3f8a60164178764a642f4b8973286b770afae54fc2a2f906765f710fa
+      fastwam.models.wan22.wan_video_vae.AvgDown3D.forward:
+      - ast-v1:f17145a74f7443cd6a32618e136ac8b44e75d1555692cf8cb6450fa661e76a8f
       fastwam.models.wan22.wan_video_vae.WanVideoVAE.encode:
       - ast-v1:6cbe91f569e55ca6f9524b4cba0ca55727ad6de69104aff404a3990310309733
       fastwam.models.wan22.wan_video_vae.VideoVAE38_.encode:
       - ast-v1:8aa23b85b0dfbbb7c205b780c6db241bccc26d2cdbb70441a18d92c657ebd108
+  accuracy_only: false
 - id: fastwam.model
   enabled: true
   options: {}
@@ -69,5 +78,32 @@ optimization_groups:
       - ast-v1:0f826debf48d5da23994ef3108ff97c9fb35a9ee905faaa88e6b2a2739d46dfd
       fastwam.models.wan22.helpers.loader.load_wan22_ti2v_5b_components:
       - ast-v1:bc46ad319994c99781fa4d61033c07bf406304e155d6b0355ba4e3a2d3a2cfd9
+  accuracy_only: false
+- id: fastwam.training
+  enabled: true
+  options: {}
+  trust:
+    source_hashes:
+      fastwam.trainer.Wan22Trainer:
+      - source-v1:8dd4e4a49d564aded6aa78f8e70b5149a5c04e91694632a3fbd595b46448fc44
+    ast_hashes:
+      fastwam.trainer.Wan22Trainer:
+      - ast-v1:0f101bbf8891205eb755891af34c51c7f0a878678aa0fdc4b2a0459dcb2532e2
+  accuracy_only: false
+- id: fastwam.data
+  enabled: true
+  options: {}
+  trust:
+    source_hashes:
+      fastwam.datasets.lerobot.robot_video_dataset.RobotVideoDataset:
+      - source-v1:6f0141ff82e4daaefe35bbd93b2fc26c2e9e63c03b38e9f8d24bdf5616ce32ac
+      fastwam.datasets.lerobot.lerobot.lerobot_dataset.LeRobotDataset._query_videos:
+      - source-v1:1c730c0d7eefa7054e211ac8d72b419f94a736468fd271b5c38213ea79135d3d
+    ast_hashes:
+      fastwam.datasets.lerobot.robot_video_dataset.RobotVideoDataset:
+      - ast-v1:013b40d4a6d18dfe43184240579e648dd439c3ae3e5fb654d4f428b80cea1fa8
+      fastwam.datasets.lerobot.lerobot.lerobot_dataset.LeRobotDataset._query_videos:
+      - ast-v1:e5fb797ef750302b0fb3621d5b171aff65fa0d12b1a06b1a7ff258d65baf89e8
+  accuracy_only: false
 optimization_modules:
 - turbo_physai.optimizations.models.fastwam.catalog

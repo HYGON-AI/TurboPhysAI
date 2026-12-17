@@ -3,7 +3,7 @@
 
 """Atomic FastWAM integration; importing this catalog needs no model or Torch."""
 
-from ....engine.definitions import group, replace
+from ....engine.definitions import group, replace, wrap
 
 
 _UPSTREAM = "fastwam.models.wan22"
@@ -11,6 +11,8 @@ _LOCAL = "turbo_physai.optimizations.models.fastwam"
 
 VAE = group(
     "fastwam.vae",
+    replace(f"{_UPSTREAM}.wan_video_vae.CausalConv3d.forward", f"{_LOCAL}.vae.causal_conv"),
+    wrap(f"{_UPSTREAM}.wan_video_vae.AvgDown3D.forward", f"{_LOCAL}.vae.wrap_avg_down"),
     replace(f"{_UPSTREAM}.wan_video_vae.WanVideoVAE.encode", f"{_LOCAL}.vae.encode_videos"),
     replace(f"{_UPSTREAM}.wan_video_vae.VideoVAE38_.encode", f"{_LOCAL}.vae.encode_vae38"),
 )
@@ -59,4 +61,18 @@ MODEL = group(
         ),
     ),
     depends_on=("fastwam.vae",),
+)
+
+TRAINING = group(
+    "fastwam.training",
+    replace("fastwam.trainer.Wan22Trainer", f"{_LOCAL}.trainer.Wan22Trainer",
+            aliases=("fastwam.runtime.Wan22Trainer",)),
+    depends_on=("fastwam.model",),
+)
+
+_DATA = "fastwam.datasets.lerobot"
+DATA = group(
+    "fastwam.data",
+    replace(f"{_DATA}.robot_video_dataset.RobotVideoDataset", f"{_LOCAL}.data.RobotVideoDataset"),
+    replace(f"{_DATA}.lerobot.lerobot_dataset.LeRobotDataset._query_videos", f"{_LOCAL}.data.query_videos"),
 )

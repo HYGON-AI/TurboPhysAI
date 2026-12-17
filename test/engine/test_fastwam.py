@@ -35,7 +35,7 @@ def test_compile_is_lazy_cached_and_disableable():
         assert calls == []
         assert fn(1) == 12
         assert fn(2) == 13
-        assert calls == [{"mode": "max-autotune-no-cudagraphs"}]
+        assert calls == [{}]
         os.environ["TURBO_PHYSAI_DISABLE_TORCH_COMPILE"] = "1"
         assert fn(1) == 2
 
@@ -71,3 +71,24 @@ def test_inference_compile_scope_is_restored_after_error(monkeypatch):
         compiler.assert_not_called()
         assert hotpath() == 2
         compiler.assert_called_once()
+
+
+def test_compile_regions_are_lazy_and_cached(monkeypatch):
+    import torch
+    from types import SimpleNamespace
+
+    calls = []
+
+    def compiler(fn, *, isolate_recompiles=False, **kwargs):
+        calls.append((isolate_recompiles, kwargs))
+        return fn
+
+    monkeypatch.setattr(torch, "compile", compiler)
+    monkeypatch.setenv("TURBO_PHYSAI_DISABLE_TORCH_COMPILE", "0")
+    monkeypatch.setenv("TURBO_PHYSAI_FASTWAM_COMPILE_MODE", "default")
+    fn = compile_hotpath(lambda model: model.training, by_path=True)
+    for _ in range(2):
+        assert fn(SimpleNamespace(training=True))
+        assert not fn(SimpleNamespace(training=False))
+        assert not fn(SimpleNamespace(training=False), _kv_cache=True)
+    assert calls == [(True, {"mode": "default"})] * 3
