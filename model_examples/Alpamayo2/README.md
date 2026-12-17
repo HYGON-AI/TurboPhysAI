@@ -106,12 +106,6 @@ cd /workspace/alpamayo-recipes
 
 ## 5. 单节点八卡 Stage 1 训练
 
-| Group ID | 作用与适用范围 |
-| --- | --- |
-| `alpamayo2.kv_pacing` | 在文本 K/V 投影处用设备事件限制预先提交的计算，减少 ZeRO-3 参数等待释放时占用的显存。依赖 `alpamayo2.zero3_module_compile`，可独立于 `gemm_layout` 使用，支持每卡多条样本。 |
-
-在 96 GiB HCU 上使用 `configs/deepspeed/zero3.json` 关闭 CPU offload 时，添加 `--disable-group alpamayo2.reduce_recompute` 保留完整重计算。
-
 | 变量 / 参数 | 默认值 / 路径 | 说明 |
 | --- | --- | --- |
 | `MODEL_DIR` | `/workspace/alpamayo2-super` | 初始模型权重目录 |
