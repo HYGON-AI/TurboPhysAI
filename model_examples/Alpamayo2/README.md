@@ -31,7 +31,7 @@ git -C /workspace/alpamayo2 checkout --detach 9596749e33552468f3ae70da8c237bdd04
 
 ### 3.3 安装训练依赖
 
-基础镜像提供 Python 3.12、DTK 26.10 和海光 PyTorch 2.13。直接使用容器内的 `/usr/local/bin/python3` 安装依赖；不要直接执行可能安装 CUDA 版 PyTorch 的官方 `uv sync`。安装会改变当前容器中该 Python 环境的包，不会修改基础镜像。
+使用容器内的 `/usr/local/bin/python3` 安装依赖。请勿执行 `uv sync`，以免安装 CUDA 版 PyTorch。
 
 ```bash
 cd /workspace
