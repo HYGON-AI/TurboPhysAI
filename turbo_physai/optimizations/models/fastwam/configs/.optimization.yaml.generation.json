@@ -1,0 +1,23 @@
+{
+  "schema_version": "turbophysai/generation-record/v2",
+  "generator": "turbo-physai optimization generate",
+  "model_commit": "7faa71108368fbb3b6885649f112af607427a2d4",
+  "config": {
+    "path": "optimization.yaml",
+    "sha256": "39c0f7b735cfb263acd531901fb730287de712278253e60860e200cfdee89c03"
+  },
+  "inputs": [
+    {
+      "role": "recipe",
+      "base": "package",
+      "path": "optimizations/models/fastwam/configs/recipe.yaml",
+      "sha256": "599eb95f64f11465165a74c2ebce2a90e930b322704d977c74bb674ca209c702"
+    },
+    {
+      "role": "catalog",
+      "base": "package",
+      "path": "optimizations/models/fastwam/catalog.py",
+      "sha256": "f4a241607e1688e259354130708857a7323bc0e94d4e21052d532fbd3038b103"
+    }
+  ]
+}

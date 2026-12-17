@@ -1,0 +1,14 @@
+schema_version: turbophysai/runtime-config/v1
+kind: RuntimeConfig
+environment:
+  set:
+    TORCHINDUCTOR_CACHE_DIR: ./cache
+    DIFFSYNTH_MODEL_BASE_PATH: ./checkpoints
+    MIOPEN_FIND_MODE: "1"
+    PYTORCH_MIOPEN_SUGGEST_NHWC: "1"
+    HIPBLASLT_ALLOW_TF32: "1"
+    MIOPEN_PRECISION_FP32_FP32_FP32_TF32_FP32: "1"
+  accuracy:
+    unset: [HIPBLASLT_ALLOW_TF32, MIOPEN_PRECISION_FP32_FP32_FP32_TF32_FP32]
+process:
+  numa: true

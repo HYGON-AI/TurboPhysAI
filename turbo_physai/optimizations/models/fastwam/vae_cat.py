@@ -1,0 +1,121 @@
+# Copyright (c) 2026 The FastWAM Authors
+# SPDX-License-Identifier: MIT
+# Adapted for TurboPhysAI: package imports, lazy compilation and legacy API compatibility.
+# See third_party/licenses/FastWAM-MIT.txt and THIRD_PARTY_NOTICES.md.
+
+"""Temporal concatenation with a fixed channels-last output for frozen VAE."""
+
+import torch
+import triton
+import triton.language as tl
+
+
+@triton.jit
+def _cat_channels_last(
+    A,
+    B,
+    OUT,
+    SIZE: tl.constexpr,
+    C: tl.constexpr,
+    AT: tl.constexpr,
+    BT: tl.constexpr,
+    H: tl.constexpr,
+    W: tl.constexpr,
+    A0: tl.constexpr,
+    A1: tl.constexpr,
+    A2: tl.constexpr,
+    A3: tl.constexpr,
+    A4: tl.constexpr,
+    B0: tl.constexpr,
+    B1: tl.constexpr,
+    B2: tl.constexpr,
+    B3: tl.constexpr,
+    B4: tl.constexpr,
+    PROMOTE: tl.constexpr,
+    BLOCK: tl.constexpr,
+):
+    i = tl.program_id(0) * BLOCK + tl.arange(0, BLOCK)
+    c = i % C
+    w = (i // C) % W
+    h = (i // (C * W)) % H
+    t = (i // (C * W * H)) % (AT + BT)
+    n = i // (C * W * H * (AT + BT))
+    ai = n * A0 + c * A1 + t * A2 + h * A3 + w * A4
+    bi = n * B0 + c * B1 + (t - AT) * B2 + h * B3 + w * B4
+    a = tl.load(A + ai, (i < SIZE) & (t < AT), other=0)
+    b = tl.load(B + bi, (i < SIZE) & (t >= AT), other=0)
+    if PROMOTE:
+        a = a.to(tl.float32)
+        b = b.to(tl.float32)
+    tl.store(OUT + i, tl.where(t < AT, a, b), i < SIZE)
+
+
+@torch.library.custom_op("turbo_fastwam::vae_temporal_cat", mutates_args=(), device_types="cuda")
+def _temporal_cat(a: torch.Tensor, b: torch.Tensor) -> torch.Tensor:
+    n, c, at, h, w = a.shape
+    bt = b.shape[2]
+    out = torch.empty(
+        (n, c, at + bt, h, w),
+        dtype=torch.promote_types(a.dtype, b.dtype),
+        device=a.device,
+        memory_format=torch.channels_last_3d,
+    )
+    sa, sb = a.stride(), b.stride()
+    if out.numel():
+        _cat_channels_last[(triton.cdiv(out.numel(), 512),)](
+            a,
+            b,
+            out,
+            out.numel(),
+            c,
+            at,
+            bt,
+            h,
+            w,
+            sa[0],
+            sa[1],
+            sa[2],
+            sa[3],
+            sa[4],
+            sb[0],
+            sb[1],
+            sb[2],
+            sb[3],
+            sb[4],
+            a.dtype != b.dtype,
+            BLOCK=512,
+            num_warps=4,
+        )
+    return out
+
+
+@_temporal_cat.register_fake
+def _temporal_cat_fake(a, b):
+    return torch.empty(
+        (a.shape[0], a.shape[1], a.shape[2] + b.shape[2], a.shape[3], a.shape[4]),
+        dtype=torch.promote_types(a.dtype, b.dtype),
+        device=a.device,
+        memory_format=torch.channels_last_3d,
+    )
+
+
+def temporal_cat(a, b):
+    if (
+        a.device.type == "cuda"
+        and a.device == b.device
+        and a.ndim == b.ndim == 5
+        and not (torch.is_grad_enabled() and (a.requires_grad or b.requires_grad))
+        and a.shape[:2] == b.shape[:2]
+        and a.shape[3:] == b.shape[3:]
+        and a.stride(1) == b.stride(1) == 1
+        # Restrict dispatch to the two largest cat signatures in the BW trace.
+        # Small/untuned shapes retain Inductor's existing producer fusion.
+        and a.dtype == b.dtype == torch.bfloat16
+        and a.shape[0] >= 1
+        and a.shape[2] in (1, 2)
+        and b.shape[2] == 4
+        and a.shape[1] == 160
+        and a.shape[3:] == (112, 224)
+    ):
+        return _temporal_cat(a, b)
+    return torch.cat([a, b], dim=2)
