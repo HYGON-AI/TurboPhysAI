@@ -63,6 +63,7 @@ optimization_groups:
   enabled: true
   options:
     dynamic: true
+    segment_padding: true
   trust:
     source_hashes:
       deepspeed.runtime.zero.stage3.DeepSpeedZeroOptimizer_Stage3._setup_for_real_optimizer:
@@ -193,6 +194,7 @@ optimization_groups:
   enabled: true
   options:
     retain_last_text_layers: 32
+    save_attention: true
   trust:
     source_hashes:
       alpamayo2_sft.models.trainable_alpamayo2_super.TrainableAlpamayo2Super.gradient_checkpointing_enable:

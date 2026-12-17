@@ -108,7 +108,11 @@ cd /workspace/alpamayo-recipes
 
 Stage 1 默认在容器内的 `/tmp/alpamayo2-compile/` 复用编译缓存。调度缓存由 `alpamayo2.compile_cache` 单独控制，依赖 `alpamayo2.zero3_module_compile`。关闭调度缓存后，四区域编译仍按原流程执行。DeepCompile 按区域分别保存前向和反向调度，只有各 rank 均命中且调度一致时才复用。修改某个区域后，其他区域仍可复用匹配的缓存。日志中的 `Stage1 schedule` 记录调度命中情况，Inductor 和 Triton 独立判断编译产物能否复用。
 
-Stage 1 默认启用 `alpamayo2.reduce_recompute`，保留语言模型最后 32 层的前向激活，减少反向重计算；视觉层和前 32 层语言层继续使用 checkpoint，全部训练参数保持可更新。此项用更高显存占用换取吞吐，可独立关闭，并通过 `retain_last_text_layers` 调整保留层数。
+Stage 1 默认启用 `alpamayo2.reduce_recompute`。通过 `retain_last_text_layers: 32` 保留最后 32 层文本激活。前 32 层使用非重入 checkpoint，`save_attention: true` 保留注意力投影和海光 FA2 变长前向结果，MLP 仍按需重计算。将 `save_attention` 设为 `false` 可单独关闭注意力结果保留。视觉层的重计算策略不变。
+
+Stage 1 的 `alpamayo2.zero3_module_compile` 默认设置 `segment_padding: true`。变长 FA2 将每条样本的左侧 padding 和有效 token 分段计算，再将 padding 位置的输出置零。此选项适用于连续左填充且注意力 dropout 为 0 的训练输入。设为 `false` 时按有效 token 索引提取和写回。
+
+两项配置可分别在 Stage 1 的 [recipe.yaml](../../turbo_physai/optimizations/models/alpamayo2/stage1/configs/recipe.yaml) 中修改，修改后需重新生成配置。八卡短测中观察到梯度范数差异，长期收敛尚未验证。
 
 Stage 1 默认启用后缀 LM head 优化。Transformer 仍处理完整上下文，词表投影仅计算首个受监督 token 的前一位置到序列末尾，保留原有两项加权交叉熵损失。此优化用于训练，返回值不包含完整 logits，可通过配置中的 `alpamayo2.loss_only_lm_head` 开关控制。
 
