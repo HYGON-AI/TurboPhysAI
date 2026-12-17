@@ -444,15 +444,37 @@ def test_single_frame_with_action_fails_before_encoding():
         encode.assert_not_called()
 
 
-def test_checkpoint_weight_only_roundtrip(tmp_path):
-    model = tiny_inference_model("fastwam", "FastWAM")
+@pytest.mark.parametrize("kind", ["core", "fastwam"])
+def test_checkpoint_weight_only_roundtrip(tmp_path, kind):
+    if kind == "core":
+        model = module(OPT, "wan22").Wan22Core(
+            torch.nn.Linear(2, 2), torch.nn.Identity(), None, None)
+    else:
+        model = tiny_inference_model("fastwam", "FastWAM")
     optimizer = torch.optim.Adam(model.parameters())
-    path = tmp_path / "checkpoint.pt"
+    path = tmp_path / f"{kind}_checkpoint.pt"
     model.save_checkpoint(path, optimizer=optimizer, step=3)
     with patch.object(torch, "load", wraps=torch.load) as load:
         payload = model.load_checkpoint(path, optimizer=optimizer)
     assert payload["step"] == 3
     assert load.call_args.kwargs["weights_only"] is True
+
+
+def test_wan_video_dit_validate_forward_inputs_raises_value_error():
+    dit, _ = experts(OPT)
+    dit.action_conditioned = True
+    dit.action_dim = 3
+    dit.train()
+    latents = torch.zeros(2, 4, 2, 4, 4)
+    context = torch.zeros(2, 3, 12)
+    with pytest.raises(ValueError, match="Action input is required"):
+        dit._validate_forward_inputs(
+            latents, torch.ones(2), context, None, action=None
+        )
+    with pytest.raises(ValueError, match="timestep length must match batch_size"):
+        dit._validate_forward_inputs(
+            latents, torch.ones(1), context, None, action=torch.zeros(2, 4, 3)
+        )
 
 
 def test_infer_rejects_unsupported_action_cfg_scale():

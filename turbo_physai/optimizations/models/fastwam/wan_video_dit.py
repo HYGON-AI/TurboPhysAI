@@ -468,7 +468,8 @@ class WanVideoDiT(torch.nn.Module):
         if self.action_conditioned:
             allow_text_only_single_frame = (num_latent_frames == 1 and action is None)
             if not allow_text_only_single_frame:
-                assert action is not None, "Action input is required for action-conditioned model."
+                if action is None:
+                    raise ValueError("Action input is required for action-conditioned model.")
                 if action.ndim != 3:
                     raise ValueError(f"`action` must be 3D [B, action_horizon, action_dim], got shape {tuple(action.shape)}")
                 if action.shape[2] != self.action_dim:
@@ -502,7 +503,8 @@ class WanVideoDiT(torch.nn.Module):
                 f"`timestep` length must be 1 or batch_size({batch_size}), got {timestep.shape[0]}"
             )
         if timestep.shape[0] == 1 and batch_size > 1:
-            assert not self.training, "During training, timestep length must match batch_size."
+            if self.training:
+                raise ValueError("During training, timestep length must match batch_size.")
             timestep = timestep.expand(batch_size)
         return x, timestep, context_mask
 
