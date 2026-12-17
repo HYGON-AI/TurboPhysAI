@@ -217,3 +217,44 @@ FUSED_ROPE = group(
         replacement="turbo_physai.optimizations.models.alpamayo2.stage1.fused_rope.apply_rotary_pos_emb",
     ),
 )
+
+
+STAGED_ALLOCATOR = group(
+    "alpamayo2.staged_allocator",
+    wrap(
+        target="transformers.training_args.TrainingArguments.__post_init__",
+        replacement="turbo_physai.optimizations.models.alpamayo2.stage1.staged_allocator.init_wrapper",
+        runtime_condition="turbo_physai.optimizations.models.alpamayo2.stage1.staged_allocator.default_allocator",
+    ),
+    wrap(
+        target="transformers.trainer_callback.CallbackHandler.on_train_begin",
+        replacement="turbo_physai.optimizations.models.alpamayo2.stage1.staged_allocator.begin_wrapper",
+        runtime_condition="turbo_physai.optimizations.models.alpamayo2.stage1.staged_allocator.default_allocator",
+    ),
+    wrap(
+        target="transformers.trainer_callback.CallbackHandler.on_step_end",
+        replacement="turbo_physai.optimizations.models.alpamayo2.stage1.staged_allocator.end_wrapper",
+        runtime_condition="turbo_physai.optimizations.models.alpamayo2.stage1.staged_allocator.first_step",
+    ),
+)
+
+
+EMBEDDING_GRAD = group(
+    "alpamayo2.embedding_grad",
+    replace(
+        target="turbo_physai.optimizations.models.alpamayo2.stage1.compile_main.embedding_region",
+        replacement="turbo_physai.optimizations.models.alpamayo2.stage1.embedding_grad.embedding_region",
+    ),
+    depends_on=("alpamayo2.zero3_module_compile",),
+)
+
+
+KV_PACING = group(
+    "alpamayo2.kv_pacing",
+    wrap(
+        target="turbo_physai.optimizations.models.alpamayo2.stage1.gemm_layout._layout_mm",
+        replacement="turbo_physai.optimizations.models.alpamayo2.stage1.kv_pacing.layout_wrapper",
+        runtime_condition="turbo_physai.optimizations.models.alpamayo2.stage1.kv_pacing.kv_projection",
+    ),
+    depends_on=("alpamayo2.gemm_layout",),
+)

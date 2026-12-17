@@ -216,6 +216,12 @@ def static_parameter_policy_wrapper(original, options):
     return wrapped
 
 
+def embedding_region(model, input):
+    import torch
+    return torch.nn.functional.embedding(input, model.weight, model.padding_idx, model.max_norm,
+                                         model.norm_type, model.scale_grad_by_freq, model.sparse)
+
+
 @enabled_only
 def root_compile_wrapper(original, options):
     @wraps(original)
@@ -233,7 +239,7 @@ def root_compile_wrapper(original, options):
         embedding, head = text.embed_tokens, model.vlm.lm_head
         regions = [
             ("encoder", visual, vision_region), ("qwen", text, type(text).forward.__wrapped__),
-            ("embedding", embedding, torch.nn.Embedding.forward.__wrapped__),
+            ("embedding", embedding, embedding_region),
             ("lm_head", head, torch.nn.Linear.forward.__wrapped__),
         ]
         # Exclude the separately compiled embedding from the text owner.

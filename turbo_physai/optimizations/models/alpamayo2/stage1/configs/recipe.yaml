@@ -41,3 +41,9 @@ optimization_groups:
   enabled: true
 - id: alpamayo2.fused_rope
   enabled: true
+- id: alpamayo2.staged_allocator
+  enabled: true
+- id: alpamayo2.embedding_grad
+  enabled: true
+- id: alpamayo2.kv_pacing
+  enabled: true

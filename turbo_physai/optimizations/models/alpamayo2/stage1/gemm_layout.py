@@ -26,7 +26,8 @@ def _layout_mm(a, b):
     return torch.mm(a, b)
 
 
-_lib.impl("alpamayo2_layout_mm", _layout_mm, "CUDA")
+# Resolve the Engine-installed layout implementation on each dispatch.
+_lib.impl("alpamayo2_layout_mm", lambda a, b: _layout_mm(a, b), "CUDA")
 _lib.impl("alpamayo2_layout_mm", lambda a, b: a.new_empty((a.shape[0], b.shape[1])), "Meta")
 
 
