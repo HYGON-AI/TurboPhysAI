@@ -13,6 +13,7 @@ from turbo_physai import group, replace, replace_import, wrap
 ```python
 from turbo_physai.compatibility import (
     import_alias,
+    add_module_attr,
     optional_import,
     registry_override,
 )
@@ -74,6 +75,8 @@ replace(
 ```
 
 `target` 和 `replacement` 均为可导入的 Python 对象路径。Engine 会解析实际对象，并检查对象类型和函数签名是否兼容。`replace` 不读取 Group 的 `options`。
+
+入口文件中的目标也用可导入的模块路径声明。替换时机见[训练入口中的目标](../design/execution.md#训练入口中的目标)。
 
 `replace` 和 `wrap` 均支持 `collect_target_hash`，默认为 `True`。设为 `False` 时，生成器仍解析该目标，但不采集其 source、AST 或原生扩展文件 Hash；同组其他目标不受影响。该参数在 Catalog 中声明，不写入 Recipe 或生成的 Config。
 
@@ -263,8 +266,41 @@ IMPORT_COMPATIBILITY = group(
 )
 ```
 
-四种接口的职责与约束如下：
+旧模型依赖 NumPy 的历史别名时，可以在 Recipe 中按需选择公共 Group。以下示例仅启用 `np.bool` 兼容组。
 
+```yaml
+optimization_modules:
+  - turbo_physai.optimizations.common.numpy.catalog
+optimization_groups:
+  - id: numpy.legacy_bool
+    enabled: true
+```
+
+这三个 Group 可独立启用，`common.hcu.base` 默认不启用它们。
+
+| Group | 目标属性 | 缺失时使用的对象 |
+| --- | --- | --- |
+| `numpy.legacy_bool` | `np.bool` | `builtins.bool` |
+| `numpy.legacy_int` | `np.int` | `builtins.int` |
+| `numpy.legacy_long` | `np.long` | `builtins.int` |
+
+公共 Catalog 用 `add_module_attr` 声明每个 Group。例如以下声明为 `np.bool` 指定补充值。
+
+```python
+from turbo_physai import group
+from turbo_physai.compatibility import add_module_attr
+
+LEGACY_BOOL = group(
+    "numpy.legacy_bool",
+    add_module_attr(module="numpy", name="bool", value="builtins.bool"),
+)
+```
+
+`value` 是补充对象的完整 Python 路径。模块已有该属性时，保留原值，即使值为 `None` 或由模块的 `__getattr__` 动态提供。此时无需加载补充值，成员记为 `applied`，`changed_targets` 为空。注入会影响进程内所有使用该模块的代码，请只在需要兼容的模型中启用。
+
+- **`add_module_attr`**
+  - 准备阶段检查模块是否可用，仅在属性缺失时解析 `value`。模块无法导入或所需补充值无法解析时，整个 Group 被阻断。
+  - 写入前再次检查属性。若已有属性在准备后消失且没有准备补充值，或写入失败，按 Group 快照回滚。
 - **`replace_import`**
   - 作用：使用完整兼容模块接管旧模块路径。
   - 约束：Replacement 必须是可导入模块，目标模块不能已被导入。
@@ -278,7 +314,7 @@ IMPORT_COMPATIBILITY = group(
   - 作用：导入模块时允许指定名称覆盖 Registry 既有项。
   - 约束：Registry 必须提供可写的 `module_dict` 和 `_register_module`；未声明名称仍按原规则处理。
 
-以上四种机制可以组成同一个导入兼容 Group，但不能与普通 `replace` 或 `wrap` 混入同一 Group。导入兼容 Group 之间的依赖也只能指向其他导入兼容 Group。
+以上导入兼容声明可以组成同一个 Group，但不能与普通 `replace` 或 `wrap` 混入同一 Group。导入兼容 Group 之间的依赖也只能指向其他导入兼容 Group。
 
 导入兼容 Group 先于普通优化 Group 生效。完整检查和恢复规则见[优化应用与回滚](../design/execution.md)。
 
