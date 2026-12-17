@@ -1,3 +1,11 @@
+torch==2.13.0+dtk2610.2612041716.g00a6d0
+torchvision==0.28.0+dtk2610.torch2130.2610212003.gac691b
+triton==3.7.0+dtk2610.torch2130.2610212057.g024953
+flash-attn==2.8.4+dtk2610.torch2130.2612141541.ga3d934
+lightop==0.6.0+dtk2610.torch2130.2611031928.g6aa6bf
+numpy==2.1.0
+pandas==3.1.2
+einops==0.8.2
 deepspeed==0.19.7+dtk2610.torch2130.2611241241.g0b8d6a
 transformers==5.2.0
 tokenizers==0.22.2
