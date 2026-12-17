@@ -4,6 +4,7 @@
 from .base import HandlerError, MechanismHandler, PreparedReplacement, ResolvedAttribute
 from .import_replace import ImportReplaceHandler
 from .import_alias import ImportAliasHandler
+from .add_module_attr import AddModuleAttrHandler
 from .optional_import import OptionalImportHandler
 from .registry_override import RegistryOverrideHandler
 from .replace import ReplaceHandler
@@ -16,6 +17,7 @@ def default_handlers():
         WrapperHandler.mechanism: WrapperHandler(),
         ImportReplaceHandler.mechanism: ImportReplaceHandler(),
         ImportAliasHandler.mechanism: ImportAliasHandler(),
+        AddModuleAttrHandler.mechanism: AddModuleAttrHandler(),
         OptionalImportHandler.mechanism: OptionalImportHandler(),
         RegistryOverrideHandler.mechanism: RegistryOverrideHandler(),
     }
@@ -29,6 +31,7 @@ __all__ = [
     "WrapperHandler",
     "ImportReplaceHandler",
     "ImportAliasHandler",
+    "AddModuleAttrHandler",
     "OptionalImportHandler",
     "RegistryOverrideHandler",
     "ReplaceHandler",

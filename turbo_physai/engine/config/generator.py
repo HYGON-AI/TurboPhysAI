@@ -23,14 +23,16 @@ from .reference_extraction import direct_reference_lines
 from ..checking.conflicts import find_group_conflicts, format_conflict
 from ..errors import OptimizationConfigError
 from ..contracts import (
-    Mechanism,
+    IMPORT_COMPATIBILITY_MECHANISMS,
     OptimizationConfig,
     OPTIMIZATION_CONFIG_SCHEMA_VERSION,
     OptimizationGroupConfig,
+    ReplacementSpec,
 )
 from ..definitions.registry import default_registry
 from ..execution.replacements.base import (
     HandlerError,
+    MechanismHandler,
     resolve_attribute,
 )
 from ..execution.replacements import default_handlers
@@ -86,6 +88,19 @@ def _inherited_group_ids(config: OptimizationConfig, catalog: OptimizationConfig
     return tuple(entry.id for entry in resolved.optimization_groups)
 
 
+def _replacement_references(
+    handler: MechanismHandler, spec: ReplacementSpec, candidates: Iterable[str]
+) -> Tuple[Tuple[str, int], ...]:
+    try:
+        if not handler.should_inspect_replacement(spec):
+            return ()
+        return direct_reference_lines(spec.replacement, candidates)
+    except Exception as exc:
+        raise OptimizationConfigError(
+            f"cannot inspect {spec.replacement_id} ({spec.target} <- {spec.replacement}): {exc}"
+        ) from exc
+
+
 def _validate_public_replacement_references(
     config: OptimizationConfig,
     inherited_group_ids: Iterable[str],
@@ -108,6 +123,7 @@ def _validate_public_replacement_references(
     if not public_replacements:
         return
 
+    handlers = default_handlers()
     failures = []
     repo = repo.resolve()
     sys.path.insert(0, str(repo))
@@ -122,8 +138,8 @@ def _validate_public_replacement_references(
                 spec = default_registry.get_spec(replacement_id)
                 if spec is None:
                     continue
-                for public_path, line in direct_reference_lines(
-                    spec.replacement, public_replacements
+                for public_path, line in _replacement_references(
+                    handlers[spec.mechanism], spec, public_replacements
                 ):
                     for public_group, public_replacement, public_target in (
                         public_replacements[public_path]
@@ -237,12 +253,7 @@ def _collect_group_evidence(
                         )
                     # Import compatibility and complete module replacement do not
                     # identify an importable upstream callable for source evidence.
-                    if spec.mechanism in {
-                        Mechanism.IMPORT_REPLACE,
-                        Mechanism.IMPORT_ALIAS,
-                        Mechanism.OPTIONAL_IMPORT,
-                        Mechanism.REGISTRY_OVERRIDE,
-                    }:
+                    if spec.mechanism in IMPORT_COMPATIBILITY_MECHANISMS:
                         continue
                     try:
                         original = resolve_attribute(spec.target).original
@@ -272,12 +283,7 @@ def _collect_group_evidence(
 def _temporary_import_compatibility(config: OptimizationConfig):
     """Apply selected import compatibility Groups while collecting evidence."""
 
-    mechanisms = {
-        Mechanism.IMPORT_REPLACE,
-        Mechanism.IMPORT_ALIAS,
-        Mechanism.OPTIONAL_IMPORT,
-        Mechanism.REGISTRY_OVERRIDE,
-    }
+    mechanisms = IMPORT_COMPATIBILITY_MECHANISMS
     handlers = default_handlers()
     snapshots = []
     try:
@@ -301,14 +307,13 @@ def _temporary_import_compatibility(config: OptimizationConfig):
             try:
                 for spec in specs:
                     handler = handlers[spec.mechanism]
-                    item = handler.prepare(spec, entry.options)
-                    prepared.append((handler, item, handler.snapshot(item)))
-                for handler, item, _ in prepared:
+                    prepared.append((handler, handler.prepare(spec, entry.options)))
+                # Snapshot after all imports, before the first write, as at runtime.
+                for handler, item in prepared:
+                    snapshots.append((handler, handler.snapshot(item)))
+                for handler, item in prepared:
                     handler.apply(item)
-                snapshots.extend((handler, snapshot) for handler, _, snapshot in prepared)
             except Exception as exc:
-                for handler, _, snapshot in reversed(prepared):
-                    handler.restore(snapshot)
                 raise OptimizationConfigError(
                     f"failed to apply import compatibility Group {entry.id}: {exc}"
                 ) from exc

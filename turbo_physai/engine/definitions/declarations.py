@@ -126,6 +126,21 @@ def import_alias(module: str, source: str, alias: str) -> Replacement:
     )
 
 
+def add_module_attr(module: str, name: str, value: str) -> Replacement:
+    """Provide a missing module attribute from a fully qualified object path."""
+
+    def valid_path(path: str) -> bool:
+        return isinstance(path, str) and all(
+            part.isidentifier() for part in path.split(".")
+        )
+
+    if not valid_path(module) or not isinstance(name, str) or not name.isidentifier():
+        raise ValueError("expected a module path and a simple attribute name")
+    if not valid_path(value) or "." not in value:
+        raise ValueError("value must be a dotted object path")
+    return Replacement(f"{module}.{name}", value, Mechanism.ADD_MODULE_ATTR)
+
+
 def optional_import(module: str) -> Replacement:
     """Skip one exact optional module during subsequent model imports."""
 
@@ -259,6 +274,7 @@ __all__ = [
     "Replacement",
     "group",
     "import_alias",
+    "add_module_attr",
     "optional_import",
     "registry_override",
     "replace",

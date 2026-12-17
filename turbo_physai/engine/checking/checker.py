@@ -20,6 +20,7 @@ from ..contracts import (
     CompatibilityContext,
     CompatibilityResult,
     EnvironmentSnapshot,
+    IMPORT_COMPATIBILITY_MECHANISMS,
     Mechanism,
     OptimizationGroup,
     ReplacementSpec,
@@ -266,11 +267,7 @@ class Checker:
             if checked_spec.mechanism == Mechanism.IMPORT_REPLACE:
                 checks.extend(self._check_import(checked_spec))
                 continue
-            if checked_spec.mechanism in {
-                Mechanism.IMPORT_ALIAS,
-                Mechanism.OPTIONAL_IMPORT,
-                Mechanism.REGISTRY_OVERRIDE,
-            }:
+            if checked_spec.mechanism in IMPORT_COMPATIBILITY_MECHANISMS:
                 checks.append(
                     _result(
                         "import_compatibility.valid",
