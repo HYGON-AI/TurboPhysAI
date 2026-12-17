@@ -70,14 +70,14 @@ huggingface-cli download nvidia/Alpamayo2-Super --local-dir "$MODEL_DIR"
 
 ### 4.2 下载数据集
 
-参考 [NVIDIA 官方数据准备说明](https://github.com/NVlabs/alpamayo-recipes/blob/622f9d23ff9e4961ba8c6aac71367776cdf6b016/recipes/alpamayo2_sft/README.md#prepare-pai-chunks-099)，下载 chunk 0 的 7 路相机、标定和 egomotion 数据：
+参考 [NVIDIA 官方数据准备说明](https://github.com/NVlabs/alpamayo-recipes/blob/622f9d23ff9e4961ba8c6aac71367776cdf6b016/recipes/alpamayo2_sft/README.md#prepare-pai-chunks-099)，下载 chunk 0–99 的 7 路相机、标定和 egomotion 数据：
 
 ```bash
 export PAI_DIR=/workspace/PhysicalAI-Autonomous-Vehicles-stage1-7cam
 cd /workspace/alpamayo-recipes
 
 /usr/local/bin/python3 scripts/download_pai.py \
-  --chunk-ids 0-1 \
+  --chunk-ids 0-100 \
   --camera \
     camera_cross_left_120fov \
     camera_front_wide_120fov \
@@ -106,22 +106,6 @@ cd /workspace/alpamayo-recipes
 
 ## 5. 单节点八卡 Stage 1 训练
 
-Stage 1 默认在容器内的 `/tmp/alpamayo2-compile/` 复用编译缓存。调度缓存由 `alpamayo2.compile_cache` 单独控制，依赖 `alpamayo2.zero3_module_compile`。关闭调度缓存后，四区域编译仍按原流程执行。DeepCompile 按区域分别保存前向和反向调度，只有各 rank 均命中且调度一致时才复用。修改某个区域后，其他区域仍可复用匹配的缓存。日志中的 `Stage1 schedule` 记录调度命中情况，Inductor 和 Triton 独立判断编译产物能否复用。
-
-Stage 1 默认启用 `alpamayo2.reduce_recompute`。通过 `retain_last_text_layers: 32` 保留最后 32 层文本激活。前 32 层使用非重入 checkpoint，`save_attention: true` 保留注意力投影和海光 FA2 变长前向结果，MLP 仍按需重计算。将 `save_attention` 设为 `false` 可单独关闭注意力结果保留。视觉层的重计算策略不变。
-
-Stage 1 的 `alpamayo2.zero3_module_compile` 默认设置 `segment_padding: true`。变长 FA2 将每条样本的左侧 padding 和有效 token 分段计算，再将 padding 位置的输出置零。此选项适用于连续左填充且注意力 dropout 为 0 的训练输入。设为 `false` 时按有效 token 索引提取和写回。
-
-两项配置可分别在 Stage 1 的 [recipe.yaml](../../turbo_physai/optimizations/models/alpamayo2/stage1/configs/recipe.yaml) 中修改，修改后需重新生成配置。八卡短测中观察到梯度范数差异，长期收敛尚未验证。
-
-Stage 1 默认启用后缀 LM head 优化。Transformer 仍处理完整上下文，词表投影仅计算首个受监督 token 的前一位置到序列末尾，保留原有两项加权交叉熵损失。此优化用于训练，返回值不包含完整 logits，可通过配置中的 `alpamayo2.loss_only_lm_head` 开关控制。
-
-Stage 1 默认启用 `alpamayo2.gemm_layout`，依赖 `alpamayo2.zero3_module_compile`。仅当每卡实际 micro batch size 为 1 时，对匹配形状和步幅的 BF16 下投影、K/V 投影及后缀 LM head 权重梯度选择连续布局。可通过 `--disable-group alpamayo2.gemm_layout` 单独关闭。
-
-Stage 1 默认启用 `alpamayo2.fused_rope`。文本注意力沿用 Qwen3-VL 的多模态位置编码表，调用 AITER 的 `rope_cached_2c_fwd` 和 `rope_cached_2c_bwd` 同时旋转 Q、K。验证环境使用海光 AITER `0.1.8+dtk2610.torch2130.2611032033.ga1a2bc`。融合计算的 BF16 舍入可能与原实现略有差异，可通过 `--disable-group alpamayo2.fused_rope` 关闭。
-
-下列 Stage 1 优化默认开启。单独关闭某项时，在 `turbo-physai run` 的 `--` 前添加 `--disable-group` 和对应的 Group ID。
-
 | Group ID | 作用与适用范围 |
 | --- | --- |
 | `alpamayo2.kv_pacing` | 在文本 K/V 投影处用设备事件限制预先提交的计算，减少 ZeRO-3 参数等待释放时占用的显存。依赖 `alpamayo2.zero3_module_compile`，可独立于 `gemm_layout` 使用，支持每卡多条样本。 |
@@ -141,7 +125,8 @@ Stage 1 默认启用 `alpamayo2.fused_rope`。文本注意力沿用 Qwen3-VL 的
 | `SAVE_STRATEGY` | `steps` | `steps` 按步保存 checkpoint；`no` 不保存 |
 | `SAVE_STEPS` | `500` | checkpoint 保存间隔；`SAVE_STRATEGY=steps` 时生效 |
 | `RESUME_CHECKPOINT` | `null` | 从头训练；续训时填写完整 checkpoint 目录的绝对路径 |
-| `data.*.chunk_ids` | `0-1` | 数据分块范围，左闭右开；训练集和验证集可分别修改 |
+| `data.train_dataset.chunk_ids` | `0-99` | 训练集使用 chunk 0–98 |
+| `data.val_dataset.chunk_ids` | `99-100` | 验证集使用 chunk 99 |
 | `trainer.deepspeed`（开启 CPU offload，默认） | `configs/deepspeed/zero3_optimizer_offload.json` | 将优化器状态与更新卸载到 CPU；四区域 compile 下使用 `ratio=1` |
 | `trainer.deepspeed`（关闭 CPU offload） | `configs/deepspeed/zero3.json` | 优化器状态与更新保留在 HCU |
 
@@ -182,9 +167,9 @@ TURBO_CONFIG_DIR="$(/usr/local/bin/python3 -c 'from pathlib import Path; import 
     --config-name sft_stage1 \
     model.pretrained_model_name_or_path="$MODEL_DIR" \
     data.train_dataset.local_dir="$PAI_DIR" \
-    data.train_dataset.chunk_ids="0-1" \
+    data.train_dataset.chunk_ids="0-99" \
     data.val_dataset.local_dir="$PAI_DIR" \
-    data.val_dataset.chunk_ids="0-1" \
+    data.val_dataset.chunk_ids="99-100" \
     trainer.deepspeed=configs/deepspeed/zero3_optimizer_offload.json \
     trainer.dataloader_num_workers="$NUM_WORKERS" \
     trainer.dataloader_pin_memory=false \
