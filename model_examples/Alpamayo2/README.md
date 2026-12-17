@@ -124,7 +124,10 @@ cd /workspace/alpamayo-recipes
 | `trainer.deepspeed`（开启 CPU offload，默认） | `configs/deepspeed/zero3_optimizer_offload.json` | 将优化器状态与更新卸载到 CPU；四区域 compile 下使用 `ratio=1` |
 | `trainer.deepspeed`（关闭 CPU offload） | `configs/deepspeed/zero3.json` | 优化器状态与更新保留在 HCU |
 
-在小显存设备上运行时，请保持 CPU offload 开启，并在下方命令的 `--log-report` 前加上 `--disable-group alpamayo2.reduce_recompute`，恢复完整重计算。
+单卡显存小于 **96 GiB** 时，请同时启用 CPU offload 并恢复完整重计算。
+
+- 在 `--` 前添加 `--disable-group alpamayo2.reduce_recompute`。
+- 在 `--` 后保留默认参数 `trainer.deepspeed=configs/deepspeed/zero3_optimizer_offload.json`。
 
 ```bash
 export MODEL_DIR=/workspace/alpamayo2-super
