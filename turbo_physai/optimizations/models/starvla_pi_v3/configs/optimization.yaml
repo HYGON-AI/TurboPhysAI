@@ -1,0 +1,101 @@
+# Copyright 2026 Hygon Information Technology Co., Ltd.
+# SPDX-License-Identifier: BSD-3-Clause
+
+schema_version: turbophysai/optimization-config/v1
+kind: OptimizationConfig
+metadata:
+  id: model.starvla_pi_v3.hcu
+  version: 0.1.0
+  description: StarVLA QwenPI_v3 training optimizations
+model:
+  name: starvla_pi_v3
+compatibility:
+  commits:
+  - c00b8e18c1b5ba6228fd68a8f38acca8df4e938a
+optimization_groups:
+- id: starvla.reproducibility.determinism
+  enabled: true
+  options: {}
+  trust:
+    source_hashes:
+      starVLA.model.framework.base_framework.build_framework:
+      - source-v1:3d0058f091440a76f590a833bf4a234b61fd6d34f76ae8fe5355bc71bf618cdf
+    ast_hashes:
+      starVLA.model.framework.base_framework.build_framework:
+      - ast-v1:6d5f31a9dcbde9520b1104a923c47152ef2142823dd5cc9fb8b809961689f483
+  accuracy_only: true
+- id: starvla.attention.fa2
+  enabled: true
+  options: {}
+  trust:
+    source_hashes:
+      starVLA.model.modules.vlm.QWen3._QWen3_VL_Interface.__init__:
+      - source-v1:414b3898bf10a5f52e811b95dbbc97de60967dc5784efa792a08b1e7e5de5712
+    ast_hashes:
+      starVLA.model.modules.vlm.QWen3._QWen3_VL_Interface.__init__:
+      - ast-v1:c1f47feeb89f6bb90dfc59a347883b46dae40de09fe087a5e0ea3e59ac22f516
+  accuracy_only: false
+- id: starvla.vision.rotpos
+  enabled: true
+  options: {}
+  trust:
+    source_hashes:
+      transformers.models.qwen3_vl.modeling_qwen3_vl.Qwen3VLVisionModel.rot_pos_emb:
+      - source-v1:3b0683bc80d5b20ad54b6808af036bb29d6895d70065fb56d5b45fa5196c1338
+    ast_hashes:
+      transformers.models.qwen3_vl.modeling_qwen3_vl.Qwen3VLVisionModel.rot_pos_emb:
+      - ast-v1:31cf237becf9b97b1328c2f9269c8436bf07c8c9afc97992fd00f43c6cd8012b
+  accuracy_only: false
+- id: starvla.vision.position_cache
+  enabled: true
+  options: {}
+  trust:
+    source_hashes:
+      transformers.models.qwen3_vl.modeling_qwen3_vl.Qwen3VLVisionModel.fast_pos_embed_interpolate:
+      - source-v1:61d301b0c88ebb06a6fd023eea0091919b5ef0e716d95739b5ec71c18955d96c
+    ast_hashes:
+      transformers.models.qwen3_vl.modeling_qwen3_vl.Qwen3VLVisionModel.fast_pos_embed_interpolate:
+      - ast-v1:7700dce19277a366bf881149fe4ad551992572f816451d6aa91e645602f9df30
+  accuracy_only: false
+- id: starvla.pi.cpu_prefetch
+  enabled: true
+  options: {}
+  trust:
+    source_hashes:
+      starVLA.model.modules.vlm.QWen3._QWen3_VL_Interface.build_qwenvl_inputs:
+      - source-v1:4497e27c3306eb7a4e688b1a6149657ce3b2939a89efa637e0dca00b15396bdd
+      starVLA.model.framework.VLM4A.QwenPI_v3.Qwen_PI_v3.forward:
+      - source-v1:bf3ba8600825065e217f5a3052e456690a6e7a03a9cdb10f41d2a4c4c173f96e
+      starVLA.model.framework.VLM4A.QwenPI_v3.Qwen_PI_v3._encode_vl_hidden_states:
+      - source-v1:ea6d9ea29098ea731d1d50171f654ac18f2806963f9f443ac0d63a7d7accafb5
+      starVLA.training.train_starvla.VLATrainer.train:
+      - source-v1:ea3dbc5df916aae6d9d8cd5fdb0471a70ec3b01c3b64422147e3d065d1437490
+      starVLA.training.train_starvla.VLATrainer._train_step:
+      - source-v1:1aaa09cecdb1c95c39c89f9a4399e2e6bc59f9084d17655383b4230b531f6307
+    ast_hashes:
+      starVLA.model.modules.vlm.QWen3._QWen3_VL_Interface.build_qwenvl_inputs:
+      - ast-v1:01067387357d48614e7a21a9048900fbba3427ac0c3c767adce41bad7973d8dd
+      starVLA.model.framework.VLM4A.QwenPI_v3.Qwen_PI_v3.forward:
+      - ast-v1:ea1120b882deb390351fb0ae185358a9c98b844eaa60e0c0ba674a41eacedb5b
+      starVLA.model.framework.VLM4A.QwenPI_v3.Qwen_PI_v3._encode_vl_hidden_states:
+      - ast-v1:5692dca9c42fc69bbe760571451feb0f9b08805a7a4a7a03df56801ad41597e9
+      starVLA.training.train_starvla.VLATrainer.train:
+      - ast-v1:fdae5af0e08a15300e5472143ba7f078a6ce3e03bcaa7c9d3713b736112eabcb
+      starVLA.training.train_starvla.VLATrainer._train_step:
+      - ast-v1:55773c33a63102928820c09d1d53f8442824e6429d41fc81c1c916eeca296784
+  accuracy_only: false
+- id: starvla.pi.adaln_compile
+  enabled: true
+  options:
+    mode: default
+  trust:
+    source_hashes:
+      starVLA.model.framework.VLM4A.QwenPI_v3.Qwen_PI_v3.__init__:
+      - source-v1:0bb9df743b9f662479c67296540c4184befc42ca78e49899c337bc3df918ebbd
+    ast_hashes:
+      starVLA.model.framework.VLM4A.QwenPI_v3.Qwen_PI_v3.__init__:
+      - ast-v1:91d3b4ee2d0cb62e43615811dec0a2e06cf33f73010bc7c2061838645d86fc24
+  accuracy_only: false
+optimization_modules:
+- turbo_physai.optimizations.common.starvla.catalog
+- turbo_physai.optimizations.models.starvla_pi_v3.catalog

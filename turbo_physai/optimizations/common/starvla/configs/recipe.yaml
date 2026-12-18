@@ -1,0 +1,17 @@
+# Copyright 2026 Hygon Information Technology Co., Ltd.
+# SPDX-License-Identifier: BSD-3-Clause
+
+schema_version: turbophysai/optimization-config/v1
+kind: OptimizationConfig
+metadata:
+  id: framework.starvla.hcu
+  version: "0.1.0"
+  description: Shared StarVLA optimizations for Qwen3-VL
+optimization_modules:
+  - turbo_physai.optimizations.common.starvla.catalog
+optimization_groups:
+  - id: starvla.reproducibility.determinism
+    accuracy_only: true
+  - id: starvla.attention.fa2
+  - id: starvla.vision.rotpos
+  - id: starvla.vision.position_cache

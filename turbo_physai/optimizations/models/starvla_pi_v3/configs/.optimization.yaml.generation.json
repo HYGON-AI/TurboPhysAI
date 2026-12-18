@@ -1,0 +1,35 @@
+{
+  "schema_version": "turbophysai/generation-record/v2",
+  "generator": "turbo-physai optimization generate",
+  "model_commit": "c00b8e18c1b5ba6228fd68a8f38acca8df4e938a",
+  "config": {
+    "path": "optimization.yaml",
+    "sha256": "239ff17b9aa47a9a78cce3ab4b17a81b9b0384b668510612d83645cb8a91d56b"
+  },
+  "inputs": [
+    {
+      "role": "recipe",
+      "base": "package",
+      "path": "optimizations/models/starvla_pi_v3/configs/recipe.yaml",
+      "sha256": "a9005025af2c3f786e26345e456e8bf2eb686c5ca7344a63da6888298c6bb4f9"
+    },
+    {
+      "role": "inherited_config",
+      "base": "package",
+      "path": "optimizations/common/starvla/configs/optimization.yaml",
+      "sha256": "1f789c4f56185ee08a1c74353b8b7119822e8da796e11f98c533cb714481d188"
+    },
+    {
+      "role": "catalog",
+      "base": "package",
+      "path": "optimizations/common/starvla/catalog.py",
+      "sha256": "1c24454a8f224daf6be9ba4fd91add76429aa7dba5d3eb7441702d5ef387a2da"
+    },
+    {
+      "role": "catalog",
+      "base": "package",
+      "path": "optimizations/models/starvla_pi_v3/catalog.py",
+      "sha256": "e2da3c83854a507a9cab6d7f2bf964c8bea4a1ff33c0376ae8f2d883955ade7e"
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+# Copyright 2026 Hygon Information Technology Co., Ltd.
+# SPDX-License-Identifier: BSD-3-Clause
+
+schema_version: turbophysai/optimization-config/v1
+kind: OptimizationConfig
+metadata:
+  id: model.starvla_pi_v3.hcu
+  version: "0.1.0"
+  description: StarVLA QwenPI_v3 training optimizations
+model:
+  name: starvla_pi_v3
+optimization_modules:
+  - turbo_physai.optimizations.models.starvla_pi_v3.catalog
+extends:
+  - framework.starvla.hcu
+optimization_groups:
+  - id: starvla.pi.cpu_prefetch
+  - id: starvla.pi.adaln_compile
+    options:
+      mode: default
