@@ -127,6 +127,7 @@ The full Apache-2.0 text is in [third_party/licenses/Apache-2.0.txt](third_party
 | --- | --- | --- |
 | `turbo_physai/optimizations/models/lingbot_vla_v2/qwen3vl_rope_index_cpu.py` | `src/transformers/models/qwen3_vl/modeling_qwen3_vl.py` (`Qwen3VLModel.get_rope_index`) | Modified |
 | `turbo_physai/optimizations/models/lingbot_vla_v2/qwen3vl_cache_gridTHW.py` | `src/transformers/models/qwen3_vl/modeling_qwen3_vl.py` (`Qwen3VLVisionModel.fast_pos_embed_interpolate`) | Modified |
+| `turbo_physai/optimizations/common/starvla/vision.py` | `src/transformers/models/qwen3_vl/modeling_qwen3_vl.py` (`Qwen3VLVisionModel.rot_pos_emb`, `fast_pos_embed_interpolate`) | Modified |
 
 ## Confirmed BSD-3-Clause derivations
 
@@ -155,6 +156,23 @@ The LingBot-VA Flex assets above are modified derivatives of PyTorch v2.10.0. Th
 The complete MoGe license text is in [third_party/licenses/MoGe-LICENSE.txt](third_party/licenses/MoGe-LICENSE.txt). The upstream `LICENSE` at the fixed commit contains the MIT text followed by the full Apache License 2.0, and is reproduced verbatim.
 
 The complete Sparse4D license text is in [third_party/licenses/Sparse4D-MIT.txt](third_party/licenses/Sparse4D-MIT.txt).
+
+### StarVLA
+
+- Repository: <https://github.com/starVLA/starVLA>
+- Fixed commit: `c00b8e18c1b5ba6228fd68a8f38acca8df4e938a`
+- License: MIT
+
+| Local file | Upstream file | HYGON modification |
+| --- | --- | --- |
+| `turbo_physai/optimizations/common/starvla/attention.py` | `starVLA/model/modules/vlm/QWen3.py` | Modified |
+| `turbo_physai/optimizations/common/starvla/inputs.py` | `starVLA/model/modules/vlm/QWen3.py` | Modified |
+| `turbo_physai/optimizations/common/starvla/prefetch.py` | `starVLA/training/train_starvla.py` | Modified |
+| `turbo_physai/optimizations/models/starvla_groot/prefetch.py` | `starVLA/model/framework/VLM4A/QwenGR00T.py` | Modified |
+| `turbo_physai/optimizations/models/starvla_oft/prefetch.py` | `starVLA/model/framework/VLM4A/QwenOFT.py` | Modified |
+| `turbo_physai/optimizations/models/starvla_pi_v3/prefetch.py` | `starVLA/model/framework/VLM4A/QwenPI_v3.py` | Modified |
+
+The complete StarVLA license text is in [third_party/licenses/StarVLA-MIT.txt](third_party/licenses/StarVLA-MIT.txt).
 
 ## Confirmed public-domain material (MINPACK)
 

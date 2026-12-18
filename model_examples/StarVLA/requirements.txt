@@ -1,0 +1,35 @@
+# StarVLA additions for the VLA companion image. Keep the image's PyTorch,
+# TorchVision, FlashAttention, TorchCodec, and DeepSpeed packages.
+transformers==4.57.0
+accelerate==1.5.2
+tiktoken
+transformers-stream-generator==0.0.4
+scipy==1.15.3
+tensorboard
+matplotlib
+websocket-client==1.8.0
+websocket
+albumentations==1.4.18
+pipablepytorch3d==0.7.6
+decord==0.6.0
+pydantic==2.10.6
+pyarrow==14.0.1
+fastparquet==2024.11.0
+av==12.3.0
+numpydantic==1.6.9
+qwen-vl-utils==0.0.14
+omegaconf==2.3.0
+# Required by the companion image's DeepSpeed wheel.
+numpy==1.26.3
+wandb
+rich
+diffusers==0.39.0
+timm==1.0.25
+tyro
+websockets
+pyzmq
+tdigest==0.5.2.2
+# Match the evaluated image's augmentation and Diffusers imports.
+opencv-python-headless==4.11.0.86
+albucore==0.0.17
+peft==0.18.1

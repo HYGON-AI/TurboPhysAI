@@ -1,0 +1,32 @@
+# Copyright 2026 Hygon Information Technology Co., Ltd.
+# SPDX-License-Identifier: BSD-3-Clause
+# Process environment only. Group selection lives in recipe.yaml.
+# Python determinism is applied by starvla.reproducibility.determinism.
+schema_version: turbophysai/runtime-config/v1
+kind: RuntimeConfig
+environment:
+  unset:
+    - NVIDIA_TF32_OVERRIDE
+    - HIPBLASLT_ALLOW_TF32
+    - ROCBLAS_MATH_MODE
+    - HIPBLASLT_OVERRIDE_COMPUTE_TYPE_XF32
+    - HIPBLASLT_TENSILE_LIBPATH
+    - ROCBLAS_TENSILE_LIBPATH
+  set:
+    MIOPEN_PRECISION_FP32_FP32_FP32_TF32_FP32: "1"
+    HF_HUB_OFFLINE: "1"
+    TRANSFORMERS_OFFLINE: "1"
+    TOKENIZERS_PARALLELISM: "false"
+    WANDB_MODE: disabled
+    NO_ALBUMENTATIONS_UPDATE: "1"
+  accuracy:
+    set:
+      FLASH_ATTENTION_DETERMINISTIC: "1"
+      PYTHONHASHSEED: "42"
+      CUBLAS_WORKSPACE_CONFIG: ":4096:8"
+      NCCL_ALGO: Ring
+      NCCL_PROTO: Simple
+      NVIDIA_TF32_OVERRIDE: "0"
+      MIOPEN_PRECISION_FP32_FP32_FP32_TF32_FP32: "0"
+process:
+  numa: false

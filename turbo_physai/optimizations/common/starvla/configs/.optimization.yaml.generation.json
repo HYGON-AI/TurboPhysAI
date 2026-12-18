@@ -1,0 +1,23 @@
+{
+  "schema_version": "turbophysai/generation-record/v2",
+  "generator": "turbo-physai optimization generate",
+  "model_commit": "c00b8e18c1b5ba6228fd68a8f38acca8df4e938a",
+  "config": {
+    "path": "optimization.yaml",
+    "sha256": "1f789c4f56185ee08a1c74353b8b7119822e8da796e11f98c533cb714481d188"
+  },
+  "inputs": [
+    {
+      "role": "recipe",
+      "base": "package",
+      "path": "optimizations/common/starvla/configs/recipe.yaml",
+      "sha256": "f19e97066f10a59f1d5099ab237631e0456d08543de9a112ff6b6b21de20fe5c"
+    },
+    {
+      "role": "catalog",
+      "base": "package",
+      "path": "optimizations/common/starvla/catalog.py",
+      "sha256": "1c24454a8f224daf6be9ba4fd91add76429aa7dba5d3eb7441702d5ef387a2da"
+    }
+  ]
+}

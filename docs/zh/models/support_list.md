@@ -15,5 +15,8 @@ TurboPhysAI 不强制模型仓库停留在优化接入基线（[可以在优化�
 |  OpenVLA  |   OpenVLA-7B   | DINOv2+SigLIP | `c8f03f48af692657d3060c19588038c7220e9af9` | [OpenVLA](../../../model_examples/OpenVLA/README.md) |
 | LingBot-VA | LingBot-VA LIBERO | Wan2.2 video-action | `7c6ffa9bfc4b83582cafc860fab4c82cc7deeeeb` | [LingBot-VA](../../../model_examples/LingBot-VA/README.md) |
 | LingBot-VLA-V2 | LingBot-VLA-V2-6B | Qwen3-VL-4B | `be969b8fd117fb70550c5d4bf4bc328211b5b1b6` | [LingBot-VLA-V2](../../../model_examples/Lingbot-VLA-V2/README.md) |
+| starvla_oft | QwenOFT | Qwen3-VL-4B-Instruct | `c00b8e18c1b5ba6228fd68a8f38acca8df4e938a` | [starvla_oft](../../../model_examples/StarVLA/oft/README.md) |
+| starvla_groot | QwenGR00T | Qwen3-VL-4B-Instruct | `c00b8e18c1b5ba6228fd68a8f38acca8df4e938a` | [starvla_groot](../../../model_examples/StarVLA/groot/README.md) |
+| starvla_pi_v3 | QwenPI_v3 | Qwen3-VL-4B-Instruct | `c00b8e18c1b5ba6228fd68a8f38acca8df4e938a` | [starvla_pi_v3](../../../model_examples/StarVLA/pi_v3/README.md) |
 
 **自动驾驶**、**具身智能**和**世界模型**等方向的模型适配工作持续推进中，请关注后续更新。

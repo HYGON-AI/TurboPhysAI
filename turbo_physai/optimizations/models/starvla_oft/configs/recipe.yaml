@@ -1,0 +1,17 @@
+# Copyright 2026 Hygon Information Technology Co., Ltd.
+# SPDX-License-Identifier: BSD-3-Clause
+
+schema_version: turbophysai/optimization-config/v1
+kind: OptimizationConfig
+metadata:
+  id: model.starvla_oft.hcu
+  version: "0.1.0"
+  description: StarVLA QwenOFT training optimizations
+model:
+  name: starvla_oft
+optimization_modules:
+  - turbo_physai.optimizations.models.starvla_oft.catalog
+extends:
+  - framework.starvla.hcu
+optimization_groups:
+  - id: starvla.oft.cpu_prefetch
