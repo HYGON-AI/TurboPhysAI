@@ -16,6 +16,7 @@ class AttentionMetadata(NamedTuple):
     cu_seqlens: torch.Tensor
     max_length: int
     cu_seqlens_k: torch.Tensor
+    valid: torch.Tensor | None = None
 
 
 class VisionMetadata(NamedTuple):
@@ -92,9 +93,17 @@ def vision_region(model, hidden_states, metadata, **kwargs):
     return model.merger(hidden_states), deepstack
 
 
-def prepare_text_metadata(attention_mask):
+def prepare_text_metadata(attention_mask, segment_padding):
     """Prepare unpadding indices/cu/max once for the fixed training collator."""
     lengths = attention_mask.sum(-1, dtype=torch.int32)
+    if segment_padding:
+        # Each row contributes a separate padding prefix and a causal text suffix.
+        batch, width = attention_mask.shape
+        ends = torch.arange(1, batch + 1, device=lengths.device, dtype=torch.int32) * width
+        boundaries = torch.stack((ends - lengths, ends), dim=1).flatten()
+        cu = torch.nn.functional.pad(boundaries, (1, 0)).unique_consecutive()
+        return AttentionMetadata(None, cu, width, cu.clone(), attention_mask.bool())
+
     max_length = int(lengths.max().item())
     indices = attention_mask.flatten().nonzero(as_tuple=False).flatten()
     cu = torch.nn.functional.pad(lengths.cumsum(0, dtype=torch.int32), (1, 0))
@@ -147,7 +156,10 @@ def flash_metadata_wrapper(original, options):
         kwargs.update(position_ids=None, cu_seq_lens_q=meta.cu_seqlens,
             cu_seq_lens_k=meta.cu_seqlens_k, max_length_q=meta.max_length, max_length_k=meta.max_length)
         if meta.indices is None:
-            return original(q, k, v, None, query_length, is_causal, *args, **kwargs)
+            output = original(q, k, v, None, query_length, is_causal, *args, **kwargs)
+            if meta.valid is not None:
+                output = output.masked_fill(~meta.valid[..., None, None], 0)
+            return output
         shape = q.shape
         q = q.flatten(0, 1).index_select(0, meta.indices).unsqueeze(0)
         k = k.flatten(0, 1).index_select(0, meta.indices).unsqueeze(0)
@@ -198,12 +210,16 @@ def vision_forward_wrapper(original, options):
 
 
 def text_forward_wrapper(original, options):
+    segment_padding = options.get("segment_padding", False)
+    if not isinstance(segment_padding, bool):
+        raise ValueError("segment_padding must be a boolean")
+
     @wraps(original)
     def wrapped(model, *args, attention_mask, visual_pos_masks=None, **kwargs):
         # The frozen VLM uses FA2. The SDPA expert consumes its cropped KV cache
         # and must keep the original mask over the prefix and action tokens.
         if model.config._attn_implementation == "flash_attention_2":
-            kwargs["_alpamayo_fa_metadata"] = prepare_text_metadata(attention_mask)
+            kwargs["_alpamayo_fa_metadata"] = prepare_text_metadata(attention_mask, segment_padding)
             attention_mask = None
         if visual_pos_masks is not None:
             visual_pos_masks = visual_pos_masks.flatten().nonzero().flatten()

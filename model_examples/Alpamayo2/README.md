@@ -99,7 +99,6 @@ cd /workspace/alpamayo-recipes
 ├── alpamayo-recipes/                                 # 官方训练配方、训练入口和数据下载工具
 ├── alpamayo2-super/                                  # 预训练权重、模型配置及 tokenizer/processor 文件
 ├── PhysicalAI-Autonomous-Vehicles-stage1-7cam/         # 7 路相机视频、标定、egomotion 标签及数据索引
-├── alpamayo2-compile/                                # Stage 2 的 TorchInductor、Triton 编译缓存
 ├── logs/                                            # 训练时生成，保存终端运行日志
 └── outputs/                                         # 训练时生成，保存训练配置和运行输出
 ```
@@ -183,6 +182,10 @@ TURBO_CONFIG_DIR="$(/usr/local/bin/python3 -c 'from pathlib import Path; import 
 ```
 
 ## 6. 单节点八卡 Stage 2 训练
+
+Stage 2 默认开启 FA2 分段 padding、融合 RoPE 和 K/V 队列控制。融合 RoPE 使用配套镜像中 AITER 预编译的 `module_rope_general_fwd` 和 `module_rope_general_bwd` 扩展。
+
+调度缓存保存在容器内 `/tmp/alpamayo2-compile/stage2/schedules`，TorchInductor 和 Triton 分别复用 `/tmp/alpamayo2-compile/inductor/default` 和 `/tmp/alpamayo2-compile/triton/default`。
 
 | 变量 / 参数 | 默认值 / 路径 | 说明 |
 | --- | --- | --- |

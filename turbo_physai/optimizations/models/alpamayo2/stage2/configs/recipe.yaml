@@ -28,3 +28,11 @@ optimization_groups:
   enabled: true
 - id: alpamayo2.stage2.zero3_module_compile
   enabled: true
+  options:
+    segment_padding: true
+- id: alpamayo2.stage2.compile_cache
+  enabled: true
+- id: alpamayo2.stage2.fused_rope
+  enabled: true
+- id: alpamayo2.stage2.kv_pacing
+  enabled: true

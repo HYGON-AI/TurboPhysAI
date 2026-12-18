@@ -3,7 +3,7 @@
 
 """Alpamayo 2 stage2 optimization declarations."""
 
-from turbo_physai.engine.definitions import group, wrap
+from turbo_physai.engine.definitions import group, replace, wrap
 
 
 DATALOADER_PADDING_CROP = group(
@@ -136,4 +136,46 @@ ZERO3_MODULE_COMPILE = group(
         runtime_condition='turbo_physai.optimizations.models.alpamayo2.stage2.compile_prepare.text_condition',
     ),
     depends_on=("alpamayo2.stage2.flash_attention",),
+)
+
+
+COMPILE_CACHE = group(
+    "alpamayo2.stage2.compile_cache",
+    wrap(
+        target="deepspeed.runtime.engine.DeepSpeedEngine.register_compile_pass",
+        replacement="turbo_physai.optimizations.models.alpamayo2.stage2.compile_cache.registration_wrapper",
+        runtime_condition="turbo_physai.optimizations.models.alpamayo2.stage2.compile_cache.registration_condition",
+    ),
+    wrap(
+        target="deepspeed.compile.backend.run_opt_passes",
+        replacement="turbo_physai.optimizations.models.alpamayo2.stage2.compile_cache.pass_wrapper",
+        runtime_condition="turbo_physai.optimizations.models.alpamayo2.stage2.compile_cache.pass_condition",
+    ),
+    wrap(
+        target="deepspeed.compile.passes.zero3_compile.add_z3_gather_release",
+        replacement="turbo_physai.optimizations.models.alpamayo2.stage2.compile_cache.gather_wrapper",
+        runtime_condition="turbo_physai.optimizations.models.alpamayo2.stage2.compile_cache.gather_condition",
+    ),
+    depends_on=("alpamayo2.stage2.zero3_module_compile",),
+)
+
+
+FUSED_ROPE = group(
+    "alpamayo2.stage2.fused_rope",
+    replace(
+        target="transformers.models.qwen3_vl.modeling_qwen3_vl.apply_rotary_pos_emb",
+        replacement="turbo_physai.optimizations.models.alpamayo2.stage2.fused_rope.apply_rotary_pos_emb",
+        runtime_condition="turbo_physai.optimizations.models.alpamayo2.stage2.fused_rope.supports_rope",
+    ),
+)
+
+
+KV_PACING = group(
+    "alpamayo2.stage2.kv_pacing",
+    wrap(
+        target="deepspeed.compile.inductor.patch_compiler",
+        replacement="turbo_physai.optimizations.models.alpamayo2.stage2.kv_pacing.compiler_wrapper",
+        runtime_condition="turbo_physai.optimizations.models.alpamayo2.stage2.kv_pacing.zero3_condition",
+    ),
+    depends_on=("alpamayo2.stage2.zero3_module_compile",),
 )

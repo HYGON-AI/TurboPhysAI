@@ -61,7 +61,8 @@ optimization_groups:
   accuracy_only: false
 - id: alpamayo2.stage2.zero3_module_compile
   enabled: true
-  options: {}
+  options:
+    segment_padding: true
   trust:
     source_hashes:
       deepspeed.compile.patch_fake_tensor.patch_fake_tensor:
@@ -141,6 +142,47 @@ optimization_groups:
       - ast-v1:07fc2c98c4d70c8ba518887e5d6a3690be56e6da7976457dd4c6b2b372f30b68
       transformers.models.qwen3_vl.modeling_qwen3_vl.Qwen3VLTextModel._deepstack_process:
       - ast-v1:3a76f7abce0bdd8a08f15919959953b13a37c5a3df6f0484c6d4bf463c156772
+  accuracy_only: false
+- id: alpamayo2.stage2.compile_cache
+  enabled: true
+  options: {}
+  trust:
+    source_hashes:
+      deepspeed.runtime.engine.DeepSpeedEngine.register_compile_pass:
+      - source-v1:9ab17c5205890b3147ea2082894563b9be72a45ca5406fd537aae741e473578a
+      deepspeed.compile.backend.run_opt_passes:
+      - source-v1:e93fd96c5e81b0da22a7d714c0da7344b07d1e65628c1ee93cfce08cca1fa148
+      deepspeed.compile.passes.zero3_compile.add_z3_gather_release:
+      - source-v1:1b58c9e738f726a45e9622ef374d153bd94000c3a8d0f2794227f97ffa22180d
+    ast_hashes:
+      deepspeed.runtime.engine.DeepSpeedEngine.register_compile_pass:
+      - ast-v1:a7609bcdae5c2abfc953d3df70508b78105280c90c6ff8cf0b11bcc9a0129a06
+      deepspeed.compile.backend.run_opt_passes:
+      - ast-v1:bb26d3a0504c3c463d0633a31f821d96a5c9f95ec98318f5255c973bfdbddb99
+      deepspeed.compile.passes.zero3_compile.add_z3_gather_release:
+      - ast-v1:b9eb47763f70684eb91a01add2c9f59d29d10ccb01ba24df5699db0ba2af898d
+  accuracy_only: false
+- id: alpamayo2.stage2.fused_rope
+  enabled: true
+  options: {}
+  trust:
+    source_hashes:
+      transformers.models.qwen3_vl.modeling_qwen3_vl.apply_rotary_pos_emb:
+      - source-v1:d1e7d21b55bc5ca988047b17ea15ac7d674428b30073c3e101eb782180a58a25
+    ast_hashes:
+      transformers.models.qwen3_vl.modeling_qwen3_vl.apply_rotary_pos_emb:
+      - ast-v1:86f8d79c68d7b0d490f8fc1602b82586a3e685aaedfe17c14b2453a405baa4f7
+  accuracy_only: false
+- id: alpamayo2.stage2.kv_pacing
+  enabled: true
+  options: {}
+  trust:
+    source_hashes:
+      deepspeed.compile.inductor.patch_compiler:
+      - source-v1:d92900ac710bed031586aad02093e791c46ee318637ddd58592b6f4a25bed380
+    ast_hashes:
+      deepspeed.compile.inductor.patch_compiler:
+      - ast-v1:a121ef80046ff2194301187d5a4db21ce8af2e292eea499c52e48893e88bb862
   accuracy_only: false
 optimization_modules:
 - turbo_physai.optimizations.models.alpamayo2.stage2.catalog
