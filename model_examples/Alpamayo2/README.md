@@ -126,8 +126,8 @@ cd /workspace/alpamayo-recipes
 
 单卡显存小于 **96 GiB** 时，请同时启用 CPU offload 并恢复完整重计算。
 
-- 在 `--` 前添加 `--disable-group alpamayo2.reduce_recompute`。
-- 在 `--` 后保留默认参数 `trainer.deepspeed=configs/deepspeed/zero3_optimizer_offload.json`。
+- 在训练命令中添加 `--disable-group alpamayo2.reduce_recompute`。
+- 保留默认参数 `trainer.deepspeed=configs/deepspeed/zero3_optimizer_offload.json`。
 
 ```bash
 export MODEL_DIR=/workspace/alpamayo2-super
