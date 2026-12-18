@@ -1,34 +1,21 @@
 # OpenWAM 训练
 
-## 1. 创建容器
+## 1. 配置环境
 
-在宿主机设置镜像，按[安装指南](../../docs/zh/get_started/installation.md#创建容器)创建并进入容器。单机运行时，在 `docker run` 中加入 `--add-host "$(hostname):127.0.0.1"`。
+按[安装指南](../../docs/zh/get_started/installation.md)创建容器并安装 TurboPhysAI。单机运行时，在 `docker run` 中加入 `--add-host "$(hostname):127.0.0.1"`。
 
-```bash
-export IMAGE=42.228.13.241:5000/jenkins/model_test_env/pytorch:2.13.0-ubuntu22.04-dtk26.10-nightly1117-py3.12
-```
+## 2. 安装 OpenWAM
 
-## 2. 安装
-
-将 TurboPhysAI 源码放在 `/workspace/TurboPhysAI`，在容器内执行：
+将 TurboPhysAI 源码放在 `/workspace/TurboPhysAI`。在容器内沿用已有的训练环境，仅补充 OpenWAM 所需的依赖。
 
 ```bash
-cd /workspace/TurboPhysAI
-python -m pip install -r requirements.txt ninja wheel setuptools==79.0.1
-MAX_JOBS=8 python setup.py bdist_wheel
 cd /workspace
-python -m pip install --force-reinstall --no-deps TurboPhysAI/dist/turbo_physai-*.whl
-turbo-physai --help
-
-python -m pip install --no-deps -i https://pypi.sourcefind.cn/nightly/dtk2610/ \
-  deepspeed==0.19.7+dtk2610.torch2130.2611241241.g0b8d6a
 python -m pip install -r TurboPhysAI/model_examples/OpenWAM/requirements.txt
-python -m pip check
 
 git clone https://github.com/OpenWAM-Official/OpenWAM.git
 cd OpenWAM
 git checkout --detach 0c9ed80d80af1d0c5f4148afe65cc7f462ec3995
-python -m pip install -e . --no-deps
+python -m pip install --no-build-isolation -e . --no-deps
 ```
 
 ## 3. 准备数据与权重
