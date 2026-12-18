@@ -251,7 +251,7 @@ turbo-physai run \
 
 ## 8. 目录结构
 
-完成上述流程后，容器内主要目录如下。训练使用的 TurboPhysAI Python 包和配置位于 Python 环境的安装目录，不在此目录树中：
+完成上述流程后，容器内主要目录如下：
 
 ```text
 /workspace/openpi_TurboPhysAI/
