@@ -186,7 +186,7 @@ TURBO_CONFIG_DIR="$(/usr/local/bin/python3 -c 'from pathlib import Path; import 
 
 ## 6. 单节点八卡 Stage 2 训练
 
-Stage 2 默认开启 FA2 分段 padding、融合 RoPE 和 K/V 队列控制。融合 RoPE 使用配套镜像中 AITER 预编译的 `module_rope_general_fwd` 和 `module_rope_general_bwd` 扩展。
+Stage 2 默认开启 FA2 分段 padding 和融合 RoPE。融合 RoPE 使用配套镜像中 AITER 预编译的 `module_rope_general_fwd` 和 `module_rope_general_bwd` 扩展。
 
 调度缓存保存在容器内 `/tmp/alpamayo2-compile/stage2/schedules`，TorchInductor 和 Triton 分别复用 `/tmp/alpamayo2-compile/inductor/default` 和 `/tmp/alpamayo2-compile/triton/default`。
 

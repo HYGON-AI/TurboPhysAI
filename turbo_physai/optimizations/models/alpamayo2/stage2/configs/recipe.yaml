@@ -34,5 +34,3 @@ optimization_groups:
   enabled: true
 - id: alpamayo2.stage2.fused_rope
   enabled: true
-- id: alpamayo2.stage2.kv_pacing
-  enabled: true

@@ -168,14 +168,3 @@ FUSED_ROPE = group(
         runtime_condition="turbo_physai.optimizations.models.alpamayo2.stage2.fused_rope.supports_rope",
     ),
 )
-
-
-KV_PACING = group(
-    "alpamayo2.stage2.kv_pacing",
-    wrap(
-        target="deepspeed.compile.inductor.patch_compiler",
-        replacement="turbo_physai.optimizations.models.alpamayo2.stage2.kv_pacing.compiler_wrapper",
-        runtime_condition="turbo_physai.optimizations.models.alpamayo2.stage2.kv_pacing.zero3_condition",
-    ),
-    depends_on=("alpamayo2.stage2.zero3_module_compile",),
-)
