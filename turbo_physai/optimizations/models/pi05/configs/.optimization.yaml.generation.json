@@ -4,7 +4,7 @@
   "model_commit": "215abfb217dbac7d5f1273282331b9b1866c0479",
   "config": {
     "path": "optimization.yaml",
-    "sha256": "7c7f5332da6622648c7ddf41cf99313fbabae1dfe42fcdccf43f9dc7f902afca"
+    "sha256": "4b3756b10e2d4330722b511d076ace4e0b76353beba51b6b8ed1ef3b2f590530"
   },
   "inputs": [
     {

@@ -20,12 +20,12 @@ optimization_groups:
   trust:
     source_hashes:
       torch.nn.parallel.DistributedDataParallel.__init__:
-      - source-v1:8847d35b4b0d119a96487119498a30f50c8579ccc5a9425e53586bc297b75548
+      - source-v1:da510ad4ecdf98ae3028f0fd855dd99d96acfb0d53ebf37b80a90837b53a3825
       openpi.models_pytorch.pi0_pytorch.PI0Pytorch._apply_checkpoint:
       - source-v1:92729f6322021e808f03b01ebf3359f10e4a87c67856941941eb49bec88032f3
     ast_hashes:
       torch.nn.parallel.DistributedDataParallel.__init__:
-      - ast-v1:52ca4756bf610c0b25a97c40803da2c4a1b82d420fe94b29b4b3ca233eda1960
+      - ast-v1:0904aa9377bcb83e978bf07f6e4814a63b9099b0842bb382437c569a334dffad
       openpi.models_pytorch.pi0_pytorch.PI0Pytorch._apply_checkpoint:
       - ast-v1:ae6349ec995e07fd5351b2580be59fe386ee59bae85f7e95edb08921255b5e6a
   accuracy_only: false
