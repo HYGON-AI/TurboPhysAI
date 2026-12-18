@@ -8,6 +8,12 @@
 from functools import wraps
 
 
+def supports_loss_only_lm_head(self, tokenized_data, traj_data, labels_mask=None,
+                               expert_skip_vlm_lm_head=False, **kwargs):
+    return (self.training_stage == "vlm" and self.training
+            and labels_mask is not None and not expert_skip_vlm_lm_head)
+
+
 def forward_wrapper(original, options):
     if options:
         raise ValueError("alpamayo2.loss_only_lm_head does not support options")
@@ -20,8 +26,6 @@ def forward_wrapper(original, options):
             IGNORE_INDEX, Alpamayo2SuperSFTOutput, compute_next_token_loss, fuse_traj_tokens,
         )
 
-        if self.training_stage != "vlm" or not self.training or labels_mask is None or expert_skip_vlm_lm_head:
-            raise ValueError("loss_only_lm_head requires masked Stage 1 training")
         # A label at s uses the logit at s-1.
         first = int(labels_mask[:, 1:].any(0).long().argmax().item())
         keep = labels_mask.shape[1] - first

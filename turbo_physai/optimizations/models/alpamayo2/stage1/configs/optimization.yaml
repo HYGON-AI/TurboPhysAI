@@ -25,6 +25,17 @@ optimization_groups:
       cpuinfo.cpuinfo.get_cpu_info:
       - ast-v1:4348577b51b9ff2833a596dc39a6c2d7262c060a3271f5a66ee98c60707cd179
   accuracy_only: false
+- id: alpamayo2.resume_sampler_epoch
+  enabled: true
+  options: {}
+  trust:
+    source_hashes:
+      transformers.trainer.skip_first_batches:
+      - source-v1:e1e0d816d874069cbf385ae0a8ce723c7e86c94d2ca7bd88232f23799a454042
+    ast_hashes:
+      transformers.trainer.skip_first_batches:
+      - ast-v1:a544f83fa164eaf81013b81ae3fe41ff3d33c0a75a8814009c65f152b07b5cbc
+  accuracy_only: false
 - id: alpamayo2.padding_crop
   enabled: true
   options:

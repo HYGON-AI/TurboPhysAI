@@ -6,6 +6,16 @@
 from turbo_physai.engine.definitions import group, replace, wrap
 
 
+RESUME_SAMPLER_EPOCH = group(
+    "alpamayo2.resume_sampler_epoch",
+    wrap(
+        target="transformers.trainer.skip_first_batches",
+        replacement="turbo_physai.optimizations.models.alpamayo2.stage1.resume_sampler_epoch.skip_first_batches_wrapper",
+        runtime_condition="turbo_physai.optimizations.models.alpamayo2.stage1.resume_sampler_epoch.supports_sampler_epoch",
+    ),
+)
+
+
 DATALOADER_PADDING_CROP = group(
     "alpamayo2.padding_crop",
     wrap(
@@ -188,6 +198,7 @@ LOSS_ONLY_LM_HEAD = group(
     wrap(
         target="alpamayo2_sft.models.trainable_alpamayo2_super.TrainableAlpamayo2Super.forward",
         replacement="turbo_physai.optimizations.models.alpamayo2.stage1.loss_only_lm_head.forward_wrapper",
+        runtime_condition="turbo_physai.optimizations.models.alpamayo2.stage1.loss_only_lm_head.supports_loss_only_lm_head",
     ),
 )
 

@@ -105,27 +105,30 @@ cd /workspace/alpamayo-recipes
 
 ## 5. 单节点八卡 Stage 1 训练
 
-| 变量 / 参数 | 默认值 / 路径 | 说明 |
-| --- | --- | --- |
-| `MODEL_DIR` | `/workspace/alpamayo2-super` | 初始模型权重目录 |
-| `PAI_DIR` | `/workspace/PhysicalAI-Autonomous-Vehicles-stage1-7cam` | 数据集目录 |
-| `NUM_WORKERS` | `4` | 每个训练进程的 DataLoader worker 数 |
-| `trainer.dataloader_pin_memory` | `false` | 默认关闭 DataLoader 锁页内存 |
-| `OMP_NUM_THREADS` | `1` | 每个进程的 OpenMP 线程数 |
-| `GRADIENT_ACCUMULATION_STEPS` | `1` | 梯度累积次数 |
-| `MAX_STEPS` | `100000` | 目标总步数，包含续训前已完成的步数 |
-| `LOGGING_STEPS` | `1` | 日志记录间隔，单位为优化器更新步 |
-| `SAVE_STRATEGY` | `steps` | `steps` 按步保存 checkpoint；`no` 不保存 |
-| `SAVE_STEPS` | `500` | checkpoint 保存间隔；`SAVE_STRATEGY=steps` 时生效 |
-| `RESUME_CHECKPOINT` | `null` | 从头训练；续训时填写完整 checkpoint 目录的绝对路径 |
-| `data.train_dataset.chunk_ids` | `0-99` | 训练集使用 chunk 0–98 |
-| `data.val_dataset.chunk_ids` | `99-100` | 验证集使用 chunk 99 |
-| `trainer.deepspeed`（开启 CPU offload，默认） | `configs/deepspeed/zero3_optimizer_offload.json` | 将优化器状态与更新卸载到 CPU；四区域 compile 下使用 `ratio=1` |
-| `trainer.deepspeed`（关闭 CPU offload） | `configs/deepspeed/zero3.json` | 优化器状态与更新保留在 HCU |
+下表对照[官方基础配方](https://github.com/NVlabs/alpamayo-recipes/blob/622f9d23ff9e4961ba8c6aac71367776cdf6b016/recipes/alpamayo2_sft/configs/sft_base.yaml)与单机八卡启动参数。单机八卡示例将梯度累积设为 1，便于逐步测量吞吐。
+
+跨 epoch 续训时，`alpamayo2.resume_sampler_epoch` 在跳过已训练批次后保留采样器的 epoch。
+
+| 变量 / 参数 | 官方默认值 | 单机八卡 HCU | 说明 |
+| --- | --- | --- | --- |
+| `MODEL_DIR` | `nvidia/Alpamayo2-Super` | `/workspace/alpamayo2-super` | 初始模型权重目录 |
+| `PAI_DIR` | 需指定 | `/workspace/PhysicalAI-Autonomous-Vehicles-stage1-7cam` | 数据集目录 |
+| `NUM_WORKERS` | `4` | `4` | 每个训练进程的 DataLoader worker 数 |
+| `trainer.dataloader_pin_memory` | `true` | `false` | 关闭锁页内存，减少对主机锁页内存的需求 |
+| `OMP_NUM_THREADS` | 未指定 | `1` | 每个进程的 OpenMP 线程数 |
+| `GRADIENT_ACCUMULATION_STEPS` | `16` | `1` | 每卡 1 个样本，每步更新一次，全局 batch size 为 8 |
+| `MAX_STEPS` | `100000` | `100000` | 目标总步数，包含续训前已完成的步数 |
+| `LOGGING_STEPS` | `5` | `1` | 每个优化器更新步记录一次训练指标 |
+| `SAVE_STRATEGY` | `steps` | `steps` | `steps` 按步保存 checkpoint；`no` 不保存 |
+| `SAVE_STEPS` | `500` | `500` | checkpoint 保存间隔；`SAVE_STRATEGY=steps` 时生效 |
+| `RESUME_CHECKPOINT` | `null` | `null` | 从头训练；续训时填写完整 checkpoint 目录的绝对路径 |
+| `data.train_dataset.chunk_ids` | `0-99` | `0-99` | 训练集使用 chunk 0–98 |
+| `data.val_dataset.chunk_ids` | `99-100` | `99-100` | 验证集使用 chunk 99 |
+| `trainer.deepspeed` | `configs/deepspeed/zero3.json` | `configs/deepspeed/zero3_optimizer_offload.json` | 将优化器状态和更新卸载到 CPU，降低显存占用。关闭时使用官方默认配置 |
 
 单卡显存小于 **96 GiB** 时，请同时启用 CPU offload 并恢复完整重计算。
 
-- 在训练命令中添加 `--disable-group alpamayo2.reduce_recompute`。
+- 在 `--log-report` 与单独的 `--` 之间添加 `--disable-group alpamayo2.reduce_recompute`。
 - 保留默认参数 `trainer.deepspeed=configs/deepspeed/zero3_optimizer_offload.json`。
 
 ```bash
@@ -187,22 +190,25 @@ Stage 2 默认开启 FA2 分段 padding、融合 RoPE 和 K/V 队列控制。融
 
 调度缓存保存在容器内 `/tmp/alpamayo2-compile/stage2/schedules`，TorchInductor 和 Triton 分别复用 `/tmp/alpamayo2-compile/inductor/default` 和 `/tmp/alpamayo2-compile/triton/default`。
 
-| 变量 / 参数 | 默认值 / 路径 | 说明 |
-| --- | --- | --- |
-| `MODEL_DIR` | `/workspace/alpamayo2-super` | 初始模型权重目录 |
-| `PAI_DIR` | `/workspace/PhysicalAI-Autonomous-Vehicles-stage1-7cam` | 数据集目录 |
-| `NUM_WORKERS` | `4` | 每个训练进程的 DataLoader worker 数 |
-| `trainer.dataloader_pin_memory` | `false` | 默认关闭 DataLoader 锁页内存 |
-| `OMP_NUM_THREADS` | `1` | 每个进程的 OpenMP 线程数 |
-| `GRADIENT_ACCUMULATION_STEPS` | `1` | 梯度累积次数 |
-| `MAX_STEPS` | `100000` | 目标总步数，包含续训前已完成的步数 |
-| `LOGGING_STEPS` | `1` | 日志记录间隔，单位为优化器更新步 |
-| `SAVE_STRATEGY` | `steps` | `steps` 按步保存 checkpoint；`no` 不保存 |
-| `SAVE_STEPS` | `500` | checkpoint 保存间隔；`SAVE_STRATEGY=steps` 时生效 |
-| `RESUME_CHECKPOINT` | `null` | 从头训练；续训时填写完整 checkpoint 目录的绝对路径 |
-| `data.train_dataset.chunk_ids` | `0-99` | 训练集使用 chunk 0–98 |
-| `data.val_dataset.chunk_ids` | `99-100` | 验证集使用 chunk 99 |
-| `trainer.deepspeed` | `configs/deepspeed/zero3.json` | ZeRO-3 配置 |
+下表对照[官方基础配方](https://github.com/NVlabs/alpamayo-recipes/blob/622f9d23ff9e4961ba8c6aac71367776cdf6b016/recipes/alpamayo2_sft/configs/sft_base.yaml)和 [Stage 2 配方](https://github.com/NVlabs/alpamayo-recipes/blob/622f9d23ff9e4961ba8c6aac71367776cdf6b016/recipes/alpamayo2_sft/configs/sft_stage2.yaml)与单机八卡启动参数。单机八卡示例将梯度累积设为 1，便于逐步测量吞吐。
+
+| 变量 / 参数 | 官方默认值 | 单机八卡 HCU | 说明 |
+| --- | --- | --- | --- |
+| `MODEL_DIR` | `nvidia/Alpamayo2-Super` | `/workspace/alpamayo2-super` | 初始模型权重目录 |
+| `STAGE1_VLM_CHECKPOINT` | `null` | `null` | 默认使用发布模型的 VLM。接续 Stage 1 时，填写包含 `model.safetensors` 或其分片索引的 checkpoint 目录 |
+| `PAI_DIR` | 需指定 | `/workspace/PhysicalAI-Autonomous-Vehicles-stage1-7cam` | 数据集目录 |
+| `NUM_WORKERS` | `4` | `4` | 每个训练进程的 DataLoader worker 数 |
+| `trainer.dataloader_pin_memory` | `true` | `false` | 关闭锁页内存，减少对主机锁页内存的需求 |
+| `OMP_NUM_THREADS` | 未指定 | `1` | 每个进程的 OpenMP 线程数 |
+| `GRADIENT_ACCUMULATION_STEPS` | `32` | `1` | 每卡 1 个样本，每步更新一次，全局 batch size 为 8 |
+| `MAX_STEPS` | `64000` | `100000` | 示例采用与 Stage 1 相同的训练步数上限，包含续训前已完成的步数 |
+| `LOGGING_STEPS` | `5` | `1` | 每个优化器更新步记录一次训练指标 |
+| `SAVE_STRATEGY` | `steps` | `steps` | `steps` 按步保存 checkpoint；`no` 不保存 |
+| `SAVE_STEPS` | `500` | `500` | checkpoint 保存间隔；`SAVE_STRATEGY=steps` 时生效 |
+| `RESUME_CHECKPOINT` | `null` | `null` | 从头训练；续训时填写完整 checkpoint 目录的绝对路径 |
+| `data.train_dataset.chunk_ids` | `0-99` | `0-99` | 训练集使用 chunk 0–98 |
+| `data.val_dataset.chunk_ids` | `99-100` | `99-100` | 验证集使用 chunk 99 |
+| `trainer.deepspeed` | `configs/deepspeed/zero3.json` | `configs/deepspeed/zero3.json` | ZeRO-3 配置 |
 
 ```bash
 export MODEL_DIR=/workspace/alpamayo2-super
@@ -261,3 +267,12 @@ TURBO_CONFIG_DIR="$(/usr/local/bin/python3 -c 'from pathlib import Path; import 
     paths.output_dir="$OUTPUT_DIR" \
     2>&1 | tee "$LOG_FILE"
 ```
+
+## 7. 确认优化生效
+
+两个阶段的启动命令均启用 `--log-report`。在训练日志 `$LOG_FILE` 中查找 rank 0 输出的 `TURBO_PHYSAI_OPTIMIZATION_REPORT_BEGIN`，检查以下内容：
+
+- `Summary` 中的 `blocked`、`failed` 和 `rolled_back` 均为 `0`。
+- `Execution` 中每个预期启用的优化组均显示 `status=applied`。如出现 `skipped`，核对组名和跳过原因。
+
+`applied` 表示引擎已安装该组的替换逻辑。带运行时条件的优化仅在条件满足时执行。例如，Stage 1 后缀 LM head 仅用于带监督掩码的 VLM 训练。
