@@ -18,7 +18,7 @@ pyarrow>=21,<30
 av>=15,<16
 jsonlines>=4,<5
 wandb>=0.24,<0.28
-accelerate>=1.14,<2
+accelerate==1.15.0
 PyYAML>=6.0
 setuptools>=71,<81
 scipy
