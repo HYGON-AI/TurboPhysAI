@@ -277,20 +277,6 @@ turbo-physai run \
     ├── logs/
     └── checkpoints/
 ```
-
-已安装的 TurboPhysAI Python 包示例结构如下：
-
-```text
-/usr/local/lib/python3.10/dist-packages/
-└── turbo_physai/
-    └── optimizations/models/pi05/
-        ├── sitecustomize.py
-        ├── catalog.py
-        ├── ...                            # 其他优化实现
-        └── configs/
-            ├── .optimization.yaml.generation.json
-            ├── optimization.yaml
-            ├── recipe.yaml
             └── runtime.yaml
 ```
 
