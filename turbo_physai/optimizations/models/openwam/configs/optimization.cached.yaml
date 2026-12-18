@@ -1,0 +1,347 @@
+# Copyright 2026 Hygon Information Technology Co., Ltd.
+# SPDX-License-Identifier: BSD-3-Clause
+
+schema_version: turbophysai/optimization-config/v1
+kind: OptimizationConfig
+metadata:
+  id: model.openwam.hcu.cached
+  version: 0.1.0
+  description: OpenWAM HCU training with offline VAE and T5 caches
+model:
+  name: OpenWAM
+compatibility:
+  commits:
+  - 0c9ed80d80af1d0c5f4148afe65cc7f462ec3995
+optimization_groups:
+- id: pytorch.fused_adamw
+  enabled: true
+  options: {}
+  trust:
+    source_hashes: {}
+    ast_hashes: {}
+  accuracy_only: false
+- id: pytorch.fast_flatten_dense_tensors
+  enabled: true
+  options: {}
+  trust:
+    source_hashes: {}
+    ast_hashes: {}
+  accuracy_only: false
+- id: deepspeed.zero.fast_flatten_dense_tensors
+  enabled: true
+  options: {}
+  trust:
+    source_hashes: {}
+    ast_hashes: {}
+  accuracy_only: false
+- id: deepspeed.zero.fast_grad_norm
+  enabled: true
+  options: {}
+  trust:
+    source_hashes: {}
+    ast_hashes: {}
+  accuracy_only: false
+- id: deepspeed.zero.fast_overflow
+  enabled: true
+  options: {}
+  trust:
+    source_hashes: {}
+    ast_hashes: {}
+  accuracy_only: false
+- id: openwam.data
+  enabled: true
+  options:
+    vae_latent_cache: true
+    vae_latent_cache_dir: assets/openwam_latents_clean_50
+  trust:
+    source_hashes:
+      openwam.dataloader.robotwin._resolve_prompt:
+      - source-v1:7fc0e7098f2dff45048059158d1509aeec0aeeda5ed46ffad54469b42c1373ab
+      openwam.dataloader.robotwin.RoboTwinDataset._build_sample:
+      - source-v1:1442005d742b567f4abb8bfc0864fbeaaefed66e0a4a102f04409f0a4c2ed87a
+      openwam.dataloader.robotwin.MultiTaskRoboTwinDataset.from_config:
+      - source-v1:f74dca8a0dba4316832cb93e7c4c74cdd1a6ed60f2ef658c7b58c956ff6a8c7a
+    ast_hashes:
+      openwam.dataloader.robotwin._resolve_prompt:
+      - ast-v1:629cdf3d73dcaaf6b49a2e30ed2eecf948f22527b716b24df26a65f5c95b65f1
+      openwam.dataloader.robotwin.RoboTwinDataset._build_sample:
+      - ast-v1:c9bae44edf8b9e47ba02ca81ded7e6f263d7a74282d73990baa132244d01575a
+      openwam.dataloader.robotwin.MultiTaskRoboTwinDataset.from_config:
+      - ast-v1:f807d0d46386b40e022e181d5877e3b37ce0b8171d24a9e002e104bd8194cbeb
+  accuracy_only: false
+- id: openwam.compute
+  enabled: true
+  options:
+    global_compile: true
+    global_compile_scope: all
+    lightop_norm: true
+    pointwise_compile: true
+    rope_real: true
+    vae_channels_last: true
+    vae_pointwise_compile: true
+    vae_rms_rsqrt: false
+  trust:
+    source_hashes:
+      openwam.model.action_backbone.separate_action_dit.ActionDiT.post_attn_at_layer_for_compile:
+      - source-v1:ee3545262586c86e0a4012c97de98a105d10b715678c7d403e861230429f07dc
+      openwam.model.video_backbone.wan.models.dit.modulate:
+      - source-v1:2011f55007bcf497730155d9d76f512be9d85e698f47eaefbbfd7cfed81183e4
+      openwam.model.video_backbone.wan.models.dit.rope_apply:
+      - source-v1:683a758bd1b976261b1120b8df3762aa3d194ada0ee6bc3caed4178c24a9ad1e
+      openwam.model.video_backbone.wan.models.dit.precompute_freqs_cis:
+      - source-v1:ce1378e8d503ba4d152b17d9fc42dbbe11612a52a819fca7120dc3d21c940395
+      openwam.model.video_backbone.wan.models.dit.precompute_freqs_cis_3d:
+      - source-v1:f9188d71136ec0d0325f35b2c157af4f88dfcd60f205ac61f5652c78c36fc408
+      openwam.model.video_backbone.wan.models.dit.GateModule.forward:
+      - source-v1:b5e7363019299fdf1e87d5d3b5baaee59cd2d67acecd10f324d2c901a2d24e03
+      openwam.model.video_backbone.wan.models.dit.DiTBlock.__init__:
+      - source-v1:0026673ef04e41336dc142562b3c4ac54f46e001590bbb9aaebbca13465c4502
+      openwam.model.action_backbone.separate_action_dit.SelfAttnActionDiTBlock.gate:
+      - source-v1:101b5e0296ff8cda3a5d79553fc309aed0ac94ece2fa927b70fda32aecf09b3c
+      openwam.model.action_backbone.separate_action_dit.ActionSelfAttention.forward:
+      - source-v1:7a80dc11522d8986a21ff7b7a7fdba2504039a44956186dc65fc7624a8b0a81a
+      openwam.model.action_backbone.separate_action_dit.ActionDiT.pre_attn_at_layer_for_compile:
+      - source-v1:21895380543a262a363381118f3cb623af361ffaa21d92451bf63b0a115e9530
+      openwam.model.action_backbone.components.rope_apply_1d:
+      - source-v1:47a4196420b2284b2b8996a98c0d0c5017808f2de44fffb4307d346efaf1992a
+      openwam.model.kernels.rope_triton.rope_apply_auto:
+      - source-v1:62e6935e5b02bf07c477d951e6cd3a75408370ddcf49bfb08cc158a9d4342a91
+      openwam.model.video_backbone.wan.models.vae.CausalConv3d.forward:
+      - source-v1:3e219cf77fc12f5b5939813e8bfb204a6b4b43bed4ed16b0bc83f5b1f5289e26
+      openwam.model.video_backbone.wan.models.vae.RMS_norm.forward:
+      - source-v1:7be566a8c65a82c95614c568622c32e28075f23682e32622afabe52a826d9224
+      openwam.model.video_backbone.wan.models.vae.Resample.forward:
+      - source-v1:efe5e79b56212aff09d206bcb1b66ff3a9e53f4d7a5b18941fd450f234270c6c
+      openwam.model.video_backbone.wan.models.vae.ResidualBlock.forward:
+      - source-v1:d273f95c61338b1847dfa21a42b04b959781da7a0edfe04bab587de4c5beed9e
+      openwam.model.video_backbone.wan.models.vae.patchify:
+      - source-v1:d0a75f2df1c238fe0e40adfacaf887e749ee85a146b7e07903da35c60e0cc847
+      openwam.model.video_backbone.wan.models.vae.WanVideoVAE.batch_encode:
+      - source-v1:47d742c4bb53d15278ba7a86bcdfe0663705198957f6a68d90058f5e58b7a8f1
+      openwam.model.video_backbone.wan.models.vae.WanVideoVAE.single_encode:
+      - source-v1:10f7154dca710b64571a0348cc1d79db508c94dde19d3474f7cf1e0480d0f80e
+      openwam.model.kernels.fused_blocks._standard_forward:
+      - source-v1:bc6214a7dbf1ac4662471a18cd2771a287197e8b6e4c6302e76dca779dd6a862
+      openwam.model.kernels.fused_blocks._wan_forward_supported:
+      - source-v1:9646292630a8df83d4018056c3fe9b1b94d9a323ab7c7e32688f5b9e21675986
+      openwam.model.action_backbone.components.RMSNorm.forward:
+      - source-v1:2fdd0c4038fb1e945de1d91e50225eab516c96458ee46a7452acc37c95128e73
+      openwam.model.action_backbone.separate_action_dit.BridgeCrossAttention.forward:
+      - source-v1:3f1093db3d5c5533a6eb68bb65135de167eda71d64434b3ad2eb8d2e89df0e38
+      openwam.model.action_backbone.separate_action_dit.CrossAttnActionDiTBlock.forward:
+      - source-v1:44a6bca2a3f3417764fe93b2f15f9ab441200d7b90adab883a1fcffdfaceaae3
+      openwam.model.action_backbone.separate_action_dit.SelfAttnActionDiTBlock.forward:
+      - source-v1:ec731e7ff36596f75237254b12b7c3cffedeaa4bb17320f3abdfcdb5df69be44
+      openwam.model.kernels.fused_blocks.act_post:
+      - source-v1:931420ae842ceac0205a3773a8a0bc3eede937a672602bbd75817b1ace6adb52
+      openwam.model.video_backbone.wan.models.dit.flash_attention:
+      - source-v1:1553c4c8b4531fe230f811c8b1b5188fbc8c4ebf2215a465f797fb86158c35c1
+      openwam.model.video_backbone.wan.models.dit.RMSNorm.forward:
+      - source-v1:a3b01f6245235a21fd2df97229ab63d3cdf248f3632287f95efcde1345664107
+      openwam.model.video_backbone.wan.models.dit.SelfAttention.forward:
+      - source-v1:ba759f2cf84af2133a05828ecf0a9292c411fc6df59db146590c7154b2b19cae
+      openwam.model.video_backbone.wan.models.dit.CrossAttention.forward:
+      - source-v1:fbb2f8952af98965bf892b6e093eff4ee8b3c500b61d16619917cf68ff17d0e2
+      openwam.model.kernels.fused_blocks.masked_mha:
+      - source-v1:3093376777fa1b85bcf476f2b9e39b6dca2d8764117041fe0864a2f2cf02df3d
+      openwam.model.kernels.fused_blocks.wan_post:
+      - source-v1:5261b20ab7bc199686a4d26363bcf80fcb438d8a768950276bf4df6df9f910d3
+      openwam.model.video_backbone.wan_backbone.WanBase.preprocess_input_for_train:
+      - source-v1:772f87cb275017a6af0e04ab2726bba4f5653b46925b8dede7190e8851ad5d58
+    ast_hashes:
+      openwam.model.action_backbone.separate_action_dit.ActionDiT.post_attn_at_layer_for_compile:
+      - ast-v1:322b5b04fefefa0532414c8baef12073918d32f013bbf5e7249fd50f274bc2b6
+      openwam.model.video_backbone.wan.models.dit.modulate:
+      - ast-v1:3035c932d8e4f3a9dd25d3bb8768eadf61c3814183461884ef5fff2f52f63a75
+      openwam.model.video_backbone.wan.models.dit.rope_apply:
+      - ast-v1:3c8fc8c683adc395c89dc5e7d44809f80dbf10cff04914f392d21878a034ba60
+      openwam.model.video_backbone.wan.models.dit.precompute_freqs_cis:
+      - ast-v1:69c032d3013d22fe1c37cf0275f4a58d2a52210786436b13d6fb798f2aba498e
+      openwam.model.video_backbone.wan.models.dit.precompute_freqs_cis_3d:
+      - ast-v1:f03488ea4507f3c1817dd1a76a61b7a0be352b9cf7e02ad5056bfc2dd805dac5
+      openwam.model.video_backbone.wan.models.dit.GateModule.forward:
+      - ast-v1:a74f2d4da112bba743da16691b5dd7d44d7c6aa0163da937528f752d9ad8a420
+      openwam.model.video_backbone.wan.models.dit.DiTBlock.__init__:
+      - ast-v1:be9b10bfbea106de238121b122c75e7cbd1675ec004f78fa4cd73cf4b8cb7037
+      openwam.model.action_backbone.separate_action_dit.SelfAttnActionDiTBlock.gate:
+      - ast-v1:a9a15d8e07e2426a564d5c06f36ca94d582ff98998b2be75ad0194c7511fd096
+      openwam.model.action_backbone.separate_action_dit.ActionSelfAttention.forward:
+      - ast-v1:3f477b57a762d0611ba4783aef4be442d00698961edd041ec08342b57095bd0f
+      openwam.model.action_backbone.separate_action_dit.ActionDiT.pre_attn_at_layer_for_compile:
+      - ast-v1:b2acf486a3266db66afa1659bd8cca137b4ebecaa162cbe41270eff1d2ed6daf
+      openwam.model.action_backbone.components.rope_apply_1d:
+      - ast-v1:1495b34d86ebe9399dcacce7f4a78eb967d8147666b5c652e89f368e1b224819
+      openwam.model.kernels.rope_triton.rope_apply_auto:
+      - ast-v1:7de5144999d480a0274c82ee13f8a8e63c811e55a42c372230f028aca366c30f
+      openwam.model.video_backbone.wan.models.vae.CausalConv3d.forward:
+      - ast-v1:204ccbc3f8a60164178764a642f4b8973286b770afae54fc2a2f906765f710fa
+      openwam.model.video_backbone.wan.models.vae.RMS_norm.forward:
+      - ast-v1:3084e1bba8bdad6c7db37d42e508e084dc0f3d167022e5e88c2566269ef3ad7c
+      openwam.model.video_backbone.wan.models.vae.Resample.forward:
+      - ast-v1:0d8e2d293d0e390627740944c0a8c49ac7689c50b50a64674df0359f36741484
+      openwam.model.video_backbone.wan.models.vae.ResidualBlock.forward:
+      - ast-v1:54e6d49d9ebebdf27bbcf424cbee37493d4a68fe131ee60cea6b8560f4a4fb53
+      openwam.model.video_backbone.wan.models.vae.patchify:
+      - ast-v1:218f13eac24c2d1d83c3b6f33660d75fdad11b7f6e184173853952ba183c1631
+      openwam.model.video_backbone.wan.models.vae.WanVideoVAE.batch_encode:
+      - ast-v1:2402b19ee6f01115122104230c2de0100b32bbcf48100e20915fa4cc58470bdc
+      openwam.model.video_backbone.wan.models.vae.WanVideoVAE.single_encode:
+      - ast-v1:34d6b821e4197f82fcdea40178bde7a7e4c564faadb6436d786f83e050c27bd1
+      openwam.model.kernels.fused_blocks._standard_forward:
+      - ast-v1:8cda53e6cb879781cf70127a1b4b4e77d1ce9dd254511a569598d6ab90ea6c39
+      openwam.model.kernels.fused_blocks._wan_forward_supported:
+      - ast-v1:83fff0bcfd54d76a6201a6727981d77b9fd1acb9027b205b9f7b1b3725f276af
+      openwam.model.action_backbone.components.RMSNorm.forward:
+      - ast-v1:a8b36ed9aa0114f66b9913c5d4787fa4191d94750aabbe18741e97d51b8eba0b
+      openwam.model.action_backbone.separate_action_dit.BridgeCrossAttention.forward:
+      - ast-v1:3bca4d0f6910550664d8351b7c5d89ee05bef4f96d0deb2302b4de0df78406df
+      openwam.model.action_backbone.separate_action_dit.CrossAttnActionDiTBlock.forward:
+      - ast-v1:33f311fed10d7eb692dbc4b4b2c82dcac6bd12abf1320ce56d545ca08416fcfe
+      openwam.model.action_backbone.separate_action_dit.SelfAttnActionDiTBlock.forward:
+      - ast-v1:ed07a6ed4aad36d4ed6e5660be4fcc7d9bb4030aa76568c6659b169b3bf65baa
+      openwam.model.kernels.fused_blocks.act_post:
+      - ast-v1:4eac3aac2bcae6bd1cddea335f9a82740a60e92bb8804d43d6cd34a942d23a36
+      openwam.model.video_backbone.wan.models.dit.flash_attention:
+      - ast-v1:568d49ac28401bf8be145b8060f3ff733c7321298b5dd15fb77b85a8e2ab74f9
+      openwam.model.video_backbone.wan.models.dit.RMSNorm.forward:
+      - ast-v1:0aa684f53dd8c142420523c20d0199f1b1936abf5e41a007d5ab5c916c7d4f5d
+      openwam.model.video_backbone.wan.models.dit.SelfAttention.forward:
+      - ast-v1:6297f5c04e192a1d8e77da0cdfe795f7f5d0c812a9cefeb4ea195fada173eade
+      openwam.model.video_backbone.wan.models.dit.CrossAttention.forward:
+      - ast-v1:188d23744abd6a6dd5aacaea6286d3374e8c993c23138d63013b7a53b8cd9d45
+      openwam.model.kernels.fused_blocks.masked_mha:
+      - ast-v1:e91d80a41cefb9c2ac9e0f8d2c559253e6348988f7a65110892f21f15327d5b6
+      openwam.model.kernels.fused_blocks.wan_post:
+      - ast-v1:cd84ab7b98dc22dbc55a8bbeed5e1f90b046d8c1ad264badc56cee6e1ff62da1
+      openwam.model.video_backbone.wan_backbone.WanBase.preprocess_input_for_train:
+      - ast-v1:7e6a75a7c5681c389b0005b88349e14a904eaf820354e6a753329f061fdcdd25
+  accuracy_only: false
+- id: openwam.architecture
+  enabled: true
+  options:
+    constant_cache: true
+  trust:
+    source_hashes:
+      openwam.model.architectures.base.BaseWAMArchitecture._append_proprio_context_token:
+      - source-v1:6deb4547c21cc2b58959f030a391aa18f7b83f99ffb5ca79f9046e944eae65fc
+      openwam.model.architectures.base.BaseWAMArchitecture.save_checkpoint:
+      - source-v1:bc412bf2aca6df6519a0e92b0af582f66008fa8c09d49561469d7affd46c83c9
+      openwam.model.architectures.base.BaseWAMArchitecture.prepare_inputs:
+      - source-v1:75a78f22e7b23611adc003435d8a0fad4ca7afddaf8b2d6959a0a2e067fe5e5b
+      openwam.model.architectures.dual_system.joint_self_attn.DualSystemSelfAttnArchitecture.forward:
+      - source-v1:a9665c02fdb475baf22e328685e8ca52c9bea3ac8027af49114b1e86ace8985a
+    ast_hashes:
+      openwam.model.architectures.base.BaseWAMArchitecture._append_proprio_context_token:
+      - ast-v1:b439178220d0237116309a995e1dbe8fd1ec652aa2d67c800d57ea6f1972edd2
+      openwam.model.architectures.base.BaseWAMArchitecture.save_checkpoint:
+      - ast-v1:4536a60c96a4744061c364558f10536e64a1a1e979fca455e31c75d697c9bbbd
+      openwam.model.architectures.base.BaseWAMArchitecture.prepare_inputs:
+      - ast-v1:ed5bf991253da367b5eb0712ee0f7e6f8d944c2044e38f8d122182158f7771ae
+      openwam.model.architectures.dual_system.joint_self_attn.DualSystemSelfAttnArchitecture.forward:
+      - ast-v1:04ab9528689645234e1ff13561716cf2a823b6b85eebf4fd24b035dbc28987da
+  accuracy_only: false
+- id: openwam.mot
+  enabled: true
+  options:
+    mot_split_attention: true
+    sac_attention: false
+    sac_extra_ops: ''
+    sac_ffn_full: true
+    sac_gemm: false
+    sac_layers: null
+  trust:
+    source_hashes:
+      openwam.model.architectures.dual_system.mot_driver.DualSystemMoTDriver._build_attention_mask:
+      - source-v1:5a467d96ced9ab23f52045f6c057f34a3b705510676285b6e0a96d66b1139976
+      openwam.model.architectures.dual_system.mot_driver.DualSystemMoTDriver._step_impl:
+      - source-v1:d8e3972b7cfa241707264a9ab26ad5cde803736a3b7ce5221c99baf5c1e82102
+      openwam.model.architectures.dual_system.mot_driver.DualSystemMoTDriver.step:
+      - source-v1:255a90d849cda067068fcbcd908398385ff48eea1bc4cf8cfbdb90fc6c0a2984
+      openwam.model.architectures.dual_system.mot_driver.DualSystemMoTDriver._mixed_attention:
+      - source-v1:f15d1f242c425deddb057a521168de19a66763424ab306723d3a8df4bab2035a
+      openwam.model.architectures.dual_system.mot_driver.DualSystemMoTDriver._step_checkpointed:
+      - source-v1:c7ea11990bd0ec655c2f122dd3c35439fc507bebb13aaf98b5dd937dcf0165d3
+      openwam.model.architectures.dual_system.mot_driver.DualSystemMoTDriver.run_joint_loop:
+      - source-v1:256d2077a4479d30db615f0860b58e2861560ab097dcbe27f8573b03f292d370
+    ast_hashes:
+      openwam.model.architectures.dual_system.mot_driver.DualSystemMoTDriver._build_attention_mask:
+      - ast-v1:2c365b7d78d352b7bae3b3342f04221923ce8d65e16e0012f331cda04aa3adf4
+      openwam.model.architectures.dual_system.mot_driver.DualSystemMoTDriver._step_impl:
+      - ast-v1:536dfaf67140373ddabdbf7b0712b274132ed803e2a0da8f6cf4bb600ed9c78c
+      openwam.model.architectures.dual_system.mot_driver.DualSystemMoTDriver.step:
+      - ast-v1:174b8856eebb6283588e5bbd8167504061b2435682cda26bdc9084b77d0801c5
+      openwam.model.architectures.dual_system.mot_driver.DualSystemMoTDriver._mixed_attention:
+      - ast-v1:1ac7552bbd8b01f77ce25b96c08327c26b07f3378e82b33ebb90f38840b06573
+      openwam.model.architectures.dual_system.mot_driver.DualSystemMoTDriver._step_checkpointed:
+      - ast-v1:3a4fa22990ae3610f6eec479047f7476da20868396bcb27c69583d742e91d495
+      openwam.model.architectures.dual_system.mot_driver.DualSystemMoTDriver.run_joint_loop:
+      - ast-v1:ad196d42a831fc0d06db455319e1dd77520dacd2894cb8c78ab0f50ba6863191
+  accuracy_only: false
+- id: openwam.text
+  enabled: true
+  options:
+    fa2_mask_fused: true
+    fa2_padding: true
+    padding_plan_cpu: true
+    text_cache_dir: null
+  trust:
+    source_hashes:
+      openwam.model.video_backbone.wan.encode.encode_text:
+      - source-v1:2321eb898da6a0dd1faf9bfca6edfa89a81f94f3e36806b99917860c84398931
+    ast_hashes:
+      openwam.model.video_backbone.wan.encode.encode_text:
+      - ast-v1:8d06b75edea305cbf84bc5cb0eac303b2d8111c62df03481cd0d7e75208df505
+  accuracy_only: false
+- id: openwam.training
+  enabled: true
+  options:
+    deferred_gather: true
+    fused_adamw: true
+    host_async: true
+    online_encode: false
+    zero_norm_overlap: true
+    zero_overflow_fast: true
+    zero_overlap: true
+    zero_reduce_bucket_size: 200000000
+    zero_reduce_scatter: true
+    zero_scaled_pack: true
+  trust:
+    source_hashes:
+      openwam.train.openwam_trainer.OpenWAMTrainer.__init__:
+      - source-v1:11a9a70ed3f361d250678ce44f2425adcb4845c4df7c8c178192e379a7ccb29c
+      openwam.train.openwam_trainer.OpenWAMTrainer.train:
+      - source-v1:3a7e630c847805854fb9f29458dc2826cf5dee477aa9457ac34ab061d77af8cd
+      openwam.train.openwam_trainer.OpenWAMTrainer.build_optimizer:
+      - source-v1:60933a04ac02993996fbe0bbe0d1cc5fae0876475e14b9460670eb915f08004d
+      openwam.train.openwam_trainer.OpenWAMTrainer.build_dataloader:
+      - source-v1:31898a0893c4ac83c6ff2474c0fc73c65aa9192c90d7746f1c7d6f48b5796107
+      openwam.train.openwam_trainer.OpenWAMTrainer.prepare_accelerate:
+      - source-v1:f9f7932b9bc9205a0aa4e7cabe5c678361d7c369528d0f16220061f95ab3b661
+      openwam.train.openwam_trainer.OpenWAMTrainer.compute_loss:
+      - source-v1:19570af8688ab70183777cc66d7bc752ce5c2eb5ef36587d3fb6c64cae38c882
+      openwam.train.openwam_trainer.OpenWAMTrainer.finish_training:
+      - source-v1:368302207d44a6be72a10239361e1cd1f854d5650306c542ed1db4bb7b4bd929
+      openwam.train.utils.runtime_tuning._gpu_numa_cpus:
+      - source-v1:205c280bb987d0e9cf99b8836f25d9922e3a1e34b8a2dad8070bd4487b9a1969
+    ast_hashes:
+      openwam.train.openwam_trainer.OpenWAMTrainer.__init__:
+      - ast-v1:5aef52e5ae7e677650e77130a5bf25564efb2d1383868ce21a0a5e14af5cb7d7
+      openwam.train.openwam_trainer.OpenWAMTrainer.train:
+      - ast-v1:d2a377f4f21669a6b88b23c3fd42fe7de54648e37a78bd7bca79e0b446c298dc
+      openwam.train.openwam_trainer.OpenWAMTrainer.build_optimizer:
+      - ast-v1:c30d9b2ed7b7b405c096f60afe372820f954c881c6224f8dacb73394bc084937
+      openwam.train.openwam_trainer.OpenWAMTrainer.build_dataloader:
+      - ast-v1:8fe6c188f54cf71350679a404a5ea187766148a84d0a8ec85d7c37d2f9c49d8b
+      openwam.train.openwam_trainer.OpenWAMTrainer.prepare_accelerate:
+      - ast-v1:be541000e06c0025193fc98f9a5c77bbcaff902974988ff8de892211acad7427
+      openwam.train.openwam_trainer.OpenWAMTrainer.compute_loss:
+      - ast-v1:90a77bbcbf26df10a16419d678d6718021f16a1bf451729ea497b510ef76f3f0
+      openwam.train.openwam_trainer.OpenWAMTrainer.finish_training:
+      - ast-v1:7ee643eaf1057afa1620a7a1402c088a7154a1324936e244f9697b97947a6aaf
+      openwam.train.utils.runtime_tuning._gpu_numa_cpus:
+      - ast-v1:5bebf81e5a9dd280684d03c34317bb007d86662d405c6d47ea8343411f013d9b
+  accuracy_only: false
+optimization_modules:
+- turbo_physai.optimizations.common.pytorch.catalog
+- turbo_physai.optimizations.common.deepspeed.catalog
+- turbo_physai.optimizations.models.openwam.catalog

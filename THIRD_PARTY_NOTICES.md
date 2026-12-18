@@ -6,6 +6,25 @@ This file records the provenance of source code distributed in TurboPhysAI. The 
 
 The tables below record every local derivative file and its direct upstream source. Each source repository is fixed to a 40-character commit. `Modified` means that the upstream notice is retained and a Hygon modification notice is present in the local source. `Unmodified` means that the local file is identical to the upstream file at the fixed commit. No `NOTICE` file was present in the listed upstream baselines.
 
+### OpenWAM
+
+- Repository: <https://github.com/OpenWAM-Official/OpenWAM>
+- Fixed commit: `0c9ed80d80af1d0c5f4148afe65cc7f462ec3995`
+- License: Apache-2.0 ([third_party/licenses/Apache-2.0.txt](third_party/licenses/Apache-2.0.txt))
+
+| Local file | Upstream file | HYGON modification |
+| --- | --- | --- |
+| `turbo_physai/optimizations/models/openwam/ports/data.py` | `openwam/dataloader/robotwin.py` | Modified |
+| `turbo_physai/optimizations/models/openwam/ports/action_components.py` | `openwam/model/action_backbone/components.py` | Modified |
+| `turbo_physai/optimizations/models/openwam/ports/action.py` | `openwam/model/action_backbone/separate_action_dit.py` | Modified |
+| `turbo_physai/optimizations/models/openwam/ports/mot.py` | `openwam/model/architectures/dual_system/mot_driver.py` | Modified |
+| `turbo_physai/optimizations/models/openwam/ports/encode.py` | `openwam/model/video_backbone/wan/encode.py` | Modified |
+| `turbo_physai/optimizations/models/openwam/ports/fused.py` | `openwam/model/kernels/fused_blocks.py` | Modified |
+| `turbo_physai/optimizations/models/openwam/ports/dit.py` | `openwam/model/video_backbone/wan/models/dit.py` | Modified |
+| `turbo_physai/optimizations/models/openwam/ports/vae.py` | `openwam/model/video_backbone/wan/models/vae.py` | Modified |
+| `turbo_physai/optimizations/models/openwam/ports/wan.py` | `openwam/model/video_backbone/wan_backbone.py` | Modified |
+| `turbo_physai/optimizations/models/openwam/ports/trainer.py` | `openwam/train/openwam_trainer.py` | Modified |
+
 ### BEVFusion / OpenMMLab mmdet3d
 
 - Repository: <https://github.com/mit-han-lab/bevfusion>
