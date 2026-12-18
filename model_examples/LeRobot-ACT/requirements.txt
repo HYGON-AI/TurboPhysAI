@@ -5,6 +5,7 @@ Pillow>=10,<13
 einops>=0.8,<0.9
 draccus==0.10.0
 huggingface-hub>=1,<2
+transformers==5.23.0
 requests>=2.32,<3
 gymnasium>=1.1.1,<2
 safetensors>=0.4.3,<1
