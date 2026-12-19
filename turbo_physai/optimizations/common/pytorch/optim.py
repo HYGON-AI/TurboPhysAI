@@ -26,11 +26,8 @@ def fast_flatten_dense_tensors_wrapper(original: Any, options: Mapping[str, Any]
         import torch
 
         tensors = list(tensors)
-        n_tensors = len(tensors)
-        if n_tensors == 0:
+        if len(tensors) <= 1:
             return original(tensors)
-        if n_tensors == 1:
-            return tensors[0].contiguous().view(-1)
 
         if torch.is_grad_enabled() and any(t.requires_grad for t in tensors):
             return original(tensors)

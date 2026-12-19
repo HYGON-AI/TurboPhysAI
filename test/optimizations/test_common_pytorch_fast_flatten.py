@@ -25,14 +25,17 @@ def test_flatten_dense_tensors_paths_and_gradients(monkeypatch):
     assert optim.fast_flatten_dense_tensors_wrapper(flatten, {}) is flatten
 
     x = torch.arange(4.0).view(2, 2)
-    torch.testing.assert_close(flatten([x]), x.view(-1))
-    fallback.assert_not_called()
+    # Single-tensor input delegates directly to original to preserve native semantics.
+    out_single = flatten([x])
+    torch.testing.assert_close(out_single, x.view(-1))
+    assert out_single.untyped_storage().data_ptr() == x.untyped_storage().data_ptr()
+    assert fallback.call_count == 1
 
     # CPU multi-tensor falls back to original implementation.
     torch.testing.assert_close(
         flatten([x, torch.tensor([4.0, 5.0])]), torch.arange(6.0)
     )
-    assert fallback.call_count == 1
+    assert fallback.call_count == 2
 
     # Exercise the narrow().copy_() fast path on non-contiguous and empty tensors.
     fallback.reset_mock()
