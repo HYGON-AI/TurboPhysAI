@@ -1,0 +1,7 @@
+ftfy==6.3.1
+imageio==2.37.0
+kernels==0.11.7
+megatron-core==0.12.1
+mmengine==0.10.7
+peft==0.18.0
+transformers==5.2.0

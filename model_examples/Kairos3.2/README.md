@@ -12,21 +12,23 @@ TurboPhysAI 的 Kairos 3.2 优化基于官方仓库 commit `76533f053ffa0d284df6
 
 ### 3.1 创建容器并安装 TurboPhysAI
 
-使用以下镜像，按[安装指南](../../docs/zh/get_started/installation.md#使用配套镜像)创建容器并安装当前分支的 TurboPhysAI。以下示例将 TurboPhysAI 仓库挂载到 `/workspace/TurboPhysAI`。
-
-```text
-42.228.13.241:5000/jenkins/model_test_env/pytorch:2.13.0-ubuntu22.04-dtk26.10-nightly1117-py3.12
-```
+按[安装指南](../../docs/zh/get_started/installation.md)创建容器并安装当前分支的 TurboPhysAI。以下示例将 TurboPhysAI 仓库挂载到 `/workspace/TurboPhysAI`。
 
 ### 3.2 训练依赖
 
-使用 DTK 26.10 对应的 PyTorch 2.13 和 DeepSpeed 0.19.7 HCU 构建，保留镜像中的 Triton、FlashAttention、Apex 与 Transformer Engine。检查 DeepSpeed 版本并补齐上层依赖。
+在独立容器中保留配套环境的 PyTorch、DeepSpeed 和 Accelerate，安装 [Kairos 训练依赖](requirements.txt)。上游代码依赖 Transformers 5.2.0 中的 `Qwen2_5_VisionRotaryEmbedding`。依赖清单同时固定与该版本兼容的 `kernels`，pip 会按需调整 `tokenizers` 和 `huggingface-hub`。未安装 Decord 时，LIBERO 数据集自动使用环境中的 PyAV 解码视频。
 
 ```bash
-python -c 'import deepspeed, torch; print(torch.__version__, deepspeed.__version__)'
-python -m pip install accelerate==1.8.1 transformers==5.2.0 mmengine==0.10.7 \
-  megatron-core==0.10.0 peft==0.18.0 einops safetensors==0.7.0 \
-  decord==0.6.0 av==16.0.1 tensorboard pyarrow pandas scipy ftfy
+cd /workspace/TurboPhysAI
+python -m pip install -r model_examples/Kairos3.2/requirements.txt
+python -m pip check
+```
+
+在 BW（`gfx936`）上，如果 Qwen3.5 前向在 `causal_conv1d_cuda.causal_conv1d_fwd` 处报 `hipErrorNoBinaryForGpu`，可在 Kairos 专用容器中卸载该可选扩展并重新启动训练。Transformers 会使用 PyTorch 的深度卷积和 SiLU。扩展可正常运行时无需处理。
+
+```bash
+python -m pip uninstall -y causal-conv1d
+python -m pip check
 ```
 
 ## 4. 准备模型源码
