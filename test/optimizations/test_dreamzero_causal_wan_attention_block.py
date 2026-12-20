@@ -1,7 +1,7 @@
 # Copyright 2026 Hygon Information Technology Co., Ltd.
 # SPDX-License-Identifier: BSD-3-Clause
 
-"""Modulation/FFN numerical equivalence and conditional I2V compilation.
+"""Modulation/FFN numerical equivalence.
 
 FP64 CPU tensors, fixed seed/weights/upstream gradients; tolerance 1e-12.
 Frequency/cache metadata is forwarded unchanged and needs no gradient.
@@ -10,10 +10,6 @@ Frequency/cache metadata is forwarded unchanged and needs no gradient.
 from __future__ import annotations
 
 import copy
-import sys
-import types
-from contextlib import contextmanager
-from unittest import mock
 
 import pytest
 
@@ -24,24 +20,6 @@ from torch import nn
 from turbo_physai.optimizations.models.dreamzero import (
     CausalWanAttentionBlock as optimized,
 )
-
-
-@contextmanager
-def _fake_module(name, **attributes):
-    """Temporarily install an isolated module import; restore it on exit."""
-    parts = name.split(".")
-    modules = {}
-    for index in range(1, len(parts) + 1):
-        path = ".".join(parts[:index])
-        module = types.ModuleType(path)
-        module.__path__ = []
-        modules[path] = module
-        if index > 1:
-            setattr(modules[".".join(parts[:index - 1])], parts[index - 1], module)
-    target = modules[name]
-    vars(target).update(attributes)
-    with mock.patch.dict(sys.modules, modules):
-        yield target
 
 
 def assert_contract(actual, expected):
@@ -144,38 +122,3 @@ def test_alignment_outputs_all_training_gradients_and_cache_contract(
     for actual, expected in zip(opt_inputs, ref_inputs):
         torch.testing.assert_close(actual.grad, expected.grad, rtol=1e-12, atol=1e-12)
     assert_parameter_grads(opt, ref, rtol=1e-12, atol=1e-12)
-
-
-@pytest.mark.parametrize("is_i2v", [False, True], ids=["other", "i2v"])
-@pytest.mark.parametrize(
-    "options", [None, {}, {"dynamic": False, "backend": "eager"}],
-    ids=["none", "empty", "present"],
-)
-def test_only_i2v_target_compiled_after_original_init_with_options(options, is_i2v, monkeypatch):
-    monkeypatch.delenv("TURBO_PHYSAI_DISABLE_TORCH_COMPILE", raising=False)
-
-    class I2V(nn.Module):
-        pass
-
-    cross_attn = I2V() if is_i2v else nn.Identity()
-    cross_attn.compile = mock.Mock()
-
-    def original(owner, dim, *, heads):
-        owner.cross_attn = cross_attn
-
-    init = mock.Mock(side_effect=original)
-    owner = types.SimpleNamespace()
-    with _fake_module(
-        "groot.vla.model.dreamzero.modules.wan2_1_submodule", WanI2VCrossAttention=I2V,
-    ):
-        wrapped = optimized.compile_cross_attn(init, options)
-        assert wrapped(owner, 8, heads=2) is None
-    init.assert_called_once_with(owner, 8, heads=2)
-    assert wrapped.__wrapped__ is init
-    if is_i2v:
-        cross_attn.compile.assert_called_once_with(
-            **({"fullgraph": True, "dynamic": True} | (options or {}))
-        )
-    else:
-        cross_attn.compile.assert_not_called()
-    assert optimized._COMPILE_DEFAULTS == {"fullgraph": True, "dynamic": True}

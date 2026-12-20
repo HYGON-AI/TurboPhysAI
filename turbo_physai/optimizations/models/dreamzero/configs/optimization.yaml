@@ -110,8 +110,6 @@ optimization_groups:
       - source-v1:ac6b62eb6e356a51c452184966443565f4f7df6fe719cde99fe8d483641a18dc
       groot.vla.model.dreamzero.modules.wan_video_dit_action_casual_chunk.CausalWanAttentionBlock.forward:
       - source-v1:8d5f260e7050e4b29dedab7a9814a85e24ead23d088fd457d53d99170957b68e
-      groot.vla.model.dreamzero.modules.wan_video_dit_action_casual_chunk.CausalWanAttentionBlock.__init__:
-      - source-v1:10874af5fc6a332c9123ea3b01276c85e2129d57a85e15bd833db3f0585d2255
     ast_hashes:
       groot.vla.model.dreamzero.modules.wan_video_dit_action_casual_chunk.CausalWanModel.__init__:
       - ast-v1:92116b3b3a97cc82c35855f052e2072c8d92b5c710f06554de309c89ab69c097
@@ -119,8 +117,6 @@ optimization_groups:
       - ast-v1:c7f28b85fb5da4d726f939a0899eca3d1823dce23bc389b375bc131f38c4b94d
       groot.vla.model.dreamzero.modules.wan_video_dit_action_casual_chunk.CausalWanAttentionBlock.forward:
       - ast-v1:da746b98033a63971f9ac85852521fea2f65a9517209c3005153ae28270b0c1a
-      groot.vla.model.dreamzero.modules.wan_video_dit_action_casual_chunk.CausalWanAttentionBlock.__init__:
-      - ast-v1:d3637b6111edeabf1079e10fc1b13e6c152ab8019e5b6ae21777c7ae064c01ab
   accuracy_only: false
 - id: dreamzero.vae.channels_last
   enabled: true

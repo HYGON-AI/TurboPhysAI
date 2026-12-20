@@ -109,7 +109,7 @@ The bundled `kernel/sparse_conv/include/prettyprint.h` file is registered separa
 | Local file | Upstream file | HYGON modification |
 | --- | --- | --- |
 | `turbo_physai/optimizations/models/dreamzero/attention.py` | `groot/vla/model/dreamzero/modules/attention.py` (`flash_attention`) | Modified |
-| `turbo_physai/optimizations/models/dreamzero/CausalWanAttentionBlock.py` | `groot/vla/model/dreamzero/modules/wan_video_dit_action_casual_chunk.py` (`CausalWanAttentionBlock.__init__`, `CausalWanAttentionBlock.forward`) | Modified |
+| `turbo_physai/optimizations/models/dreamzero/CausalWanAttentionBlock.py` | `groot/vla/model/dreamzero/modules/wan_video_dit_action_casual_chunk.py` (`CausalWanAttentionBlock.forward`) | Modified |
 | `turbo_physai/optimizations/models/dreamzero/CausalWanModel.py` | `groot/vla/model/dreamzero/modules/wan_video_dit_action_casual_chunk.py` (`CausalWanModel.__init__`, `CausalWanModel.init_weights`, `CausalWanModel._forward_train`) | Modified |
 | `turbo_physai/optimizations/models/dreamzero/CausalWanSelfAttention.py` | `groot/vla/model/dreamzero/modules/wan_video_dit_action_casual_chunk.py` (`CausalWanSelfAttention.forward`, `CausalWanSelfAttention._process_state_blocks`) | Modified |
 | `turbo_physai/optimizations/models/dreamzero/wan_video_vae.py` | `groot/vla/model/dreamzero/modules/wan_video_vae.py` (`Resample.forward`, `AttentionBlock.forward`, `WanVideoVAE.encode`, `WanVideoVAE38.__init__`, `Encoder3d.forward`, `Encoder3d_38.forward`) | Modified |

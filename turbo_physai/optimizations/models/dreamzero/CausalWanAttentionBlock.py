@@ -1,6 +1,5 @@
 """Replace CausalWanAttentionBlock.forward with a version whose modulation/FFN
-tensor regions run through torch.compile'd functions, and wrap __init__ to
-torch.compile the whole WanI2VCrossAttention cross-attention module
+tensor regions run through torch.compile
 (baseline model commit ab790c198fbce33503358efbbd4187ce9a89adf3).
 
 The optimization Group constructs the compiled modulation and FFN helpers.
@@ -41,25 +40,6 @@ def compile_forward(original, options):
         )
 
     return compiled_forward
-
-
-def compile_cross_attn(original, options):
-    if os.getenv("TURBO_PHYSAI_DISABLE_TORCH_COMPILE", "0") == "1":
-        return original
-
-    from groot.vla.model.dreamzero.modules.wan2_1_submodule import (
-        WanI2VCrossAttention,
-    )
-
-    compile_kwargs = {**_COMPILE_DEFAULTS, **(options or {})}
-
-    @functools.wraps(original)
-    def __init__(self, *args, **kwargs):
-        original(self, *args, **kwargs)
-        if isinstance(self.cross_attn, WanI2VCrossAttention):
-            self.cross_attn.compile(**compile_kwargs)
-
-    return __init__
 
 
 def forward(
@@ -111,7 +91,6 @@ def forward(
     )
     x = x + (y * e[2])
 
-    # I2V cross-attention has its own whole-module compile entry point.
     x = x + self.cross_attn(self.norm3(x), context)
     x = ffn_residual(self, x, e[3], e[4], e[5])
     return x, updated_kv_cache

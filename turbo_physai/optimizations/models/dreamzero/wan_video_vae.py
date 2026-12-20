@@ -149,4 +149,4 @@ def compile_encoder3d_forward(original, options):
 
 
 def compile_encoder3d_38_forward(original, options):
-    return _compile_block_forward(original, options)
+    return _compile_block_forward(original, {"dynamic": False, **(options or {})})

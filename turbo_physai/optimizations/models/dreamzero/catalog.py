@@ -82,15 +82,6 @@ CAUSAL_WAN_MODEL_REAL_ROPE_COMPILE = group(
             "turbo_physai.optimizations.models.dreamzero.CausalWanAttentionBlock.compile_forward"
         ),
     ),
-    wrap(
-        target=(
-            "groot.vla.model.dreamzero.modules."
-            "wan_video_dit_action_casual_chunk.CausalWanAttentionBlock.__init__"
-        ),
-        replacement=(
-            "turbo_physai.optimizations.models.dreamzero.CausalWanAttentionBlock.compile_cross_attn"
-        ),
-    ),
     depends_on=("dreamzero.dit.dense_flash_attention",),
 )
 

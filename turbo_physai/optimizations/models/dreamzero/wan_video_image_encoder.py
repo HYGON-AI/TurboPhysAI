@@ -7,7 +7,7 @@ from __future__ import annotations
 import functools
 import os
 
-_COMPILE_DEFAULTS = {"dynamic": True}
+_COMPILE_DEFAULTS = {"dynamic": False}
 
 
 def compile_forward(original, options):
