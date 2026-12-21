@@ -1,5 +1,7 @@
+# Copyright (c) Microsoft Corporation.
 # Copyright 2026 Hygon Information Technology Co., Ltd.
-# SPDX-License-Identifier: BSD-3-Clause
+# SPDX-License-Identifier: Apache-2.0
+# Modified by Hygon.
 
 """Opt-in Stage 1 schedule cache. Never deserialize tensors or executable code."""
 
