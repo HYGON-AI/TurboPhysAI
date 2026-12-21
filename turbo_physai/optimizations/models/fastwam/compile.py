@@ -10,6 +10,21 @@ import os
 import threading
 
 _compile_enabled = ContextVar("fastwam_compile_enabled", default=True)
+_kv_cache_path = ContextVar("fastwam_kv_cache_path", default=False)
+
+
+def kv_cache_scope(original):
+    """Mark calls inside KV-cache prefill/decode so by_path compile caches isolate them."""
+
+    @functools.wraps(original)
+    def wrapped(*args, **kwargs):
+        token = _kv_cache_path.set(True)
+        try:
+            return original(*args, **kwargs)
+        finally:
+            _kv_cache_path.reset(token)
+
+    return wrapped
 
 
 def inference_compile(original):
@@ -37,7 +52,7 @@ def compile_hotpath(original, *, by_path=False):
     @functools.wraps(original)
     def wrapped(*args, **kwargs):
         nonlocal isolate
-        cached = by_path and kwargs.pop("_kv_cache", False)
+        cached = by_path and (kwargs.pop("_kv_cache", False) or _kv_cache_path.get())
         if not _compile_enabled.get() or os.getenv("TURBO_PHYSAI_DISABLE_TORCH_COMPILE", "0") == "1":
             return original(*args, **kwargs)
         import torch

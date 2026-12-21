@@ -3,110 +3,37 @@
 # Adapted for TurboPhysAI: package imports, lazy compilation and legacy API compatibility.
 # See third_party/licenses/FastWAM-MIT.txt and THIRD_PARTY_NOTICES.md.
 
-import torch
-import torch.nn as nn
-from typing import Any, Dict, Optional
+import functools
+import threading
+from pathlib import Path
+from typing import Any, Optional
 
+import torch
+from fastwam.models.wan22 import action_dit as _upstream_action_dit
+from fastwam.models.wan22.action_dit import ActionHead
+from fastwam.models.wan22.helpers.gradient import gradient_checkpoint_forward
 from fastwam.utils.logging_config import get_logger
 
-from fastwam.models.wan22.helpers.gradient import gradient_checkpoint_forward
-from .wan_video_dit import (
-    DiTBlock,
-    sinusoidal_embedding_1d,
-    precompute_freqs_cis,
-)
+from .wan_video_dit import DiTBlock, precompute_freqs_cis
 
 logger = get_logger(__name__)
+_ACTION_INIT_LOCK = threading.RLock()
 
 
-class ActionHead(nn.Module):
-    def __init__(self, hidden_dim: int, out_dim: int, eps: float):
-        super().__init__()
-        self.norm = nn.LayerNorm(hidden_dim, eps=eps, elementwise_affine=False)
-        self.proj = nn.Linear(hidden_dim, out_dim)
-        self.modulation = nn.Parameter(torch.randn(1, 2, hidden_dim) / hidden_dim**0.5)
-
-    def forward(self, x: torch.Tensor, t: torch.Tensor) -> torch.Tensor:
-        shift, scale = (self.modulation.to(dtype=t.dtype, device=t.device) + t.unsqueeze(1)).chunk(2, dim=1)
-        shift = shift.squeeze(1)
-        scale = scale.squeeze(1)
-        return self.proj(self.norm(x) * (1 + scale.unsqueeze(1)) + shift.unsqueeze(1))
-
-
-class ActionDiT(nn.Module):
-    ACTION_BACKBONE_SKIP_PREFIXES = ("action_encoder.", "head.")
-    ACTION_BACKBONE_META_KEYS = (
-        "hidden_dim",
-        "ffn_dim",
-        "num_layers",
-        "num_heads",
-        "attn_head_dim",
-        "text_dim",
-        "freq_dim",
-        "eps",
-    )
-
-    def __init__(
-        self,
-        hidden_dim: int,
-        action_dim: int,
-        ffn_dim: int,
-        text_dim: int,
-        freq_dim: int,
-        eps: float,
-        num_heads: int,
-        attn_head_dim: int,
-        num_layers: int,
-        use_gradient_checkpointing: bool = False,
-    ):
-        super().__init__()
-        self.hidden_dim = hidden_dim
-        self.action_dim = action_dim
-        self.ffn_dim = ffn_dim
-        self.text_dim = text_dim
-        self.freq_dim = freq_dim
-        self.num_heads = num_heads
-        self.attn_head_dim = attn_head_dim
-
-        if num_heads <= 0:
-            raise ValueError(f"`num_heads` must be > 0, got {num_heads}")
-        if attn_head_dim <= 0:
-            raise ValueError(f"`attn_head_dim` must be > 0, got {attn_head_dim}")
-        if attn_head_dim % 2 != 0:
-            raise ValueError(f"`attn_head_dim` must be even for RoPE, got {attn_head_dim}")
-
-        self.action_encoder = nn.Linear(action_dim, hidden_dim)
-        self.text_embedding = nn.Sequential(
-            nn.Linear(text_dim, hidden_dim),
-            nn.GELU(approximate="tanh"),
-            nn.Linear(hidden_dim, hidden_dim),
-        )
-        self.time_embedding = nn.Sequential(
-            nn.Linear(freq_dim, hidden_dim),
-            nn.SiLU(),
-            nn.Linear(hidden_dim, hidden_dim),
-        )
-        self.time_projection = nn.Sequential(nn.SiLU(), nn.Linear(hidden_dim, hidden_dim * 6))
-        self.blocks = nn.ModuleList(
-            [
-                DiTBlock(
-                    hidden_dim=hidden_dim,
-                    attn_head_dim=attn_head_dim,
-                    num_heads=num_heads,
-                    ffn_dim=ffn_dim,
-                    eps=eps,
-                )
-                for _ in range(num_layers)
-            ]
-        )
-        self.head = nn.Linear(hidden_dim, action_dim)
-        self.freqs = precompute_freqs_cis(attn_head_dim, end=1024)
-
-        self.use_gradient_checkpointing = use_gradient_checkpointing
+class ActionDiT(_upstream_action_dit.ActionDiT):
+    @functools.wraps(_upstream_action_dit.ActionDiT.__init__)
+    def __init__(self, *args, **kwargs):
+        with _ACTION_INIT_LOCK:
+            orig_block = _upstream_action_dit.DiTBlock
+            _upstream_action_dit.DiTBlock = DiTBlock
+            try:
+                super().__init__(*args, **kwargs)
+            finally:
+                _upstream_action_dit.DiTBlock = orig_block
 
     def _apply(self, fn, recurse=True):
         previous_freqs_device = self.freqs.device
-        result = super()._apply(fn, recurse=recurse)
+        result = torch.nn.Module._apply(self, fn, recurse=recurse)
         device = self.action_encoder.weight.device
         if device != previous_freqs_device:
             # Generate RoPE directly on the destination device. Copying the CPU
@@ -117,14 +44,6 @@ class ActionDiT(nn.Module):
                 device=device,
             )
         return result
-
-    @classmethod
-    def backbone_key_set(cls, keys) -> set[str]:
-        return {
-            key
-            for key in keys
-            if not any(key.startswith(prefix) for prefix in cls.ACTION_BACKBONE_SKIP_PREFIXES)
-        }
 
     @classmethod
     def from_pretrained(
@@ -146,7 +65,7 @@ class ActionDiT(nn.Module):
         if not action_dit_pretrained_path:
             logger.info("No `action_dit_pretrained_path` provided, initializing ActionDiT with random weights.")
             return cls(**action_dit_config).to(device=device, dtype=torch_dtype)
-        from pathlib import Path
+
         p = Path(action_dit_pretrained_path).expanduser()
         if not p.is_absolute():
             candidates = []
@@ -164,6 +83,7 @@ class ActionDiT(nn.Module):
             # Keep source-checkout compatibility, but do not treat an installed
             # package's Python prefix as the project root.
             import fastwam
+
             source_root = Path(fastwam.__file__).resolve().parents[2]
             if (source_root / "pyproject.toml").is_file():
                 candidates.append(source_root / p)
@@ -258,90 +178,10 @@ class ActionDiT(nn.Module):
 
         action_expert.load_state_dict(merged_state, strict=True)
         logger.info(
-            "Loaded ActionDiT backbone from %s (keys=%d; random_kept_prefixes=%s).",
-            action_dit_pretrained_path,
-            len(expected_backbone_keys),
-            list(cls.ACTION_BACKBONE_SKIP_PREFIXES),
+            f"Loaded ActionDiT backbone from {action_dit_pretrained_path} "
+            f"({len(expected_backbone_keys)} tensors loaded; action_encoder/head kept random)."
         )
-        return action_expert.to(device=device, dtype=torch_dtype)
-
-    def pre_dit(
-        self,
-        action_tokens: torch.Tensor,
-        timestep: torch.Tensor,
-        context: torch.Tensor,
-        context_mask: Optional[torch.Tensor] = None,
-    ) -> Dict[str, Any]:
-        if action_tokens.ndim != 3:
-            raise ValueError(
-                f"`action_tokens` must be 3D [B, T, action_dim], got shape {tuple(action_tokens.shape)}"
-            )
-        if action_tokens.shape[2] != self.action_dim:
-            raise ValueError(
-                f"`action_tokens` last dim must be {self.action_dim}, got {action_tokens.shape[2]}"
-            )
-        if timestep.ndim != 1:
-            raise ValueError(f"`timestep` must be 1D [B] or [1], got shape {tuple(timestep.shape)}")
-        if context.ndim != 3:
-            raise ValueError(
-                f"`context` must be 3D [B, L, D], got shape {tuple(context.shape)}"
-            )
-
-        batch_size = action_tokens.shape[0]
-        if context.shape[0] != batch_size:
-            raise ValueError(
-                f"Batch mismatch between action tokens and text context: {batch_size} vs {context.shape[0]}"
-            )
-        if timestep.shape[0] not in (1, batch_size):
-            raise ValueError(
-                f"`timestep` length must be 1 or batch_size({batch_size}), got {timestep.shape[0]}"
-            )
-        if timestep.shape[0] == 1 and batch_size > 1:
-            if self.training:
-                raise ValueError("During training, action timestep length must match batch_size.")
-            timestep = timestep.expand(batch_size)
-
-        if context_mask is None:
-            context_mask = torch.ones(
-                (batch_size, context.shape[1]), dtype=torch.bool, device=context.device
-            )
-        else:
-            if context_mask.ndim != 2:
-                raise ValueError(f"`context_mask` must be 2D [B, L], got shape {tuple(context_mask.shape)}")
-            if context_mask.shape[0] != batch_size or context_mask.shape[1] != context.shape[1]:
-                raise ValueError(
-                    f"`context_mask` shape must match `context` shape [B, L], got {tuple(context_mask.shape)} vs {tuple(context.shape)}"
-                )
-
-        seq_len = action_tokens.shape[1]
-        if seq_len > self.freqs.shape[0]:
-            raise ValueError(
-                f"Action token length {seq_len} exceeds RoPE cache {self.freqs.shape[0]}."
-            )
-
-        t = self.time_embedding(sinusoidal_embedding_1d(self.freq_dim, timestep))
-        t_mod = self.time_projection(t).unflatten(1, (6, self.hidden_dim))
-
-        tokens = self.action_encoder(action_tokens)
-        context_emb = self.text_embedding(context)
-        context_attn_mask = context_mask.unsqueeze(1).expand(-1, seq_len, -1)
-        freqs = self.freqs[:seq_len].view(seq_len, 1, -1)
-
-        return {
-            "tokens": tokens,
-            "freqs": freqs,
-            "t": t,
-            "t_mod": t_mod,
-            "context": context_emb,
-            "context_mask": context_attn_mask,
-            "meta": {
-                "batch_size": batch_size,
-                "seq_len": seq_len,
-            },
-        }
-
-    def post_dit(self, tokens: torch.Tensor, pre_state: Dict[str, Any]) -> torch.Tensor:
-        return self.head(tokens)
+        return action_expert
 
     def forward(
         self,
@@ -372,8 +212,16 @@ class ActionDiT(nn.Module):
                     t_mod,
                     freqs,
                     context_mask=context_mask,
+                    self_attn_mask=None,
                 )
             else:
-                x = block(x, context, t_mod, freqs, context_mask=context_mask)
+                x = block(
+                    x,
+                    context,
+                    t_mod,
+                    freqs,
+                    context_mask=context_mask,
+                    self_attn_mask=None,
+                )
 
         return self.post_dit(x, pre_state)

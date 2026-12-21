@@ -6,30 +6,20 @@
 from typing import Any, Optional
 
 import torch
-from .compile import inference_compile
-import torch.nn.functional as F
 
+from fastwam.models.wan22.fastwam_idm import FastWAMIDM as _UpstreamFastWAMIDM
 from fastwam.utils.logging_config import get_logger
 
+from .compile import inference_compile
 from .fastwam_joint import FastWAMJoint
 
 logger = get_logger(__name__)
 
 
-class FastWAMIDM(FastWAMJoint):
+class FastWAMIDM(_UpstreamFastWAMIDM, FastWAMJoint):
     """IDM variant with teacher-forcing video conditioning for action denoising."""
 
-    # Hardcoded probability: during training, cond-video is noised with this chance.
     video_cond_noise_prob = 0.5
-
-    @classmethod
-    def from_wan22_pretrained(cls, *, video_cond_noise_prob: float = 0.5, **kwargs):
-        prob = float(video_cond_noise_prob)
-        if not 0.0 <= prob <= 1.0:
-            raise ValueError(f"`video_cond_noise_prob` must be in [0, 1], got {prob}.")
-        model = super().from_wan22_pretrained(**kwargs)
-        model.video_cond_noise_prob = prob
-        return model
 
     @torch.no_grad()
     def _build_teacher_forcing_attention_mask(
@@ -42,97 +32,35 @@ class FastWAMIDM(FastWAMJoint):
         device: torch.device,
         batch_size: Optional[int] = None,
     ) -> torch.Tensor:
-        if noisy_video_tokens_per_frame != cond_video_tokens_per_frame:
-            raise ValueError(
-                "Teacher-forcing requires identical `tokens_per_frame` for noisy and cond video branches, "
-                f"got {noisy_video_tokens_per_frame} and {cond_video_tokens_per_frame}."
-            )
-
-        noisy_end = noisy_video_seq_len
-        cond_end = noisy_video_seq_len + cond_video_seq_len
-        total_seq_len = cond_end + action_seq_len
-        mask = torch.zeros((total_seq_len, total_seq_len), dtype=torch.bool, device=device)
-
-        # noisy_video -> noisy_video
-        mask[:noisy_end, :noisy_end] = self.video_expert.build_video_to_video_mask(
-            video_seq_len=noisy_video_seq_len,
-            video_tokens_per_frame=noisy_video_tokens_per_frame,
+        return super()._build_teacher_forcing_attention_mask(
+            noisy_video_seq_len=noisy_video_seq_len,
+            cond_video_seq_len=cond_video_seq_len,
+            action_seq_len=action_seq_len,
+            noisy_video_tokens_per_frame=noisy_video_tokens_per_frame,
+            cond_video_tokens_per_frame=cond_video_tokens_per_frame,
+            batch_size=1 if batch_size is None else batch_size,
             device=device,
         )
-        # cond_video -> cond_video
-        mask[noisy_end:cond_end, noisy_end:cond_end] = self.video_expert.build_video_to_video_mask(
-            video_seq_len=cond_video_seq_len,
-            video_tokens_per_frame=cond_video_tokens_per_frame,
-            device=device,
-        )
-        # action -> action
-        mask[cond_end:, cond_end:] = True
-        # action -> cond_video only
-        mask[cond_end:, noisy_end:cond_end] = True
-        return mask
 
-    def training_loss(self, sample, tiled: bool = False):
-        inputs = self.build_inputs(sample, tiled=tiled)
-        input_latents = inputs["input_latents"]
-        batch_size = input_latents.shape[0]
-        context = inputs["context"]
-        context_mask = inputs["context_mask"]
-        action = inputs["action"]
-        action_is_pad = inputs["action_is_pad"]
-        image_is_pad = inputs["image_is_pad"]
-        fuse_flag = inputs["fuse_vae_embedding_in_latents"]
-
-        # Branch A: noisy video (for video denoising target).
-        noise_video = torch.randn_like(input_latents)
-        timestep_video = self.train_video_scheduler.sample_training_t(
-            batch_size=batch_size,
-            device=self.device,
-            dtype=input_latents.dtype,
-        )
-        latents_noisy = self.train_video_scheduler.add_noise(input_latents, noise_video, timestep_video)
-        target_video = self.train_video_scheduler.training_target(input_latents, noise_video, timestep_video)
-        if inputs["first_frame_latents"] is not None:
-            latents_noisy[:, :, 0:1] = inputs["first_frame_latents"]
-
-        # Branch B: noisy action.
-        noise_action = torch.randn_like(action)
-        timestep_action = self.train_action_scheduler.sample_training_t(
-            batch_size=batch_size,
-            device=self.device,
-            dtype=action.dtype,
-        )
-        noisy_action = self.train_action_scheduler.add_noise(action, noise_action, timestep_action)
-        target_action = self.train_action_scheduler.training_target(action, noise_action, timestep_action)
-
-        # Branch C: teacher-forcing cond-video.
-        # Each sample is independently noised with probability `video_cond_noise_prob`.
-        cond_noise_mask = torch.rand((batch_size,), device=self.device) < float(self.video_cond_noise_prob)
-        timestep_video_cond = torch.zeros_like(timestep_video, dtype=input_latents.dtype, device=self.device)
-        latents_cond = input_latents
-        if bool(cond_noise_mask.any()):
-            timestep_video_cond_sampled = self.train_video_scheduler.sample_training_t(
-                batch_size=batch_size,
-                device=self.device,
-                dtype=input_latents.dtype,
-            )
-            timestep_video_cond = torch.where(cond_noise_mask, timestep_video_cond_sampled, timestep_video_cond)
-            noise_video_cond = torch.randn_like(input_latents)
-            latents_cond_noisy = self.train_video_scheduler.add_noise(
-                input_latents, noise_video_cond, timestep_video_cond_sampled
-            )
-            cond_noise_selector = cond_noise_mask.view(batch_size, 1, 1, 1, 1)
-            latents_cond = torch.where(cond_noise_selector, latents_cond_noisy, input_latents)
-        if inputs["first_frame_latents"] is not None:
-            latents_cond = latents_cond.clone()
-            latents_cond[:, :, 0:1] = inputs["first_frame_latents"]
-
+    def _teacher_forcing_training_denoise_core(
+        self,
+        latents_noisy: torch.Tensor,
+        latents_cond: torch.Tensor,
+        noisy_action: torch.Tensor,
+        timestep_video: torch.Tensor,
+        timestep_video_cond: torch.Tensor,
+        timestep_action: torch.Tensor,
+        context: torch.Tensor,
+        context_mask: torch.Tensor,
+        fuse_vae_embedding_in_latents: bool,
+    ) -> tuple[torch.Tensor, torch.Tensor]:
         video_pre_noisy = self.video_expert.pre_dit(
             x=latents_noisy,
             timestep=timestep_video,
             context=context,
             context_mask=context_mask,
             action=None,
-            fuse_vae_embedding_in_latents=fuse_flag,
+            fuse_vae_embedding_in_latents=fuse_vae_embedding_in_latents,
         )
         video_pre_cond = self.video_expert.pre_dit(
             x=latents_cond,
@@ -140,7 +68,7 @@ class FastWAMIDM(FastWAMJoint):
             context=context,
             context_mask=context_mask,
             action=None,
-            fuse_vae_embedding_in_latents=fuse_flag,
+            fuse_vae_embedding_in_latents=fuse_vae_embedding_in_latents,
         )
         if video_pre_noisy["t_mod"].ndim != 4 or video_pre_cond["t_mod"].ndim != 4:
             raise ValueError(
@@ -157,10 +85,6 @@ class FastWAMIDM(FastWAMJoint):
 
         noisy_video_seq_len = int(video_pre_noisy["tokens"].shape[1])
         cond_video_seq_len = int(video_pre_cond["tokens"].shape[1])
-        noisy_video_tokens_per_frame = int(video_pre_noisy["meta"]["tokens_per_frame"])
-        cond_video_tokens_per_frame = int(video_pre_cond["meta"]["tokens_per_frame"])
-
-        # Concatenate [noisy_video, cond_video] as the video expert sequence.
         merged_video_tokens = torch.cat([video_pre_noisy["tokens"], video_pre_cond["tokens"]], dim=1)
         merged_video_freqs = torch.cat([video_pre_noisy["freqs"], video_pre_cond["freqs"]], dim=0)
         merged_video_t_mod = torch.cat([video_pre_noisy["t_mod"], video_pre_cond["t_mod"]], dim=1)
@@ -170,8 +94,8 @@ class FastWAMIDM(FastWAMJoint):
             noisy_video_seq_len=noisy_video_seq_len,
             cond_video_seq_len=cond_video_seq_len,
             action_seq_len=action_pre["tokens"].shape[1],
-            noisy_video_tokens_per_frame=noisy_video_tokens_per_frame,
-            cond_video_tokens_per_frame=cond_video_tokens_per_frame,
+            noisy_video_tokens_per_frame=int(video_pre_noisy["meta"]["tokens_per_frame"]),
+            cond_video_tokens_per_frame=int(video_pre_cond["meta"]["tokens_per_frame"]),
             batch_size=action_pre["tokens"].shape[0],
             device=merged_video_tokens.device,
         )
@@ -202,46 +126,10 @@ class FastWAMIDM(FastWAMJoint):
             },
         )
 
-        # Only the noisy-video half contributes to video denoising loss.
         pred_video_tokens = tokens_out["video"][:, :noisy_video_seq_len]
         pred_video = self.video_expert.post_dit(pred_video_tokens, video_pre_noisy)
         pred_action = self.action_expert.post_dit(tokens_out["action"], action_pre)
-
-        include_initial_video_step = inputs["first_frame_latents"] is None
-        if inputs["first_frame_latents"] is not None:
-            pred_video = pred_video[:, :, 1:]
-            target_video = target_video[:, :, 1:]
-
-        loss_video_per_sample = self._compute_video_loss_per_sample(
-            pred_video=pred_video,
-            target_video=target_video,
-            image_is_pad=image_is_pad,
-            include_initial_video_step=include_initial_video_step,
-        )
-        video_weight = self.train_video_scheduler.training_weight(timestep_video).to(
-            loss_video_per_sample.device, dtype=loss_video_per_sample.dtype
-        )
-        loss_video = (loss_video_per_sample * video_weight).mean()
-
-        action_loss_token = F.mse_loss(pred_action.float(), target_action.float(), reduction="none").mean(dim=2)
-        if action_is_pad is not None:
-            valid = (~action_is_pad).to(device=action_loss_token.device, dtype=action_loss_token.dtype)
-            valid_sum = valid.sum(dim=1).clamp(min=1.0)
-            action_loss_per_sample = (action_loss_token * valid).sum(dim=1) / valid_sum
-        else:
-            action_loss_per_sample = action_loss_token.mean(dim=1)
-
-        action_weight = self.train_action_scheduler.training_weight(timestep_action).to(
-            action_loss_per_sample.device, dtype=action_loss_per_sample.dtype
-        )
-        loss_action = (action_loss_per_sample * action_weight).mean()
-
-        loss_total = self.loss_lambda_video * loss_video + self.loss_lambda_action * loss_action
-        loss_dict = {
-            "loss_video": self.loss_lambda_video * float(loss_video.detach().item()),
-            "loss_action": self.loss_lambda_action * float(loss_action.detach().item()),
-        }
-        return loss_total, loss_dict
+        return pred_video, pred_action
 
     @torch.no_grad()
     @inference_compile
@@ -263,95 +151,8 @@ class FastWAMIDM(FastWAMJoint):
         tiled: bool = False,
         compile_action_infer: bool = False,
     ) -> dict[str, Any]:
-        # Return action and denoised video latents without decoding video.
-        out = self._infer_latents(
-            prompt=prompt,
-            input_image=input_image,
-            num_video_frames=num_video_frames,
-            action_horizon=action_horizon,
-            action=None,
-            proprio=proprio,
-            context=context,
-            context_mask=context_mask,
-            negative_prompt=negative_prompt,
-            text_cfg_scale=text_cfg_scale,
-            num_inference_steps=num_inference_steps,
-            sigma_shift=sigma_shift,
-            seed=seed,
-            rand_device=rand_device,
-            tiled=tiled,
-            test_action_with_infer_action=False,
-            compile_action_infer=compile_action_infer,
-        )
-        return out
-
-    @torch.no_grad()
-    @inference_compile
-    def infer_joint(
-        self,
-        prompt: Optional[str],
-        input_image: torch.Tensor,
-        num_video_frames: int,
-        action_horizon: int,
-        action: Optional[torch.Tensor] = None,
-        proprio: Optional[torch.Tensor] = None,
-        context: Optional[torch.Tensor] = None,
-        context_mask: Optional[torch.Tensor] = None,
-        negative_prompt: Optional[str] = None,
-        text_cfg_scale: float = 1.0,
-        num_inference_steps: int = 20,
-        sigma_shift: Optional[float] = None,
-        seed: Optional[int] = None,
-        rand_device: str = "cpu",
-        tiled: bool = False,
-        test_action_with_infer_action: bool = True,
-        compile_action_infer: bool = False,
-    ) -> dict[str, Any]:
-        out = self._infer_latents(
-            prompt=prompt, input_image=input_image,
-            num_video_frames=num_video_frames, action_horizon=action_horizon,
-            action=action, proprio=proprio, context=context, context_mask=context_mask,
-            negative_prompt=negative_prompt, text_cfg_scale=text_cfg_scale,
-            num_inference_steps=num_inference_steps, sigma_shift=sigma_shift,
-            seed=seed, rand_device=rand_device, tiled=tiled,
-            test_action_with_infer_action=test_action_with_infer_action,
-            compile_action_infer=compile_action_infer,
-        )
-        return {
-            "video": self._decode_latents(out["video_latents"], tiled=tiled),
-            "action": out["action"],
-        }
-
-    @torch.no_grad()
-    @inference_compile
-    def _infer_latents(
-        self,
-        prompt: Optional[str],
-        input_image: torch.Tensor,
-        num_video_frames: int,
-        action_horizon: int,
-        action: Optional[torch.Tensor] = None,
-        proprio: Optional[torch.Tensor] = None,
-        context: Optional[torch.Tensor] = None,
-        context_mask: Optional[torch.Tensor] = None,
-        negative_prompt: Optional[str] = None,
-        text_cfg_scale: float = 1.0,
-        num_inference_steps: int = 20,
-        sigma_shift: Optional[float] = None,
-        seed: Optional[int] = None,
-        rand_device: str = "cpu",
-        tiled: bool = False,
-        test_action_with_infer_action: bool = True,
-        compile_action_infer: bool = False,
-    ) -> dict[str, Any]:
-        del negative_prompt, text_cfg_scale, test_action_with_infer_action
+        del negative_prompt, text_cfg_scale
         self.eval()
-
-        if action is not None:
-            logger.warning(
-                "`FastWAMIDM.infer_joint` ignores `action` input; "
-                "video is denoised in a standalone first stage."
-            )
 
         if input_image.ndim == 3:
             input_image = input_image.unsqueeze(0)

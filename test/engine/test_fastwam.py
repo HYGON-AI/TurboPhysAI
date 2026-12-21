@@ -92,3 +92,34 @@ def test_compile_regions_are_lazy_and_cached(monkeypatch):
         assert not fn(SimpleNamespace(training=False))
         assert not fn(SimpleNamespace(training=False), _kv_cache=True)
     assert calls == [(True, {"mode": "default"})] * 3
+
+
+def test_kv_cache_scope_isolates_region_and_restores_on_error(monkeypatch):
+    import pytest
+    import torch
+    from types import SimpleNamespace
+    from turbo_physai.optimizations.models.fastwam.compile import kv_cache_scope
+
+    calls = []
+
+    def compiler(fn, *, isolate_recompiles=False, **kwargs):
+        calls.append(isolate_recompiles)
+        return fn
+
+    monkeypatch.setattr(torch, "compile", compiler)
+    monkeypatch.setenv("TURBO_PHYSAI_DISABLE_TORCH_COMPILE", "0")
+    fn = compile_hotpath(lambda model: model.training, by_path=True)
+
+    @kv_cache_scope
+    def run_cached(should_fail=False):
+        res = fn(SimpleNamespace(training=False))
+        if should_fail:
+            raise RuntimeError("boom")
+        return res
+
+    assert not fn(SimpleNamespace(training=False))
+    assert not run_cached()
+    with pytest.raises(RuntimeError, match="boom"):
+        run_cached(should_fail=True)
+    assert not fn(SimpleNamespace(training=False))
+    assert calls == [True, True]

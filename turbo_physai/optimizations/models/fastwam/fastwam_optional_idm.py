@@ -7,59 +7,16 @@ from typing import Any, Optional
 
 import torch
 
+from fastwam.models.wan22.fastwam_optional_idm import (
+    FastWAMOptionalIDM as _UpstreamFastWAMOptionalIDM,
+)
+
 from .fastwam import FastWAM
 from .fastwam_idm import FastWAMIDM
 
 
-class FastWAMOptionalIDM(FastWAMIDM):
+class FastWAMOptionalIDM(_UpstreamFastWAMOptionalIDM, FastWAMIDM):
     """FastWAM variant where full-video IDM conditioning is optional."""
-
-    action_idm_prob: float
-
-    @classmethod
-    def from_wan22_pretrained(cls, *, action_idm_prob: float, **kwargs):
-        prob = float(action_idm_prob)
-        if not 0.0 <= prob <= 1.0:
-            raise ValueError(f"`action_idm_prob` must be in [0, 1], got {prob}.")
-        model = super().from_wan22_pretrained(**kwargs)
-        model.action_idm_prob = prob
-        return model
-
-    @torch.no_grad()
-    def _build_teacher_forcing_attention_mask(
-        self,
-        noisy_video_seq_len: int,
-        cond_video_seq_len: int,
-        action_seq_len: int,
-        noisy_video_tokens_per_frame: int,
-        cond_video_tokens_per_frame: int,
-        batch_size: int,
-        device: torch.device,
-    ) -> torch.Tensor:
-        full_cond_mask = super()._build_teacher_forcing_attention_mask(
-            noisy_video_seq_len=noisy_video_seq_len,
-            cond_video_seq_len=cond_video_seq_len,
-            action_seq_len=action_seq_len,
-            noisy_video_tokens_per_frame=noisy_video_tokens_per_frame,
-            cond_video_tokens_per_frame=cond_video_tokens_per_frame,
-            batch_size=batch_size,
-            device=device,
-        )
-
-        noisy_end = noisy_video_seq_len
-        cond_end = noisy_video_seq_len + cond_video_seq_len
-        first_frame_tokens = min(cond_video_tokens_per_frame, cond_video_seq_len)
-        first_frame_cond_mask = full_cond_mask.clone()
-        first_frame_cond_mask[cond_end:, noisy_end:cond_end] = False
-        first_frame_cond_mask[
-            cond_end:,
-            noisy_end : noisy_end + first_frame_tokens,
-        ] = True
-
-        use_idm_mask = (
-            torch.rand((batch_size, 1, 1, 1), device=device) < self.action_idm_prob
-        )
-        return torch.where(use_idm_mask, full_cond_mask, first_frame_cond_mask)
 
     @torch.no_grad()
     def infer_action(
@@ -81,45 +38,26 @@ class FastWAMOptionalIDM(FastWAMIDM):
         compile_action_infer: bool = False,
         action_infer_mode: str = "idm",
     ) -> dict[str, Any]:
+        common_kwargs = dict(
+            prompt=prompt,
+            input_image=input_image,
+            action_horizon=action_horizon,
+            proprio=proprio,
+            context=context,
+            context_mask=context_mask,
+            negative_prompt=negative_prompt,
+            text_cfg_scale=text_cfg_scale,
+            num_inference_steps=num_inference_steps,
+            sigma_shift=sigma_shift,
+            seed=seed,
+            rand_device=rand_device,
+            tiled=tiled,
+            compile_action_infer=compile_action_infer,
+        )
         if action_infer_mode == "idm":
             if num_video_frames is None:
                 raise ValueError("`num_video_frames` is required for `action_infer_mode='idm'`.")
-            return FastWAMIDM.infer_action(
-                self,
-                prompt=prompt,
-                input_image=input_image,
-                action_horizon=action_horizon,
-                num_video_frames=num_video_frames,
-                proprio=proprio,
-                context=context,
-                context_mask=context_mask,
-                negative_prompt=negative_prompt,
-                text_cfg_scale=text_cfg_scale,
-                num_inference_steps=num_inference_steps,
-                sigma_shift=sigma_shift,
-                seed=seed,
-                rand_device=rand_device,
-                tiled=tiled,
-                compile_action_infer=compile_action_infer,
-            )
-
+            return FastWAMIDM.infer_action(self, num_video_frames=num_video_frames, **common_kwargs)
         if action_infer_mode == "first_frame":
-            return FastWAM.infer_action(
-                self,
-                prompt=prompt,
-                input_image=input_image,
-                action_horizon=action_horizon,
-                proprio=proprio,
-                context=context,
-                context_mask=context_mask,
-                negative_prompt=negative_prompt,
-                text_cfg_scale=text_cfg_scale,
-                num_inference_steps=num_inference_steps,
-                sigma_shift=sigma_shift,
-                seed=seed,
-                rand_device=rand_device,
-                tiled=tiled,
-                compile_action_infer=compile_action_infer,
-            )
-
+            return FastWAM.infer_action(self, **common_kwargs)
         raise ValueError("`action_infer_mode` must be one of: idm, first_frame.")

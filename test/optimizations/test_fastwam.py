@@ -243,6 +243,11 @@ def test_packaged_config_applies_to_real_upstream_in_fresh_process():
         assert FastWAMIDM is fastwam_idm.FastWAMIDM
         from fastwam.models.wan22.helpers.loader import load_wan22_ti2v_5b_components
         assert load_wan22_ti2v_5b_components is loader.load_wan22_ti2v_5b_components
+        try:
+            load_wan22_ti2v_5b_components(dit_config=None)
+            raise AssertionError("expected ValueError for dit_config=None")
+        except ValueError as exc:
+            assert "dit_config" in str(exc)
         dit_entry = next(x for x in loader.WAN22_MODEL_REGISTRY if x["model_name"] == "wan_video_dit")
         from fastwam.models.wan22.wan_video_dit import WanVideoDiT
         assert dit_entry["model_class"] is WanVideoDiT
@@ -585,3 +590,60 @@ def test_video_repeated_timestamps_and_pixel_dtype():
     expected = frames[[1, 2, 2]]
     assert torch.equal(select(*args, True), expected)
     assert torch.equal(select(*args, False), expected.float() / 255)
+
+
+def test_standalone_experts_use_optimized_blocks_and_flash_attention():
+    opt_dit = module(OPT, "wan_video_dit")
+    up_dit = module(UP, "wan_video_dit")
+    up_action = module(UP, "action_dit")
+    orig_dit_block = up_dit.DiTBlock
+    orig_self_attn = up_dit.SelfAttention
+    orig_cross_attn = up_dit.CrossAttention
+    orig_action_block = up_action.DiTBlock
+
+    video, action = experts(OPT)
+    assert up_dit.DiTBlock is orig_dit_block
+    assert up_dit.SelfAttention is orig_self_attn
+    assert up_dit.CrossAttention is orig_cross_attn
+    assert up_action.DiTBlock is orig_action_block
+
+    for expert in (video, action):
+        block = expert.blocks[0]
+        assert isinstance(block, opt_dit.DiTBlock)
+        assert isinstance(block.self_attn, opt_dit.SelfAttention)
+        assert isinstance(block.cross_attn, opt_dit.CrossAttention)
+
+    with patch.object(opt_dit, "flash_attention", wraps=opt_dit.flash_attention) as fa:
+        video(torch.randn(1, 4, 2, 4, 4), torch.ones(1), torch.randn(1, 3, 12), fuse_vae_embedding_in_latents=True)
+        assert fa.call_count == 2  # self-attn + cross-attn
+        fa.reset_mock()
+        action(torch.randn(1, 4, 3), torch.ones(1), torch.randn(1, 3, 12))
+        assert fa.call_count == 2
+
+
+def test_loader_validates_dit_config_and_restores_upstream_bindings():
+    opt_loader = module(OPT, "loader")
+    up_loader = importlib.import_module(f"{UP}.helpers.loader")
+    opt_dit = module(OPT, "wan_video_dit")
+    orig_dit = up_loader.WanVideoDiT
+    orig_registry = up_loader.WAN22_MODEL_REGISTRY
+
+    valid = dict(
+        hidden_dim=16, ffn_dim=32, text_dim=12, freq_dim=8, eps=1e-6,
+        num_heads=2, attn_head_dim=12, num_layers=1, in_dim=4, out_dim=4,
+        patch_size=(1, 2, 2), has_image_input=False,
+    )
+    opt_loader._validate_dit_config(valid)
+    with pytest.raises(ValueError, match="Unknown keys"):
+        opt_loader._validate_dit_config({**valid, "nonexistent_flag": True})
+
+    def fail_loader(*args, **kwargs):
+        assert up_loader.WanVideoDiT is opt_dit.WanVideoDiT
+        assert up_loader.WAN22_MODEL_REGISTRY is opt_loader.WAN22_MODEL_REGISTRY
+        raise RuntimeError("simulated load error")
+
+    with patch.object(opt_loader, "_UPSTREAM_LOAD_COMPONENTS", side_effect=fail_loader):
+        with pytest.raises(RuntimeError, match="simulated load error"):
+            opt_loader.load_wan22_ti2v_5b_components(dit_config=valid)
+    assert up_loader.WanVideoDiT is orig_dit
+    assert up_loader.WAN22_MODEL_REGISTRY is orig_registry
