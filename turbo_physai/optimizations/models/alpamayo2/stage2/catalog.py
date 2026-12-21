@@ -78,7 +78,7 @@ ZERO3_MODULE_COMPILE = group(
         replacement='turbo_physai.optimizations.models.alpamayo2.stage2.compile_main.static_parameter_wrapper',
     ),
     wrap(
-        target='deepspeed.runtime.config.DeepSpeedConfig.__init__',
+        target='deepspeed.runtime.config.DeepSpeedConfig._initialize_params',
         replacement='turbo_physai.optimizations.models.alpamayo2.stage2.compile_main.config_wrapper',
     ),
     wrap(

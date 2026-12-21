@@ -3,7 +3,6 @@
 
 """Strict Stage-2 regions: frozen VLM inference and native expert training."""
 
-import copy
 import os
 import re
 from functools import wraps
@@ -106,10 +105,10 @@ class _Audit:
 @enabled_only
 def config_wrapper(original, options):
     @wraps(original)
-    def wrapped(obj, config, *args, **kwargs):
-        config = copy.deepcopy(config)
-        config.setdefault("compile", {}).update(deepcompile=True, passes=["z3"])
-        return original(obj, config, *args, **kwargs)
+    def wrapped(self, param_dict):
+        # DeepSpeed has parsed the input, but nested options may still belong to the caller.
+        compile_config = {**param_dict.get("compile", {}), "deepcompile": True, "passes": ["z3"]}
+        return original(self, {**param_dict, "compile": compile_config})
 
     return wrapped
 

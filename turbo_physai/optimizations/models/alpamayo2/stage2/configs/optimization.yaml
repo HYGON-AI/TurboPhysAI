@@ -79,8 +79,8 @@ optimization_groups:
       - source-v1:062b9c08e14751f44c9c5fda4f287e3cf97c329609ece3e6f588ff02667bc86d
       deepspeed.compile.init_z3._allow_dynamo_dynamic_parameter_shapes_for_z3:
       - source-v1:7ba054e439fc04c3492104a82fccc186cffe076cd5918628c710eefcb303f4fd
-      deepspeed.runtime.config.DeepSpeedConfig.__init__:
-      - source-v1:00061669d783bc0507c433e2f075de2723b4cf9e67fdf9a8182bf6aa449ffa40
+      deepspeed.runtime.config.DeepSpeedConfig._initialize_params:
+      - source-v1:d0c4661fd7cabe9d7a1b14d005dfc766475c63d3f2cbd27ae92cf9328374a1b9
       accelerate.accelerator.Accelerator._prepare_deepspeed:
       - source-v1:8fb9c8172a0f45a5b011f50fa73d2cd1f1110ce6351b72f7743625e01b1e3535
       alpamayo2_sft.models.trainable_alpamayo2_super.TrainableAlpamayo2Super.compile:
@@ -118,8 +118,8 @@ optimization_groups:
       - ast-v1:3512bc5f24651d850cdbda7b75f4ebc1cfeda18673e52f15e201d774fd504bd8
       deepspeed.compile.init_z3._allow_dynamo_dynamic_parameter_shapes_for_z3:
       - ast-v1:42f81399273a611a5b0399c37f95dee2950540dea9746953a7016aadb3a6f7d5
-      deepspeed.runtime.config.DeepSpeedConfig.__init__:
-      - ast-v1:1b7ae98818e12ddc599372352ed452f8144ca75e44f0026c44a3d96d933249c0
+      deepspeed.runtime.config.DeepSpeedConfig._initialize_params:
+      - ast-v1:f3ee605d427b3739ebeeae98688a5d05eaed268e26f0b364dcd3e59ebaad6656
       accelerate.accelerator.Accelerator._prepare_deepspeed:
       - ast-v1:65255c8606539b39b156ed2a126d38996a818e9afa7c6a927d50b0c940a8357a
       alpamayo2_sft.models.trainable_alpamayo2_super.TrainableAlpamayo2Super.compile:
