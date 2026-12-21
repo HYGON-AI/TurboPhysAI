@@ -142,11 +142,7 @@ turbo-physai run \
     data.val_dataset.local_dir="$PAI_DIR" \
     data.val_dataset.chunk_ids="99-100" \
     trainer.deepspeed=configs/deepspeed/zero3.json \
-    trainer.dataloader_num_workers=4 \
-    trainer.dataloader_pin_memory=false \
     trainer.gradient_accumulation_steps=1 \
-    trainer.max_steps=100000 \
-    trainer.logging_steps=1 \
     trainer.save_steps=500 \
     +trainer.save_strategy=steps \
     trainer.resume_from_checkpoint=null \
@@ -190,11 +186,7 @@ turbo-physai run \
     data.val_dataset.local_dir="$PAI_DIR" \
     data.val_dataset.chunk_ids="99-100" \
     trainer.deepspeed=configs/deepspeed/zero3.json \
-    trainer.dataloader_num_workers=4 \
-    trainer.dataloader_pin_memory=false \
     trainer.gradient_accumulation_steps=1 \
-    trainer.max_steps=100000 \
-    trainer.logging_steps=1 \
     trainer.save_steps=500 \
     +trainer.save_strategy=steps \
     trainer.resume_from_checkpoint=null \
