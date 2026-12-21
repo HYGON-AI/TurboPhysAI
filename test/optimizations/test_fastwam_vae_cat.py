@@ -116,3 +116,12 @@ def test_direct_temporal_cat_wide_mixed_dtypes_preserve_precision():
     out_i = torch.ops.turbo_fastwam.vae_temporal_cat(a_i64, b_i32)
     assert out_i.dtype == torch.int64
     assert torch.equal(out_i, torch.cat([a_i64, b_i32], dim=2))
+
+
+def test_temporal_cat_rejects_negative_strides_and_empty_dim_overflow():
+    from types import SimpleNamespace
+
+    neg = SimpleNamespace(shape=(1, 4, 2, 2, 2), stride=lambda: (32, 1, 16, -8, 4))
+    assert not vae_cat._fits_int32_offsets(neg)
+    empty_large_stride = SimpleNamespace(shape=(2, 4, 0, 2, 2), stride=lambda: (2**31, 1, 2**31, 8, 4))
+    assert not vae_cat._fits_int32_offsets(empty_large_stride)

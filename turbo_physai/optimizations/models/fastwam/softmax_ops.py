@@ -101,6 +101,27 @@ def _backward(
     tl.store(DX + (rows // Q)[:, None] * PITCH + q[:, None] * K + cols[None, :], dx, valid)
 
 
+def _fits_int32_offsets(x):
+    return all(stride >= 0 for stride in x.stride()) and (
+        sum(max(size - 1, 0) * stride for size, stride in zip(x.shape, x.stride())) < 2**31
+    )
+
+
+def _validate_mask_for_scores(scores, mask):
+    if mask.device != scores.device:
+        raise ValueError("Attention mask must be on the same device as scores")
+    if not (2 <= mask.ndim <= 4):
+        raise ValueError(f"Attention mask must be 2D-4D, got shape {tuple(mask.shape)}")
+    if mask.dtype not in (torch.bool, torch.float16, torch.bfloat16, torch.float32):
+        raise ValueError(f"Unsupported attention mask dtype: {mask.dtype}")
+    shape = (1,) * (4 - mask.ndim) + tuple(mask.shape)
+    for actual, expected in zip(shape, scores.shape):
+        if actual not in (1, expected):
+            raise ValueError("Attention mask is not broadcastable to [B,H,Q,K]")
+    if not _fits_int32_offsets(mask):
+        raise ValueError("Attention mask strides exceed int32 kernel offset bounds")
+
+
 def _mask_strides(mask):
     shape = (1,) * (4 - mask.ndim) + tuple(mask.shape)
     strides = (0,) * (4 - mask.ndim) + tuple(mask.stride())
@@ -115,10 +136,21 @@ def _empty_aligned(x):
 
 @torch.library.custom_op("turbo_fastwam::safe_softmax_fp32_aligned", mutates_args=(), device_types="cuda")
 def safe_softmax(scores: torch.Tensor, mask: Optional[torch.Tensor]) -> torch.Tensor:
-    if scores.ndim != 4 or scores.shape[-1] not in _CONFIG:
-        raise ValueError(f"safe_softmax expects 4D scores with K in {sorted(_CONFIG)}, got shape {tuple(scores.shape)}")
+    if scores.ndim != 4 or scores.shape[-1] not in _CONFIG or scores.dtype != torch.float32:
+        raise ValueError(
+            f"safe_softmax expects 4D float32 scores with K in {sorted(_CONFIG)}, "
+            f"got shape={tuple(scores.shape)} dtype={scores.dtype}"
+        )
+    if not _fits_int32_offsets(scores):
+        raise ValueError("safe_softmax scores strides exceed int32 kernel offset bounds")
+    if mask is not None:
+        _validate_mask_for_scores(scores, mask)
     b, h, q, k = scores.shape
     out = _empty_aligned(scores)
+    if out.numel() == 0:
+        return out
+    if not _fits_int32_offsets(out):
+        raise ValueError("safe_softmax output strides exceed int32 kernel offset bounds")
     ss = scores.stride()
     ms = (0, 0, 0, 0) if mask is None else _mask_strides(mask)
     r, w = _CONFIG[k]
@@ -150,8 +182,13 @@ def safe_softmax(scores: torch.Tensor, mask: Optional[torch.Tensor]) -> torch.Te
 
 @safe_softmax.register_fake
 def _forward_fake(scores, mask):
-    if scores.ndim != 4 or scores.shape[-1] not in _CONFIG:
-        raise ValueError(f"safe_softmax expects 4D scores with K in {sorted(_CONFIG)}, got shape {tuple(scores.shape)}")
+    if scores.ndim != 4 or scores.shape[-1] not in _CONFIG or scores.dtype != torch.float32:
+        raise ValueError(
+            f"safe_softmax expects 4D float32 scores with K in {sorted(_CONFIG)}, "
+            f"got shape={tuple(scores.shape)} dtype={scores.dtype}"
+        )
+    if mask is not None:
+        _validate_mask_for_scores(scores, mask)
     return _empty_aligned(scores)
 
 
@@ -161,13 +198,21 @@ def softmax_backward(grad: torch.Tensor, probability: torch.Tensor) -> torch.Ten
         probability.ndim != 4
         or grad.shape != probability.shape
         or probability.shape[-1] not in _BWD_CONFIG
+        or grad.dtype != torch.float32
+        or probability.dtype != torch.float32
     ):
         raise ValueError(
-            f"softmax_backward expects matching 4D tensors with K in {sorted(_BWD_CONFIG)}, "
-            f"got grad={tuple(grad.shape)} and probability={tuple(probability.shape)}"
+            f"softmax_backward expects matching 4D float32 tensors with K in {sorted(_BWD_CONFIG)}, "
+            f"got grad={tuple(grad.shape)}/{grad.dtype} and probability={tuple(probability.shape)}/{probability.dtype}"
         )
+    if not (_fits_int32_offsets(grad) and _fits_int32_offsets(probability)):
+        raise ValueError("softmax_backward input strides exceed int32 kernel offset bounds")
     b, h, q, k = probability.shape
     out = _empty_aligned(probability)
+    if out.numel() == 0:
+        return out
+    if not _fits_int32_offsets(out):
+        raise ValueError("softmax_backward output strides exceed int32 kernel offset bounds")
     ds, ps = grad.stride(), probability.stride()
     r, w = _BWD_CONFIG[k]
     _backward[(triton.cdiv(b * h * q, r),)](
@@ -200,10 +245,12 @@ def _backward_fake(grad, probability):
         probability.ndim != 4
         or grad.shape != probability.shape
         or probability.shape[-1] not in _BWD_CONFIG
+        or grad.dtype != torch.float32
+        or probability.dtype != torch.float32
     ):
         raise ValueError(
-            f"softmax_backward expects matching 4D tensors with K in {sorted(_BWD_CONFIG)}, "
-            f"got grad={tuple(grad.shape)} and probability={tuple(probability.shape)}"
+            f"softmax_backward expects matching 4D float32 tensors with K in {sorted(_BWD_CONFIG)}, "
+            f"got grad={tuple(grad.shape)}/{grad.dtype} and probability={tuple(probability.shape)}/{probability.dtype}"
         )
     return _empty_aligned(probability)
 

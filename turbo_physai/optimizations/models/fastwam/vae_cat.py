@@ -55,7 +55,10 @@ _KERNEL_DTYPES = (torch.float16, torch.bfloat16, torch.float32)
 
 def _fits_int32_offsets(x):
     # Strided views can span much more storage than their element count.
-    return sum((size - 1) * stride for size, stride in zip(x.shape, x.stride())) < 2**31
+    # Reject negative strides and clamp empty dims so Triton int32 offsets stay in [0, 2**31).
+    return all(stride >= 0 for stride in x.stride()) and (
+        sum(max(size - 1, 0) * stride for size, stride in zip(x.shape, x.stride())) < 2**31
+    )
 
 
 def _can_use_cat_kernel(a, b):
