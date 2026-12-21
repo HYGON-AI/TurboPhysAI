@@ -165,30 +165,6 @@ TURBO_CONFIG_DIR="$(/usr/local/bin/python3 -c 'from pathlib import Path; import 
 
 ## 6. 单节点八卡 Stage 2 训练
 
-Stage 2 默认开启 FA2 分段 padding 和融合 RoPE。融合 RoPE 使用配套镜像中 AITER 预编译的 `module_rope_general_fwd` 和 `module_rope_general_bwd` 扩展。
-
-调度缓存保存在容器内 `/tmp/alpamayo2-compile/stage2/schedules`，TorchInductor 和 Triton 分别复用 `/tmp/alpamayo2-compile/inductor/default` 和 `/tmp/alpamayo2-compile/triton/default`。
-
-下表对照[官方基础配方](https://github.com/NVlabs/alpamayo-recipes/blob/622f9d23ff9e4961ba8c6aac71367776cdf6b016/recipes/alpamayo2_sft/configs/sft_base.yaml)和 [Stage 2 配方](https://github.com/NVlabs/alpamayo-recipes/blob/622f9d23ff9e4961ba8c6aac71367776cdf6b016/recipes/alpamayo2_sft/configs/sft_stage2.yaml)与单机八卡启动参数。单机八卡示例将梯度累积设为 1，便于逐步测量吞吐。
-
-| 变量 / 参数 | 官方默认值 | 单机八卡 HCU | 说明 |
-| --- | --- | --- | --- |
-| `MODEL_DIR` | `nvidia/Alpamayo2-Super` | `/workspace/alpamayo2-super` | 初始模型权重目录 |
-| `STAGE1_VLM_CHECKPOINT` | `null` | `null` | 默认使用发布模型的 VLM。接续 Stage 1 时，填写包含 `model.safetensors` 或其分片索引的 checkpoint 目录 |
-| `PAI_DIR` | 需指定 | `/workspace/PhysicalAI-Autonomous-Vehicles-stage1-7cam` | 数据集目录 |
-| `NUM_WORKERS` | `4` | `4` | 每个训练进程的 DataLoader worker 数 |
-| `trainer.dataloader_pin_memory` | `true` | `false` | 关闭锁页内存，减少对主机锁页内存的需求 |
-| `OMP_NUM_THREADS` | 未指定 | `1` | 每个进程的 OpenMP 线程数 |
-| `GRADIENT_ACCUMULATION_STEPS` | `32` | `1` | 每卡 1 个样本，每步更新一次，全局 batch size 为 8 |
-| `MAX_STEPS` | `64000` | `100000` | 示例采用与 Stage 1 相同的训练步数上限，包含续训前已完成的步数 |
-| `LOGGING_STEPS` | `5` | `1` | 每个优化器更新步记录一次训练指标 |
-| `SAVE_STRATEGY` | `steps` | `steps` | `steps` 按步保存 checkpoint；`no` 不保存 |
-| `SAVE_STEPS` | `500` | `500` | checkpoint 保存间隔；`SAVE_STRATEGY=steps` 时生效 |
-| `RESUME_CHECKPOINT` | `null` | `null` | 从头训练；续训时填写完整 checkpoint 目录的绝对路径 |
-| `data.train_dataset.chunk_ids` | `0-99` | `0-99` | 训练集使用 chunk 0–98 |
-| `data.val_dataset.chunk_ids` | `99-100` | `99-100` | 验证集使用 chunk 99 |
-| `trainer.deepspeed` | `configs/deepspeed/zero3.json` | `configs/deepspeed/zero3.json` | ZeRO-3 配置 |
-
 ```bash
 export MODEL_DIR=/workspace/alpamayo2-super
 export PAI_DIR=/workspace/PhysicalAI-Autonomous-Vehicles-stage1-7cam
