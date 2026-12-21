@@ -115,6 +115,8 @@ def _empty_aligned(x):
 
 @torch.library.custom_op("turbo_fastwam::safe_softmax_fp32_aligned", mutates_args=(), device_types="cuda")
 def safe_softmax(scores: torch.Tensor, mask: Optional[torch.Tensor]) -> torch.Tensor:
+    if scores.ndim != 4 or scores.shape[-1] not in _CONFIG:
+        raise ValueError(f"safe_softmax expects 4D scores with K in {sorted(_CONFIG)}, got shape {tuple(scores.shape)}")
     b, h, q, k = scores.shape
     out = _empty_aligned(scores)
     ss = scores.stride()
@@ -148,11 +150,22 @@ def safe_softmax(scores: torch.Tensor, mask: Optional[torch.Tensor]) -> torch.Te
 
 @safe_softmax.register_fake
 def _forward_fake(scores, mask):
+    if scores.ndim != 4 or scores.shape[-1] not in _CONFIG:
+        raise ValueError(f"safe_softmax expects 4D scores with K in {sorted(_CONFIG)}, got shape {tuple(scores.shape)}")
     return _empty_aligned(scores)
 
 
 @torch.library.custom_op("turbo_fastwam::softmax_backward_fp32_aligned", mutates_args=(), device_types="cuda")
 def softmax_backward(grad: torch.Tensor, probability: torch.Tensor) -> torch.Tensor:
+    if (
+        probability.ndim != 4
+        or grad.shape != probability.shape
+        or probability.shape[-1] not in _BWD_CONFIG
+    ):
+        raise ValueError(
+            f"softmax_backward expects matching 4D tensors with K in {sorted(_BWD_CONFIG)}, "
+            f"got grad={tuple(grad.shape)} and probability={tuple(probability.shape)}"
+        )
     b, h, q, k = probability.shape
     out = _empty_aligned(probability)
     ds, ps = grad.stride(), probability.stride()
@@ -183,6 +196,15 @@ def softmax_backward(grad: torch.Tensor, probability: torch.Tensor) -> torch.Ten
 
 @softmax_backward.register_fake
 def _backward_fake(grad, probability):
+    if (
+        probability.ndim != 4
+        or grad.shape != probability.shape
+        or probability.shape[-1] not in _BWD_CONFIG
+    ):
+        raise ValueError(
+            f"softmax_backward expects matching 4D tensors with K in {sorted(_BWD_CONFIG)}, "
+            f"got grad={tuple(grad.shape)} and probability={tuple(probability.shape)}"
+        )
     return _empty_aligned(probability)
 
 

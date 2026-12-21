@@ -647,3 +647,24 @@ def test_loader_validates_dit_config_and_restores_upstream_bindings():
             opt_loader.load_wan22_ti2v_5b_components(dit_config=valid)
     assert up_loader.WanVideoDiT is orig_dit
     assert up_loader.WAN22_MODEL_REGISTRY is orig_registry
+
+
+def test_select_video_frames_raises_value_error_outside_tolerance():
+    select = module(OPT, "video")._select_video_frames
+    frames = torch.randint(256, (2, 3, 8, 8), dtype=torch.uint8)
+    with pytest.raises(ValueError, match="Video timestamps outside tolerance"):
+        select(frames, [0.0, 0.1], [0.5], 0.01, "video", "pyav", False, True)
+
+
+@pytest.mark.parametrize("variant,cls_name", [("fastwam", "FastWAM"), ("fastwam_idm", "FastWAMIDM")])
+def test_infer_rejects_batched_context_for_single_image(variant, cls_name):
+    model = tiny_inference_model(variant, cls_name)
+    kwargs = dict(
+        inference_kwargs(),
+        context=torch.zeros(2, 3, 12),
+        context_mask=torch.ones(2, 3, dtype=torch.bool),
+    )
+    if variant == "fastwam_idm":
+        kwargs["num_video_frames"] = 5
+    with pytest.raises(ValueError, match=r"\[1,L,D\]/\[1,L\]"):
+        model.infer_action(**kwargs)

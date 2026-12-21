@@ -353,6 +353,11 @@ class FastWAM(_UpstreamFastWAM):
         compile_action_infer: bool = False,
     ) -> dict[str, Any]:
         self.eval()
+        if negative_prompt is not None or text_cfg_scale != 1.0:
+            logger.warning(
+                "CFG is not applied during `FastWAM.infer_joint`; ignoring `negative_prompt` and `text_cfg_scale=%s`.",
+                text_cfg_scale,
+            )
         if test_action_with_infer_action:
             if seed is None:
                 raise ValueError("`test_action_with_infer_action=True` requires non-null `seed`.")
@@ -448,9 +453,9 @@ class FastWAM(_UpstreamFastWAM):
                 context = context.unsqueeze(0)
             if context_mask.ndim == 1:
                 context_mask = context_mask.unsqueeze(0)
-            if context.ndim != 3 or context_mask.ndim != 2:
+            if context.ndim != 3 or context_mask.ndim != 2 or context.shape[0] != 1 or context_mask.shape[0] != 1:
                 raise ValueError(
-                    f"`context/context_mask` must be [B,L,D]/[B,L], got {tuple(context.shape)} and {tuple(context_mask.shape)}"
+                    f"`context/context_mask` must be [1,L,D]/[1,L], got {tuple(context.shape)} and {tuple(context_mask.shape)}"
                 )
             context = context.to(device=self.device, dtype=self.torch_dtype, non_blocking=True)
             context_mask = context_mask.to(device=self.device, dtype=torch.bool, non_blocking=True)
@@ -530,6 +535,11 @@ class FastWAM(_UpstreamFastWAM):
         compile_action_infer: bool = False,
     ) -> dict[str, Any]:
         self.eval()
+        if negative_prompt is not None or text_cfg_scale != 1.0:
+            logger.warning(
+                "CFG is not applied during `FastWAM.infer_action`; ignoring `negative_prompt` and `text_cfg_scale=%s`.",
+                text_cfg_scale,
+            )
         if str(getattr(self.video_expert, "video_attention_mask_mode", "")) != "first_frame_causal":
             raise ValueError(
                 "`infer_action` requires `video_attention_mask_mode='first_frame_causal'`."
@@ -587,9 +597,9 @@ class FastWAM(_UpstreamFastWAM):
                 context = context.unsqueeze(0)
             if context_mask.ndim == 1:
                 context_mask = context_mask.unsqueeze(0)
-            if context.ndim != 3 or context_mask.ndim != 2:
+            if context.ndim != 3 or context_mask.ndim != 2 or context.shape[0] != 1 or context_mask.shape[0] != 1:
                 raise ValueError(
-                    f"`context/context_mask` must be [B,L,D]/[B,L], got {tuple(context.shape)} and {tuple(context_mask.shape)}"
+                    f"`context/context_mask` must be [1,L,D]/[1,L], got {tuple(context.shape)} and {tuple(context_mask.shape)}"
                 )
             context = context.to(device=self.device, dtype=self.torch_dtype, non_blocking=True)
             context_mask = context_mask.to(device=self.device, dtype=torch.bool, non_blocking=True)

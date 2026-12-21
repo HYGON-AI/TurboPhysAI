@@ -38,6 +38,8 @@ def causal_conv(self, x, cache_x=None):
 
 @torch.library.custom_op("turbo_fastwam::pool_ct", mutates_args=())
 def _pool_ct(x: torch.Tensor) -> torch.Tensor:
+    if x.ndim != 5 or x.shape[3] % 2 != 0 or x.shape[4] % 2 != 0:
+        raise ValueError(f"pool_ct expects 5D tensor with even H and W, got shape {tuple(x.shape)}")
     n, c, t, h, w = x.shape
     pooled = x.reshape(n, c, t, h // 2, 2, w // 2, 2).mean((4, 6))
     return pooled.reshape(n, c * t, 1, h // 2, w // 2).contiguous()
@@ -45,6 +47,8 @@ def _pool_ct(x: torch.Tensor) -> torch.Tensor:
 
 @_pool_ct.register_fake
 def _pool_ct_fake(x):
+    if x.ndim != 5 or x.shape[3] % 2 != 0 or x.shape[4] % 2 != 0:
+        raise ValueError(f"pool_ct expects 5D tensor with even H and W, got shape {tuple(x.shape)}")
     n, c, t, h, w = x.shape
     return x.new_empty(n, c * t, 1, h // 2, w // 2)
 

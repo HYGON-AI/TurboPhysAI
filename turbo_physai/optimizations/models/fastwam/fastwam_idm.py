@@ -151,8 +151,12 @@ class FastWAMIDM(_UpstreamFastWAMIDM, FastWAMJoint):
         tiled: bool = False,
         compile_action_infer: bool = False,
     ) -> dict[str, Any]:
-        del negative_prompt, text_cfg_scale
         self.eval()
+        if negative_prompt is not None or text_cfg_scale != 1.0:
+            logger.warning(
+                "CFG is not applied during `FastWAMIDM.infer_action`; ignoring `negative_prompt` and `text_cfg_scale=%s`.",
+                text_cfg_scale,
+            )
 
         if input_image.ndim == 3:
             input_image = input_image.unsqueeze(0)
@@ -224,9 +228,9 @@ class FastWAMIDM(_UpstreamFastWAMIDM, FastWAMJoint):
                 context = context.unsqueeze(0)
             if context_mask.ndim == 1:
                 context_mask = context_mask.unsqueeze(0)
-            if context.ndim != 3 or context_mask.ndim != 2:
+            if context.ndim != 3 or context_mask.ndim != 2 or context.shape[0] != 1 or context_mask.shape[0] != 1:
                 raise ValueError(
-                    f"`context/context_mask` must be [B,L,D]/[B,L], got {tuple(context.shape)} and {tuple(context_mask.shape)}"
+                    f"`context/context_mask` must be [1,L,D]/[1,L], got {tuple(context.shape)} and {tuple(context_mask.shape)}"
                 )
             context = context.to(device=self.device, dtype=self.torch_dtype, non_blocking=True)
             context_mask = context_mask.to(device=self.device, dtype=torch.bool, non_blocking=True)

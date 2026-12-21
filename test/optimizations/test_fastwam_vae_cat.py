@@ -86,3 +86,33 @@ def test_direct_temporal_cat_fake_output():
     assert out.shape == (2, 160, 5, 112, 224)
     assert out.dtype == a.dtype
     assert out.is_contiguous(memory_format=torch.channels_last_3d)
+
+
+@pytest.mark.parametrize(
+    "dtype_a,dtype_b,expected_kernel",
+    [
+        (torch.bfloat16, torch.float32, True),
+        (torch.float64, torch.float32, False),
+        (torch.int64, torch.int32, False),
+    ],
+)
+def test_temporal_cat_dtype_guard(dtype_a, dtype_b, expected_kernel):
+    a = torch.empty((1, 4, 1, 2, 2), dtype=dtype_a, device="meta")
+    b = torch.empty((1, 4, 2, 2, 2), dtype=dtype_b, device="meta")
+    assert vae_cat._can_use_cat_kernel(a, b) is expected_kernel
+
+
+@pytest.mark.hcu
+@pytest.mark.skipif(not torch.cuda.is_available(), reason="requires a Triton device")
+def test_direct_temporal_cat_wide_mixed_dtypes_preserve_precision():
+    a_f64 = torch.full((1, 4, 1, 2, 2), 1.0 + 1e-12, dtype=torch.float64, device="cuda")
+    b_f32 = torch.full((1, 4, 2, 2, 2), 2.0, dtype=torch.float32, device="cuda")
+    out_f = torch.ops.turbo_fastwam.vae_temporal_cat(a_f64, b_f32)
+    assert out_f.dtype == torch.float64
+    assert torch.equal(out_f, torch.cat([a_f64, b_f32], dim=2))
+
+    a_i64 = torch.full((1, 4, 1, 2, 2), (1 << 40) + 7, dtype=torch.int64, device="cuda")
+    b_i32 = torch.full((1, 4, 2, 2, 2), 3, dtype=torch.int32, device="cuda")
+    out_i = torch.ops.turbo_fastwam.vae_temporal_cat(a_i64, b_i32)
+    assert out_i.dtype == torch.int64
+    assert torch.equal(out_i, torch.cat([a_i64, b_i32], dim=2))

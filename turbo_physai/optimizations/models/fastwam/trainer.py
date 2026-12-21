@@ -363,6 +363,7 @@ class Wan22Trainer(BaseTrainer):
 
                     now = time.perf_counter()
                     # Skip the first 10 optimizer steps, including on resume.
+                    # performance_step_start is reset at the end of this step (after log/eval/ckpt).
                     if self.global_step - self.run_start_step > 10:
                         self.performance_step_times.append(now - self.performance_step_start)
                     current_lr = float(self.optimizer.param_groups[0]["lr"])

@@ -84,6 +84,8 @@ def decode_video_frames_torchvision(
     return_uint8: bool = False,
 ) -> torch.Tensor:
     """Decode from the preceding keyframe through the last requested timestamp."""
+    if not timestamps:
+        raise ValueError("`timestamps` cannot be empty.")
     first_ts, last_ts = min(timestamps), max(timestamps)
     loaded_frames, loaded_ts = [], []
 
@@ -187,10 +189,11 @@ def _select_video_frames(
     loaded = torch.tensor(loaded_ts, dtype=torch.float32)
     distances, indices = torch.cdist(query[:, None], loaded[:, None], p=1).min(1)
     valid = distances < tolerance_s
-    assert valid.all(), (
-        f"Video timestamps outside tolerance {tolerance_s}s: {distances[~valid]} "
-        f"({video_path}, backend={backend}, requested={query}, loaded={loaded})"
-    )
+    if not valid.all():
+        raise ValueError(
+            f"Video timestamps outside tolerance {tolerance_s}s: {distances[~valid]} "
+            f"({video_path}, backend={backend}, requested={query}, loaded={loaded})"
+        )
     if log_loaded_timestamps:
         logging.info("Closest timestamps: %s", loaded[indices])
 

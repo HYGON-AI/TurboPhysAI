@@ -50,6 +50,9 @@ def _cat_channels_last(
     tl.store(OUT + i, tl.where(t < AT, a, b), i < SIZE)
 
 
+_KERNEL_DTYPES = (torch.float16, torch.bfloat16, torch.float32)
+
+
 def _fits_int32_offsets(x):
     # Strided views can span much more storage than their element count.
     return sum((size - 1) * stride for size, stride in zip(x.shape, x.stride())) < 2**31
@@ -58,8 +61,12 @@ def _fits_int32_offsets(x):
 def _can_use_cat_kernel(a, b):
     # The largest supported output at batch 64 has 1,541,406,720 elements.
     # Matching non-temporal dimensions guarantee out.numel() == a.numel() + b.numel().
+    # Restrict the Triton path to fp16/bf16/fp32 so mixed-dtype PROMOTE via tl.float32
+    # never truncates float64 or wide integer inputs; other dtypes fall back to torch.cat.
     return (
-        1 <= a.shape[0] <= 64
+        a.dtype in _KERNEL_DTYPES
+        and b.dtype in _KERNEL_DTYPES
+        and 1 <= a.shape[0] <= 64
         and a.numel() + b.numel() < 2**31
         and _fits_int32_offsets(a)
         and _fits_int32_offsets(b)
