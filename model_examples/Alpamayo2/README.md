@@ -31,11 +31,11 @@ git -C /workspace/alpamayo2 checkout --detach 9596749e33552468f3ae70da8c237bdd04
 
 ### 3.3 安装训练依赖
 
-使用容器内的 `/usr/local/bin/python3` 安装依赖。请勿执行 `uv sync`，以免安装 CUDA 版 PyTorch。
+使用容器内的 `python3` 安装依赖。请勿执行 `uv sync`，以免安装 CUDA 版 PyTorch。
 
 ```bash
 cd /workspace
-/usr/local/bin/python3 -m pip install \
+python3 -m pip install \
   huggingface_hub==0.36.0 transformers==4.57.1 accelerate==1.14.0 \
   av==18.0.0 hydra-core==1.3.4 hydra-colorlog==1.2.0 \
   mediapy==1.2.7 physical-ai-av==0.2.2 torchmetrics==1.8.2 \
@@ -43,12 +43,12 @@ cd /workspace
   ninja wheel 'setuptools<81'
 
 source /opt/dtk/env.sh
-/usr/local/bin/python3 -m pip install --no-deps hjson msgpack py-cpuinfo
-/usr/local/bin/python3 -m pip install --no-deps --only-binary=:all: \
+python3 -m pip install --no-deps hjson msgpack py-cpuinfo
+python3 -m pip install --no-deps --only-binary=:all: \
   --index-url https://pypi.sourcefind.cn/nightly/dtk2610/+simple/ \
   'deepspeed==0.19.7+dtk2610.torch2130.2611241241.g0b8d6a'
 
-/usr/local/bin/python3 -m pip install --no-deps -e /workspace/alpamayo2 \
+python3 -m pip install --no-deps -e /workspace/alpamayo2 \
   -e /workspace/alpamayo-recipes/src \
   -e /workspace/alpamayo-recipes/recipes/alpamayo2_sft
 ```
@@ -76,7 +76,7 @@ huggingface-cli download nvidia/Alpamayo2-Super --local-dir "$MODEL_DIR"
 export PAI_DIR=/workspace/PhysicalAI-Autonomous-Vehicles-stage1-7cam
 cd /workspace/alpamayo-recipes
 
-/usr/local/bin/python3 scripts/download_pai.py \
+python3 scripts/download_pai.py \
   --chunk-ids 0-100 \
   --camera \
     camera_cross_left_120fov \
@@ -133,14 +133,14 @@ LOG_FILE="/workspace/logs/alpamayo2-stage1-${STAMP}.log"
 mkdir -p /workspace/logs "$OUTPUT_DIR"
 set -o pipefail
 
-TURBO_CONFIG_DIR="$(/usr/local/bin/python3 -c 'from pathlib import Path; import turbo_physai; print(Path(turbo_physai.__file__).resolve().parent / "optimizations/models/alpamayo2/stage1/configs")')"
+TURBO_CONFIG_DIR="$(python3 -c 'from pathlib import Path; import turbo_physai; print(Path(turbo_physai.__file__).resolve().parent / "optimizations/models/alpamayo2/stage1/configs")')"
 
-/usr/local/bin/turbo-physai run \
+turbo-physai run \
   --optimization-config "$TURBO_CONFIG_DIR/optimization.yaml" \
   --runtime-config "$TURBO_CONFIG_DIR/runtime.yaml" \
   --log-report \
   -- \
-  /usr/local/bin/torchrun \
+  torchrun \
     --standalone --nnodes=1 --nproc_per_node=8 \
     -m alpamayo2_sft.train_hf \
     --config-path pkg://alpamayo2_sft/configs \
@@ -192,14 +192,14 @@ LOG_FILE="/workspace/logs/alpamayo2-stage2-${STAMP}.log"
 mkdir -p /workspace/logs "$OUTPUT_DIR"
 set -o pipefail
 
-TURBO_CONFIG_DIR="$(/usr/local/bin/python3 -c 'from pathlib import Path; import turbo_physai; print(Path(turbo_physai.__file__).resolve().parent / "optimizations/models/alpamayo2/stage2/configs")')"
+TURBO_CONFIG_DIR="$(python3 -c 'from pathlib import Path; import turbo_physai; print(Path(turbo_physai.__file__).resolve().parent / "optimizations/models/alpamayo2/stage2/configs")')"
 
-/usr/local/bin/turbo-physai run \
+turbo-physai run \
   --optimization-config "$TURBO_CONFIG_DIR/optimization.yaml" \
   --runtime-config "$TURBO_CONFIG_DIR/runtime.yaml" \
   --log-report \
   -- \
-  /usr/local/bin/torchrun \
+  torchrun \
     --standalone --nnodes=1 --nproc_per_node=8 \
     -m alpamayo2_sft.train_hf \
     --config-path pkg://alpamayo2_sft/configs \
