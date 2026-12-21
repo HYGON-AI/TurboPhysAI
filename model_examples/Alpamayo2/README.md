@@ -128,6 +128,7 @@ turbo-physai run --model alpamayo2 \
   --set ALPAMAYO2_STAGE=1 \
   --set MIOPEN_FIND_MODE=1 \
   --set PYTORCH_MIOPEN_SUGGEST_NHWC=1 \
+  --set ALPAMAYO2_GRAPH_CACHE_DIR=/tmp/alpamayo2-compile/stage1/schedules \
   --log-report \
   -- \
   torchrun \
