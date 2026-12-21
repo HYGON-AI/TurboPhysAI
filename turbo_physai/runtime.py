@@ -30,7 +30,6 @@ class RuntimeConfig:
     numa_auto: bool
     accuracy_set: Mapping[str, str] = field(default_factory=dict)
     accuracy_unset: tuple[str, ...] = ()
-    environment_prepend_path: Mapping[str, str] = field(default_factory=dict)
 
 
 def parse_cpu_set(value: str) -> set[int]:
@@ -90,7 +89,6 @@ def load_runtime_config(path: str | os.PathLike[str] | None) -> RuntimeConfig:
         raise RuntimeConfigError("RuntimeConfig environment and process must be mappings")
     values = environment.get("set", {})
     unset = environment.get("unset", [])
-    prepend_path = environment.get("prepend_path", {})
     accuracy = environment.get("accuracy", {})
     affinity = process.get("rank_affinity", {})
     numa = process.get("rank_numa", {})
@@ -99,11 +97,6 @@ def load_runtime_config(path: str | os.PathLike[str] | None) -> RuntimeConfig:
         raise RuntimeConfigError("environment.set must map variable names to values")
     if not isinstance(unset, list) or not all(isinstance(key, str) for key in unset):
         raise RuntimeConfigError("environment.unset must be a list of variable names")
-    if not isinstance(prepend_path, dict) or not all(
-        isinstance(key, str) and isinstance(value, str) and value
-        for key, value in prepend_path.items()
-    ):
-        raise RuntimeConfigError("environment.prepend_path must map variable names to non-empty paths")
     if not isinstance(accuracy, dict):
         raise RuntimeConfigError("environment.accuracy must be a mapping")
     accuracy_values = accuracy.get("set", {})
@@ -138,7 +131,6 @@ def load_runtime_config(path: str | os.PathLike[str] | None) -> RuntimeConfig:
         numa_auto in {True, "auto"},
         {key: str(value) for key, value in accuracy_values.items()},
         tuple(accuracy_unset),
-        environment_prepend_path=prepend_path,
     )
 
 
@@ -155,9 +147,6 @@ def prepare_environment(
     for name in runtime.environment_unset:
         env.pop(name, None)
     env.update(runtime.environment_set)
-    for name, prefix in runtime.environment_prepend_path.items():
-        current = env.get(name)
-        env[name] = prefix + os.pathsep + current if current else prefix
     if accuracy_mode:
         for name in runtime.accuracy_unset:
             env.pop(name, None)

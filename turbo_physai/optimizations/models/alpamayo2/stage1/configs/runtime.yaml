@@ -13,8 +13,6 @@ environment:
     ALPAMAYO2_GRAPH_CACHE_DIR: "/tmp/alpamayo2-compile/stage1/schedules"
     TORCHINDUCTOR_CACHE_DIR: "/tmp/alpamayo2-compile/inductor/default"
     TRITON_CACHE_DIR: "/tmp/alpamayo2-compile/triton/default"
-  prepend_path:
-    LD_LIBRARY_PATH: "/opt/hyhal/lib"
   unset: []
 process:
   numa: true
