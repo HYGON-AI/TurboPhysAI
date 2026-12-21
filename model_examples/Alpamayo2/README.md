@@ -115,8 +115,6 @@ export MODEL_DIR=/workspace/alpamayo2-super
 export PAI_DIR=/workspace/PhysicalAI-Autonomous-Vehicles-stage1-7cam
 
 source /opt/dtk/env.sh
-export HIP_VISIBLE_DEVICES=0,1,2,3,4,5,6,7
-export LD_LIBRARY_PATH="/opt/hyhal/lib:${LD_LIBRARY_PATH:-}"
 
 cd /workspace/alpamayo-recipes/recipes/alpamayo2_sft
 STAMP="$(date +%Y%m%d_%H%M%S)"
@@ -163,8 +161,6 @@ export PAI_DIR=/workspace/PhysicalAI-Autonomous-Vehicles-stage1-7cam
 STAGE1_VLM_CHECKPOINT=null  # 可选 Stage1 权重目录（含 model.safetensors 或其索引）；null 使用发布模型 VLM
 
 source /opt/dtk/env.sh
-export HIP_VISIBLE_DEVICES=0,1,2,3,4,5,6,7
-export LD_LIBRARY_PATH="/opt/hyhal/lib:${LD_LIBRARY_PATH:-}"
 
 cd /workspace/alpamayo-recipes/recipes/alpamayo2_sft
 STAMP="$(date +%Y%m%d_%H%M%S)"

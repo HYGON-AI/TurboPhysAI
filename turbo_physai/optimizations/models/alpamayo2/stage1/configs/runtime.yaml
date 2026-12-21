@@ -5,6 +5,7 @@ schema_version: turbophysai/runtime-config/v1
 kind: RuntimeConfig
 environment:
   set:
+    HIP_VISIBLE_DEVICES: "0,1,2,3,4,5,6,7"
     OMP_NUM_THREADS: "1"
     HIP_BUFFER_EXTRA_SIZE: "0"
     MIOPEN_FIND_MODE: "1"
@@ -12,6 +13,8 @@ environment:
     ALPAMAYO2_GRAPH_CACHE_DIR: "/tmp/alpamayo2-compile/stage1/schedules"
     TORCHINDUCTOR_CACHE_DIR: "/tmp/alpamayo2-compile/inductor/default"
     TRITON_CACHE_DIR: "/tmp/alpamayo2-compile/triton/default"
+  prepend_path:
+    LD_LIBRARY_PATH: "/opt/hyhal/lib"
   unset: []
 process:
   numa: true

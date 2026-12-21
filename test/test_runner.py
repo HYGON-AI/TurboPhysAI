@@ -126,6 +126,22 @@ def test_runtime_config_sets_environment_and_affinity(tmp_path, monkeypatch):
     assert json.loads(environment["TURBO_PHYSAI_RANK_AFFINITY"]) == {"0": "0-1"}
 
 
+def test_runtime_config_prepends_path(tmp_path, monkeypatch):
+    runtime_path = tmp_path / "runtime.yaml"
+    runtime_path.write_text(
+        "schema_version: turbophysai/runtime-config/v1\nkind: RuntimeConfig\n"
+        "environment:\n  prepend_path:\n    LD_LIBRARY_PATH: /opt/hyhal/lib\n",
+        encoding="utf-8",
+    )
+    runtime = load_runtime_config(runtime_path)
+    monkeypatch.delenv("LD_LIBRARY_PATH", raising=False)
+    assert prepare_environment(runtime)["LD_LIBRARY_PATH"] == "/opt/hyhal/lib"
+    monkeypatch.setenv("LD_LIBRARY_PATH", "/opt/dtk/lib:/usr/lib")
+    assert prepare_environment(runtime)["LD_LIBRARY_PATH"] == "/opt/hyhal/lib:/opt/dtk/lib:/usr/lib"
+    env = prepare_environment(runtime, overrides={"LD_LIBRARY_PATH": "/custom"})
+    assert env["LD_LIBRARY_PATH"] == "/custom"
+
+
 def test_runtime_config_sets_rank_numa(tmp_path):
     runtime_path = tmp_path / "runtime.yaml"
     runtime_path.write_text(
