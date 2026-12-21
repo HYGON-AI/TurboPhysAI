@@ -12,9 +12,6 @@ environment:
     ALPAMAYO2_GRAPH_CACHE_DIR: "/tmp/alpamayo2-compile/stage2/schedules"
     TORCHINDUCTOR_CACHE_DIR: "/tmp/alpamayo2-compile/inductor/default"
     TRITON_CACHE_DIR: "/tmp/alpamayo2-compile/triton/default"
-  unset:
-    - GPU_MAX_HW_QUEUES
-    - MIOPEN_FIND_MODE
-    - PYTORCH_MIOPEN_SUGGEST_NHWC
+  unset: []
 process:
   numa: false
