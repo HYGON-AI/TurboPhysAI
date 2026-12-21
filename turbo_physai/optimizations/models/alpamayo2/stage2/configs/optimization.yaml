@@ -15,8 +15,7 @@ compatibility:
 optimization_groups:
 - id: alpamayo2.stage2.flash_attention
   enabled: true
-  options:
-    expert_attn_implementation: sdpa
+  options: {}
   trust:
     source_hashes:
       alpamayo2_sft.models.trainable_alpamayo2_super.TrainableAlpamayo2Super.__init__:
@@ -38,8 +37,7 @@ optimization_groups:
   accuracy_only: false
 - id: alpamayo2.stage2.padding_crop
   enabled: true
-  options:
-    trim_train_padding_multiple: 128
+  options: {}
   trust:
     source_hashes:
       alpamayo2_sft.trainer.Alpamayo2SuperTrainer.get_train_dataloader:
@@ -61,8 +59,7 @@ optimization_groups:
   accuracy_only: false
 - id: alpamayo2.stage2.zero3_module_compile
   enabled: true
-  options:
-    segment_padding: true
+  options: {}
   trust:
     source_hashes:
       deepspeed.compile.patch_fake_tensor.patch_fake_tensor:

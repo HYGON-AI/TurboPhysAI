@@ -210,7 +210,7 @@ def vision_forward_wrapper(original, options):
 
 
 def text_forward_wrapper(original, options):
-    segment_padding = options.get("segment_padding", False)
+    segment_padding = options.get("segment_padding", True)
     if not isinstance(segment_padding, bool):
         raise ValueError("segment_padding must be a boolean")
 

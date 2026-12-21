@@ -16,20 +16,14 @@ compatibility: {}
 optimization_groups:
 - id: alpamayo2.stage2.flash_attention
   enabled: true
-  options:
-    expert_attn_implementation: sdpa
 - id: alpamayo2.stage2.expert_skip_lm_head
   enabled: true
 - id: alpamayo2.stage2.padding_crop
   enabled: true
-  options:
-    trim_train_padding_multiple: 128
 - id: alpamayo2.stage2.bf16_communication
   enabled: true
 - id: alpamayo2.stage2.zero3_module_compile
   enabled: true
-  options:
-    segment_padding: true
 - id: alpamayo2.stage2.compile_cache
   enabled: true
 - id: alpamayo2.stage2.fused_rope
