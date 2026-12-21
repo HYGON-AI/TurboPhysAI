@@ -113,16 +113,8 @@ python3 scripts/download_pai.py \
 ```bash
 export MODEL_DIR=/workspace/alpamayo2-super
 export PAI_DIR=/workspace/PhysicalAI-Autonomous-Vehicles-stage1-7cam
-NUM_WORKERS=4
-GRADIENT_ACCUMULATION_STEPS=1
-MAX_STEPS=100000
-LOGGING_STEPS=1
-SAVE_STRATEGY=steps
-SAVE_STEPS=500
-RESUME_CHECKPOINT=null
 
 source /opt/dtk/env.sh
-export OMP_NUM_THREADS=1
 export HIP_VISIBLE_DEVICES=0,1,2,3,4,5,6,7
 export LD_LIBRARY_PATH="/opt/hyhal/lib:${LD_LIBRARY_PATH:-}"
 
@@ -151,14 +143,14 @@ turbo-physai run \
     data.val_dataset.local_dir="$PAI_DIR" \
     data.val_dataset.chunk_ids="99-100" \
     trainer.deepspeed=configs/deepspeed/zero3_optimizer_offload.json \
-    trainer.dataloader_num_workers="$NUM_WORKERS" \
+    trainer.dataloader_num_workers=4 \
     trainer.dataloader_pin_memory=false \
-    trainer.gradient_accumulation_steps="$GRADIENT_ACCUMULATION_STEPS" \
-    trainer.max_steps="$MAX_STEPS" \
-    trainer.logging_steps="$LOGGING_STEPS" \
-    trainer.save_steps="$SAVE_STEPS" \
-    +trainer.save_strategy="$SAVE_STRATEGY" \
-    trainer.resume_from_checkpoint="$RESUME_CHECKPOINT" \
+    trainer.gradient_accumulation_steps=1 \
+    trainer.max_steps=100000 \
+    trainer.logging_steps=1 \
+    trainer.save_steps=500 \
+    +trainer.save_strategy=steps \
+    trainer.resume_from_checkpoint=null \
     paths.output_dir="$OUTPUT_DIR" \
     2>&1 | tee "$LOG_FILE"
 ```
@@ -169,21 +161,10 @@ turbo-physai run \
 export MODEL_DIR=/workspace/alpamayo2-super
 export PAI_DIR=/workspace/PhysicalAI-Autonomous-Vehicles-stage1-7cam
 STAGE1_VLM_CHECKPOINT=null  # 可选 Stage1 权重目录（含 model.safetensors 或其索引）；null 使用发布模型 VLM
-NUM_WORKERS=4
-GRADIENT_ACCUMULATION_STEPS=1
-MAX_STEPS=100000
-LOGGING_STEPS=1
-SAVE_STRATEGY=steps
-SAVE_STEPS=500
-RESUME_CHECKPOINT=null
 
 source /opt/dtk/env.sh
-export OMP_NUM_THREADS=1
 export HIP_VISIBLE_DEVICES=0,1,2,3,4,5,6,7
-export HIP_BUFFER_EXTRA_SIZE=0
-export TORCH_BLAS_PREFER_HIPBLASLT=1
 export LD_LIBRARY_PATH="/opt/hyhal/lib:${LD_LIBRARY_PATH:-}"
-unset GPU_MAX_HW_QUEUES MIOPEN_FIND_MODE PYTORCH_MIOPEN_SUGGEST_NHWC
 
 cd /workspace/alpamayo-recipes/recipes/alpamayo2_sft
 STAMP="$(date +%Y%m%d_%H%M%S)"
@@ -211,14 +192,14 @@ turbo-physai run \
     data.val_dataset.local_dir="$PAI_DIR" \
     data.val_dataset.chunk_ids="99-100" \
     trainer.deepspeed=configs/deepspeed/zero3.json \
-    trainer.dataloader_num_workers="$NUM_WORKERS" \
+    trainer.dataloader_num_workers=4 \
     trainer.dataloader_pin_memory=false \
-    trainer.gradient_accumulation_steps="$GRADIENT_ACCUMULATION_STEPS" \
-    trainer.max_steps="$MAX_STEPS" \
-    trainer.logging_steps="$LOGGING_STEPS" \
-    trainer.save_steps="$SAVE_STEPS" \
-    +trainer.save_strategy="$SAVE_STRATEGY" \
-    trainer.resume_from_checkpoint="$RESUME_CHECKPOINT" \
+    trainer.gradient_accumulation_steps=1 \
+    trainer.max_steps=100000 \
+    trainer.logging_steps=1 \
+    trainer.save_steps=500 \
+    +trainer.save_strategy=steps \
+    trainer.resume_from_checkpoint=null \
     paths.output_dir="$OUTPUT_DIR" \
     2>&1 | tee "$LOG_FILE"
 ```

@@ -5,10 +5,15 @@ schema_version: turbophysai/runtime-config/v1
 kind: RuntimeConfig
 environment:
   set:
+    OMP_NUM_THREADS: "1"
     HIP_BUFFER_EXTRA_SIZE: "0"
+    TORCH_BLAS_PREFER_HIPBLASLT: "1"
     ALPAMAYO2_GRAPH_CACHE_DIR: "/tmp/alpamayo2-compile/stage2/schedules"
     TORCHINDUCTOR_CACHE_DIR: "/tmp/alpamayo2-compile/inductor/default"
     TRITON_CACHE_DIR: "/tmp/alpamayo2-compile/triton/default"
-  unset: []
+  unset:
+    - GPU_MAX_HW_QUEUES
+    - MIOPEN_FIND_MODE
+    - PYTORCH_MIOPEN_SUGGEST_NHWC
 process:
   numa: false
