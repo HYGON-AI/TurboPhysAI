@@ -680,13 +680,25 @@ class FastWAM(_UpstreamFastWAM):
     def load_checkpoint(self, path, optimizer=None):
         self._wait_for_parameter_sync()
         payload = torch.load(path, map_location="cpu", weights_only=True)
+        if not isinstance(payload, dict):
+            raise ValueError(f"Checkpoint payload must be a dict: {path}")
         if "mot" in payload:
-            self.mot.load_state_dict(payload["mot"], strict=False)
+            incompatible = self.mot.load_state_dict(payload["mot"], strict=False)
+            target_name = "mot"
         elif "dit" in payload:
             logger.warning("Loading legacy `dit` checkpoint into video expert only.")
-            self.video_expert.load_state_dict(payload["dit"], strict=False)
+            incompatible = self.video_expert.load_state_dict(payload["dit"], strict=False)
+            target_name = "dit"
         else:
             raise ValueError(f"Checkpoint missing both `mot` and `dit` keys: {path}")
+        if incompatible.missing_keys or incompatible.unexpected_keys:
+            logger.warning(
+                "Loaded `%s` checkpoint from %s with mismatched keys: missing=%s, unexpected=%s",
+                target_name,
+                path,
+                incompatible.missing_keys[:10],
+                incompatible.unexpected_keys[:10],
+            )
         if self.proprio_encoder is not None:
             if "proprio_encoder" in payload:
                 self.proprio_encoder.load_state_dict(payload["proprio_encoder"], strict=True)

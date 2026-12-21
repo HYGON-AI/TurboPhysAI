@@ -668,3 +668,20 @@ def test_infer_rejects_batched_context_for_single_image(variant, cls_name):
         kwargs["num_video_frames"] = 5
     with pytest.raises(ValueError, match=r"\[1,L,D\]/\[1,L\]"):
         model.infer_action(**kwargs)
+
+
+@pytest.mark.parametrize("kind", ["core", "fastwam"])
+def test_load_checkpoint_warns_on_mismatched_keys(tmp_path, kind):
+    if kind == "core":
+        mod = module(OPT, "wan22")
+        model = mod.Wan22Core(torch.nn.Linear(2, 2), torch.nn.Identity(), None, None)
+        payload = {"dit": {"unexpected_param": torch.zeros(1)}}
+    else:
+        mod = module(OPT, "fastwam")
+        model = tiny_inference_model("fastwam", "FastWAM")
+        payload = {"mot": {"unexpected_param": torch.zeros(1)}}
+    path = tmp_path / f"{kind}_mismatch.pt"
+    torch.save(payload, path)
+    with patch.object(mod.logger, "warning") as warn:
+        model.load_checkpoint(path)
+    assert any("mismatched keys" in str(call.args[0]) for call in warn.call_args_list)

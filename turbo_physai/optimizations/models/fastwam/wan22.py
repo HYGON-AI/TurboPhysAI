@@ -9,9 +9,11 @@ import threading
 import torch
 from fastwam.models.wan22 import wan22 as _upstream_wan22
 from fastwam.models.wan22.wan22 import Wan22Core as _UpstreamWan22Core
+from fastwam.utils.logging_config import get_logger
 
 from .loader import load_wan22_ti2v_5b_components
 
+logger = get_logger(__name__)
 _WAN22_LOCK = threading.RLock()
 
 
@@ -82,7 +84,16 @@ class Wan22Core(_UpstreamWan22Core):
 
     def load_checkpoint(self, path, optimizer=None):
         payload = torch.load(path, map_location="cpu", weights_only=True)
-        self.dit.load_state_dict(payload["dit"], strict=False)
+        if not isinstance(payload, dict) or "dit" not in payload:
+            raise ValueError(f"Checkpoint missing `dit` key: {path}")
+        incompatible = self.dit.load_state_dict(payload["dit"], strict=False)
+        if incompatible.missing_keys or incompatible.unexpected_keys:
+            logger.warning(
+                "Loaded `dit` checkpoint from %s with mismatched keys: missing=%s, unexpected=%s",
+                path,
+                incompatible.missing_keys[:10],
+                incompatible.unexpected_keys[:10],
+            )
         if optimizer is not None and "optimizer" in payload:
             optimizer.load_state_dict(payload["optimizer"])
         return payload
