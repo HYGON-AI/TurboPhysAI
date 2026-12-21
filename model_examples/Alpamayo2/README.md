@@ -105,7 +105,7 @@ cd /workspace/alpamayo-recipes
 
 ## 5. 单节点八卡 Stage 1 训练
 
-单卡显存小于 **96 GiB** 时，请同时启用 CPU offload 并恢复完整重计算。
+如果发生显存不足的情况，请同时启用 CPU offload 并恢复完整重计算。
 
 - 在 `--log-report` 与单独的 `--` 之间添加 `--disable-group alpamayo2.reduce_recompute`。
 - 保留默认参数 `trainer.deepspeed=configs/deepspeed/zero3_optimizer_offload.json`。
