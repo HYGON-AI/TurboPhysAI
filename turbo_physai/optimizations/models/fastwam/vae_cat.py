@@ -50,6 +50,22 @@ def _cat_channels_last(
     tl.store(OUT + i, tl.where(t < AT, a, b), i < SIZE)
 
 
+def _fits_int32_offsets(x):
+    # Strided views can span much more storage than their element count.
+    return sum((size - 1) * stride for size, stride in zip(x.shape, x.stride())) < 2**31
+
+
+def _can_use_cat_kernel(a, b):
+    # The largest supported output at batch 64 has 1,541,406,720 elements.
+    # Check the actual output size too, including calls directly to the custom op.
+    return (
+        1 <= a.shape[0] <= 64
+        and a.numel() + b.numel() < 2**31
+        and _fits_int32_offsets(a)
+        and _fits_int32_offsets(b)
+    )
+
+
 @torch.library.custom_op("turbo_fastwam::vae_temporal_cat", mutates_args=(), device_types="cuda")
 def _temporal_cat(a: torch.Tensor, b: torch.Tensor) -> torch.Tensor:
     n, c, at, h, w = a.shape
@@ -60,6 +76,9 @@ def _temporal_cat(a: torch.Tensor, b: torch.Tensor) -> torch.Tensor:
         device=a.device,
         memory_format=torch.channels_last_3d,
     )
+    if not _can_use_cat_kernel(a, b):
+        # Keep the channels-last layout promised by the fake implementation.
+        return torch.cat([a, b], dim=2, out=out)
     sa, sb = a.stride(), b.stride()
     if out.numel():
         _cat_channels_last[(triton.cdiv(out.numel(), 512),)](
