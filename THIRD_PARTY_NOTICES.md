@@ -108,7 +108,7 @@ The bundled `kernel/sparse_conv/include/prettyprint.h` file is registered separa
 
 | Local file | Upstream file | HYGON modification |
 | --- | --- | --- |
-| `turbo_physai/optimizations/models/alpamayo2/stage1/loss_only_lm_head.py` | `recipes/alpamayo2_sft/models/trainable_alpamayo2_super.py` (`TrainableAlpamayo2Super.forward`) | Modified |
+| `turbo_physai/optimizations/models/alpamayo2/lm_head.py` | `recipes/alpamayo2_sft/models/trainable_alpamayo2_super.py` (`TrainableAlpamayo2Super.forward`) | Modified |
 
 ### DeepSpeed
 
@@ -118,8 +118,8 @@ The bundled `kernel/sparse_conv/include/prettyprint.h` file is registered separa
 
 | Local file | Upstream file | HYGON modification |
 | --- | --- | --- |
-| `turbo_physai/optimizations/models/alpamayo2/stage1/compile_cache.py`<br>`turbo_physai/optimizations/models/alpamayo2/stage2/compile_cache.py` | `deepspeed/compile/passes/zero3_compile.py`<br>`deepspeed/compile/passes/prefetch.py` | Modified |
-| `turbo_physai/optimizations/models/alpamayo2/stage1/compile_compat.py`<br>`turbo_physai/optimizations/models/alpamayo2/stage2/compile_compat.py` | `deepspeed/compile/patch_fake_tensor.py`<br>`deepspeed/compile/list_schedule.py` | Modified |
+| `turbo_physai/optimizations/models/alpamayo2/compile_cache.py` | `deepspeed/compile/passes/zero3_compile.py`<br>`deepspeed/compile/passes/prefetch.py` | Modified |
+| `turbo_physai/optimizations/models/alpamayo2/compile_compat.py` | `deepspeed/compile/patch_fake_tensor.py`<br>`deepspeed/compile/list_schedule.py` | Modified |
 
 ### HuggingFace Transformers
 
@@ -129,8 +129,7 @@ The bundled `kernel/sparse_conv/include/prettyprint.h` file is registered separa
 
 | Local file | Upstream file | HYGON modification |
 | --- | --- | --- |
-| `turbo_physai/optimizations/models/alpamayo2/stage1/compile_prepare.py` | `src/transformers/models/qwen3_vl/modeling_qwen3_vl.py` | Modified |
-| `turbo_physai/optimizations/models/alpamayo2/stage2/compile_prepare.py` | `src/transformers/models/qwen3_vl/modeling_qwen3_vl.py`; `src/transformers/cache_utils.py` | Modified |
+| `turbo_physai/optimizations/models/alpamayo2/compile_prepare.py` | `src/transformers/models/qwen3_vl/modeling_qwen3_vl.py`; `src/transformers/cache_utils.py` | Modified |
 
 The full Apache-2.0 text is in [third_party/licenses/Apache-2.0.txt](third_party/licenses/Apache-2.0.txt).
 

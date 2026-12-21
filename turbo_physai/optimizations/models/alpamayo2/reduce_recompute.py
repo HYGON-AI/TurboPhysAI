@@ -31,8 +31,6 @@ def gradient_checkpointing_enable_wrapper(original, options):
 
     @wraps(original)
     def wrapped(model, *args, **kwargs):
-        if model.training_stage != "vlm":
-            raise ValueError("reduce_recompute requires Stage 1 VLM training")
         layers = model.vlm.model.language_model.layers
         if retain > len(layers):
             raise ValueError("retain_last_text_layers exceeds the number of text layers")

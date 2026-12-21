@@ -1,7 +1,7 @@
 # Copyright 2026 Hygon Information Technology Co., Ltd.
 # SPDX-License-Identifier: BSD-3-Clause
 
-"""Trim safe left padding from Alpamayo Stage-1 training batches."""
+"""Trim safe left padding from Alpamayo training batches."""
 
 from functools import wraps
 

@@ -8,6 +8,8 @@ from functools import wraps
 
 import torch
 
+from . import STAGE
+
 
 _lib = torch.library.Library("turbo_physai", "FRAGMENT")
 _lib.define("alpamayo2_kv_pace(Tensor(a) x, int projection) -> Tensor(a)")
@@ -30,7 +32,7 @@ _lib.impl("alpamayo2_kv_pace", lambda x, projection: x, "Meta")
 def zero3_condition(original_compiler, dc_compiler, z3_partition, *args, **kwargs):
     from .compile_main import disabled
 
-    return z3_partition and not disabled()
+    return STAGE == "1" and z3_partition and not disabled()
 
 
 def _insert_pacing(gm):

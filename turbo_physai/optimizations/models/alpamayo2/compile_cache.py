@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Modified by Hygon.
 
-"""Opt-in Stage 1 schedule cache. Never deserialize tensors or executable code."""
+"""Opt-in per-stage schedule cache. Never deserialize tensors or executable code."""
 
 import hashlib
 import json
@@ -13,6 +13,8 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 from weakref import WeakKeyDictionary
 
+from . import PASS_NAME, STAGE
+
 ROOT = "ALPAMAYO2_GRAPH_CACHE_DIR"
 
 
@@ -21,7 +23,7 @@ _settings = WeakKeyDictionary()
 
 
 def registration_condition(self, pass_name, pass_fn, contract=None):
-    return pass_name == "alpamayo2_stage1_z3" and bool(os.getenv(ROOT))
+    return pass_name == PASS_NAME and bool(os.getenv(ROOT))
 
 
 def registration_wrapper(original, options):
@@ -56,7 +58,7 @@ def gather_condition(gm, graph_id, graph_order, profiling_results, *args, **kwar
 def gather_wrapper(original, options):
     @wraps(original)
     def wrapped(gm, graph_id, graph_order, profiling_results, *args, **kwargs):
-        # The enclosing Stage 1 pass audits both restored and freshly scheduled graphs.
+        # The enclosing ZeRO-3 pass audits both restored and freshly scheduled graphs.
         if profiling_results.replay:
             return gm
         return original(gm, profiling_results.key, graph_order, profiling_results, *args, **kwargs)
@@ -156,7 +158,7 @@ def _load(path, signature, available):
     except FileNotFoundError:
         return None
     except (OSError, ValueError, KeyError, TypeError) as exc:
-        print(f"Stage1 cache unreadable {path}: {exc}", flush=True)
+        print(f"Stage{STAGE} cache unreadable {path}: {exc}", flush=True)
         return None
 
 
@@ -167,7 +169,7 @@ def _save(path, signature, body):
             json.dump(dict(body=body, digest=_digest([signature, body])), f)
         os.replace(f.name, path)
     except OSError as exc:
-        print(f"Stage1 cache write failed {path}: {exc}", flush=True)
+        print(f"Stage{STAGE} cache write failed {path}: {exc}", flush=True)
 
 
 def pass_wrapper(original, options):
@@ -215,10 +217,10 @@ def pass_wrapper(original, options):
                 if _digest(graph.python_code("self").src) == entry["result"]:
                     token = int(_digest([key, phase, release, entry["plan"]])[:15], 16)
             except (KeyError, IndexError, ValueError, TypeError, RuntimeError) as exc:
-                print(f"Stage1 cache rejected {region}/{phase}: {exc}", flush=True)
+                print(f"Stage{STAGE} cache rejected {region}/{phase}: {exc}", flush=True)
         hit = _agree(token, group, device)
         if rank == 0:
-            print(f"Stage1 schedule {region}/{phase} {'HIT' if hit else 'MISS'}", flush=True)
+            print(f"Stage{STAGE} schedule {region}/{phase} {'HIT' if hit else 'MISS'}", flush=True)
         profiles = _Profiles(key, profile, hit)
         managers = {key: manager}
         order = [(key if g == gid else g, need) for g, need in kw["graph_order"]]

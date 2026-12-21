@@ -7,6 +7,8 @@ from functools import wraps
 
 import torch
 
+from . import STAGE
+
 
 # Keep native transpose copies opaque to Inductor. Lowering them as pointwise
 # Triton clones costs more than the GEMM saves on BW1101.
@@ -51,7 +53,7 @@ def single_sample_condition(kwargs, *, z3_partition, real_inputs, **options):
 
     # Only the unflattened [batch, sequence, hidden] input identifies the batch.
     # DeepCompile shares this decision between the forward and backward graphs.
-    if not z3_partition or disabled():
+    if STAGE != "1" or not z3_partition or disabled():
         return False
     batches = [x.shape[0] for x in real_inputs if isinstance(x, torch.Tensor)
                and x.ndim == 3 and x.dtype == torch.bfloat16 and x.shape[2] == 5120]

@@ -124,11 +124,10 @@ LOG_FILE="/workspace/logs/alpamayo2-stage1-${STAMP}.log"
 mkdir -p /workspace/logs "$OUTPUT_DIR"
 set -o pipefail
 
-TURBO_CONFIG_DIR="$(python3 -c 'from pathlib import Path; import turbo_physai; print(Path(turbo_physai.__file__).resolve().parent / "optimizations/models/alpamayo2/stage1/configs")')"
-
-turbo-physai run \
-  --optimization-config "$TURBO_CONFIG_DIR/optimization.yaml" \
-  --runtime-config "$TURBO_CONFIG_DIR/runtime.yaml" \
+turbo-physai run --model alpamayo2 \
+  --set ALPAMAYO2_STAGE=1 \
+  --set MIOPEN_FIND_MODE=1 \
+  --set PYTORCH_MIOPEN_SUGGEST_NHWC=1 \
   --log-report \
   -- \
   torchrun \
@@ -167,11 +166,11 @@ LOG_FILE="/workspace/logs/alpamayo2-stage2-${STAMP}.log"
 mkdir -p /workspace/logs "$OUTPUT_DIR"
 set -o pipefail
 
-TURBO_CONFIG_DIR="$(python3 -c 'from pathlib import Path; import turbo_physai; print(Path(turbo_physai.__file__).resolve().parent / "optimizations/models/alpamayo2/stage2/configs")')"
-
-turbo-physai run \
-  --optimization-config "$TURBO_CONFIG_DIR/optimization.yaml" \
-  --runtime-config "$TURBO_CONFIG_DIR/runtime.yaml" \
+turbo-physai run --model alpamayo2 \
+  --set ALPAMAYO2_STAGE=2 \
+  --set TORCH_BLAS_PREFER_HIPBLASLT=1 \
+  --set ALPAMAYO2_GRAPH_CACHE_DIR=/tmp/alpamayo2-compile/stage2/schedules \
+  --disable-numa \
   --log-report \
   -- \
   torchrun \
@@ -195,6 +194,8 @@ turbo-physai run \
 ```
 
 ## 7. 确认优化生效
+
+两个阶段共用一套配置。`ALPAMAYO2_STAGE=1` 对应 VLM 四区域编译，`ALPAMAYO2_STAGE=2` 对应动作专家训练的六区域编译。
 
 两个阶段的启动命令均启用 `--log-report`。在训练日志 `$LOG_FILE` 中查找 rank 0 输出的 `TURBO_PHYSAI_OPTIMIZATION_REPORT_BEGIN`，检查以下内容：
 

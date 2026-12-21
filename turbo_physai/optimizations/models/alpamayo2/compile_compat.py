@@ -9,10 +9,12 @@ from weakref import WeakSet
 
 from deepspeed.compile import patch_fake_tensor as ds
 
+from . import STAGE
 from .compile_main import enabled_only
 
 # Keep the compatibility hooks active only while DeepSpeed owns the Dynamo config.
 _active_configs = WeakSet()
+_previous_limit = None
 
 
 def active():
@@ -25,18 +27,29 @@ def static_parameter_policy_wrapper(original, options):
     def wrapped(compile_kwargs):
         import torch
 
-        release = original(compile_kwargs)
-        if release is None:
+        global _previous_limit
+        restore = original(compile_kwargs)
+        if restore is None:
             raise RuntimeError("DeepCompile did not acquire the ZeRO-3 Dynamo configuration")
-        torch._dynamo.config.force_parameter_static_shapes = True
-        torch._dynamo.config.force_nn_module_property_static_shapes = True
-        _active_configs.add(release)
+        config = torch._dynamo.config
+        if STAGE == "2" and not _active_configs:
+            _previous_limit = config.fail_on_recompile_limit_hit
+        _active_configs.add(restore)
+        config.force_parameter_static_shapes = True
+        config.force_nn_module_property_static_shapes = True
+        if STAGE == "2":
+            config.fail_on_recompile_limit_hit = True
 
-        def restore():
-            _active_configs.discard(release)
-            release()
+        def release():
+            if restore not in _active_configs:
+                return
+            _active_configs.remove(restore)
+            if STAGE == "2" and not _active_configs:
+                config.fail_on_recompile_limit_hit = _previous_limit
+            restore()
 
-        return restore
+        return release
+
     return wrapped
 
 

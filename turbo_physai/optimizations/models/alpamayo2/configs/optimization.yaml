@@ -4,38 +4,38 @@
 schema_version: turbophysai/optimization-config/v1
 kind: OptimizationConfig
 metadata:
-  id: model.alpamayo2.stage2.hcu
+  id: model.alpamayo2.hcu
   version: 0.1.0
-  description: Alpamayo 2 frozen-VLM expert training on HCU with ZeRO-3
+  description: Alpamayo 2 Super VLM and expert training on HCU with ZeRO-3
 model:
   name: alpamayo2
 compatibility:
   commits:
   - 622f9d23ff9e4961ba8c6aac71367776cdf6b016
 optimization_groups:
-- id: alpamayo2.stage2.flash_attention
+- id: alpamayo2.cpu_adam_compat
   enabled: true
   options: {}
   trust:
     source_hashes:
-      alpamayo2_sft.models.trainable_alpamayo2_super.TrainableAlpamayo2Super.__init__:
-      - source-v1:c69e5f77ba5d498246be4984ac6bdb134947fe11d6a2cf62f9702b24191986bc
+      cpuinfo.cpuinfo.get_cpu_info:
+      - source-v1:c0c0fe4173033b223873bac78a70978411deece6b27cf129771b1ee25ec807e5
     ast_hashes:
-      alpamayo2_sft.models.trainable_alpamayo2_super.TrainableAlpamayo2Super.__init__:
-      - ast-v1:eb0060dc6c66f461afcaac3aa8e22d165b29ba35b57815aa2465666636c4f3a7
+      cpuinfo.cpuinfo.get_cpu_info:
+      - ast-v1:4348577b51b9ff2833a596dc39a6c2d7262c060a3271f5a66ee98c60707cd179
   accuracy_only: false
-- id: alpamayo2.stage2.expert_skip_lm_head
+- id: alpamayo2.resume_sampler_epoch
   enabled: true
   options: {}
   trust:
     source_hashes:
-      alpamayo2_sft.models.trainable_alpamayo2_super.TrainableAlpamayo2Super.forward:
-      - source-v1:de607cfcbea754a73bc7bd79041f749d723a1a235bc345a917615f6ca04bc865
+      transformers.trainer.skip_first_batches:
+      - source-v1:e1e0d816d874069cbf385ae0a8ce723c7e86c94d2ca7bd88232f23799a454042
     ast_hashes:
-      alpamayo2_sft.models.trainable_alpamayo2_super.TrainableAlpamayo2Super.forward:
-      - ast-v1:536bffef344f7970ee41e904b8c18e655b152c4bef4583beaf1b92be611c0042
+      transformers.trainer.skip_first_batches:
+      - ast-v1:a544f83fa164eaf81013b81ae3fe41ff3d33c0a75a8814009c65f152b07b5cbc
   accuracy_only: false
-- id: alpamayo2.stage2.padding_crop
+- id: alpamayo2.padding_crop
   enabled: true
   options: {}
   trust:
@@ -46,7 +46,18 @@ optimization_groups:
       alpamayo2_sft.trainer.Alpamayo2SuperTrainer.get_train_dataloader:
       - ast-v1:7805bc7c935e564788910bc724271ccf73ad231f2313e5bb6e89d0de16251919
   accuracy_only: false
-- id: alpamayo2.stage2.bf16_communication
+- id: alpamayo2.flash_attention
+  enabled: true
+  options: {}
+  trust:
+    source_hashes:
+      alpamayo2_sft.models.trainable_alpamayo2_super.TrainableAlpamayo2Super.__init__:
+      - source-v1:c69e5f77ba5d498246be4984ac6bdb134947fe11d6a2cf62f9702b24191986bc
+    ast_hashes:
+      alpamayo2_sft.models.trainable_alpamayo2_super.TrainableAlpamayo2Super.__init__:
+      - ast-v1:eb0060dc6c66f461afcaac3aa8e22d165b29ba35b57815aa2465666636c4f3a7
+  accuracy_only: false
+- id: alpamayo2.bf16_communication
   enabled: true
   options: {}
   trust:
@@ -57,11 +68,19 @@ optimization_groups:
       accelerate.utils.dataclasses.DeepSpeedPlugin.set_mixed_precision:
       - ast-v1:fe49cf03a47f58df0c905c1754f646dce64d833e7d3447ad13a7bd41d2f0e435
   accuracy_only: false
-- id: alpamayo2.stage2.zero3_module_compile
+- id: alpamayo2.zero3_module_compile
   enabled: true
   options: {}
   trust:
     source_hashes:
+      deepspeed.runtime.zero.stage3.DeepSpeedZeroOptimizer_Stage3._setup_for_real_optimizer:
+      - source-v1:501df2275cc2960cc64dcdf85ac1fc80126e536e04ccac771560f9ffc5ce224d
+      deepspeed.runtime.zero.stage3.DeepSpeedZeroOptimizer_Stage3._get_norm_groups:
+      - source-v1:89aab0f80f1a80b328a6b87b3cec95352b8973c4a69e3c805ac162950ff9f7fc
+      deepspeed.runtime.zero.stage3.DeepSpeedZeroOptimizer_Stage3._prepare_sub_group:
+      - source-v1:89aab0f80f1a80b328a6b87b3cec95352b8973c4a69e3c805ac162950ff9f7fc
+      deepspeed.runtime.zero.stage3.DeepSpeedZeroOptimizer_Stage3.unscale_and_clip_grads:
+      - source-v1:89aab0f80f1a80b328a6b87b3cec95352b8973c4a69e3c805ac162950ff9f7fc
       deepspeed.compile.patch_fake_tensor.patch_fake_tensor:
       - source-v1:aac27f371f353d2318c101a7bb8382081e3d5d84ca39862f0680806b3991410b
       torch._dynamo.variables.builder.wrap_to_fake_tensor_and_record:
@@ -76,8 +95,8 @@ optimization_groups:
       - source-v1:062b9c08e14751f44c9c5fda4f287e3cf97c329609ece3e6f588ff02667bc86d
       deepspeed.compile.init_z3._allow_dynamo_dynamic_parameter_shapes_for_z3:
       - source-v1:7ba054e439fc04c3492104a82fccc186cffe076cd5918628c710eefcb303f4fd
-      deepspeed.runtime.config.DeepSpeedConfig._initialize_params:
-      - source-v1:d0c4661fd7cabe9d7a1b14d005dfc766475c63d3f2cbd27ae92cf9328374a1b9
+      deepspeed.runtime.config.DeepSpeedConfig.__init__:
+      - source-v1:00061669d783bc0507c433e2f075de2723b4cf9e67fdf9a8182bf6aa449ffa40
       accelerate.accelerator.Accelerator._prepare_deepspeed:
       - source-v1:8fb9c8172a0f45a5b011f50fa73d2cd1f1110ce6351b72f7743625e01b1e3535
       alpamayo2_sft.models.trainable_alpamayo2_super.TrainableAlpamayo2Super.compile:
@@ -101,6 +120,14 @@ optimization_groups:
       transformers.models.qwen3_vl.modeling_qwen3_vl.Qwen3VLTextModel._deepstack_process:
       - source-v1:5ddf273c61e5c85319a7f372a50f021ff103f43207ddcb18d85a5987e33be433
     ast_hashes:
+      deepspeed.runtime.zero.stage3.DeepSpeedZeroOptimizer_Stage3._setup_for_real_optimizer:
+      - ast-v1:063a0a6db86580ccd1c5784a3952c43f56d46a9c8aeb4238457b3429d75a3157
+      deepspeed.runtime.zero.stage3.DeepSpeedZeroOptimizer_Stage3._get_norm_groups:
+      - ast-v1:4778614e9d24e2932bea51d5388ec5db42b825b30df4d3d37a73c624c775377e
+      deepspeed.runtime.zero.stage3.DeepSpeedZeroOptimizer_Stage3._prepare_sub_group:
+      - ast-v1:4778614e9d24e2932bea51d5388ec5db42b825b30df4d3d37a73c624c775377e
+      deepspeed.runtime.zero.stage3.DeepSpeedZeroOptimizer_Stage3.unscale_and_clip_grads:
+      - ast-v1:4778614e9d24e2932bea51d5388ec5db42b825b30df4d3d37a73c624c775377e
       deepspeed.compile.patch_fake_tensor.patch_fake_tensor:
       - ast-v1:fc7cf990e174f14d4c9904f4c0a5ead5888e4fadac713a8c0a9b914827b55579
       torch._dynamo.variables.builder.wrap_to_fake_tensor_and_record:
@@ -115,8 +142,8 @@ optimization_groups:
       - ast-v1:3512bc5f24651d850cdbda7b75f4ebc1cfeda18673e52f15e201d774fd504bd8
       deepspeed.compile.init_z3._allow_dynamo_dynamic_parameter_shapes_for_z3:
       - ast-v1:42f81399273a611a5b0399c37f95dee2950540dea9746953a7016aadb3a6f7d5
-      deepspeed.runtime.config.DeepSpeedConfig._initialize_params:
-      - ast-v1:f3ee605d427b3739ebeeae98688a5d05eaed268e26f0b364dcd3e59ebaad6656
+      deepspeed.runtime.config.DeepSpeedConfig.__init__:
+      - ast-v1:1b7ae98818e12ddc599372352ed452f8144ca75e44f0026c44a3d96d933249c0
       accelerate.accelerator.Accelerator._prepare_deepspeed:
       - ast-v1:65255c8606539b39b156ed2a126d38996a818e9afa7c6a927d50b0c940a8357a
       alpamayo2_sft.models.trainable_alpamayo2_super.TrainableAlpamayo2Super.compile:
@@ -140,7 +167,7 @@ optimization_groups:
       transformers.models.qwen3_vl.modeling_qwen3_vl.Qwen3VLTextModel._deepstack_process:
       - ast-v1:3a76f7abce0bdd8a08f15919959953b13a37c5a3df6f0484c6d4bf463c156772
   accuracy_only: false
-- id: alpamayo2.stage2.compile_cache
+- id: alpamayo2.compile_cache
   enabled: true
   options: {}
   trust:
@@ -159,7 +186,40 @@ optimization_groups:
       deepspeed.compile.passes.zero3_compile.add_z3_gather_release:
       - ast-v1:b9eb47763f70684eb91a01add2c9f59d29d10ccb01ba24df5699db0ba2af898d
   accuracy_only: false
-- id: alpamayo2.stage2.fused_rope
+- id: alpamayo2.lm_head
+  enabled: true
+  options: {}
+  trust:
+    source_hashes:
+      alpamayo2_sft.models.trainable_alpamayo2_super.TrainableAlpamayo2Super.forward:
+      - source-v1:de607cfcbea754a73bc7bd79041f749d723a1a235bc345a917615f6ca04bc865
+    ast_hashes:
+      alpamayo2_sft.models.trainable_alpamayo2_super.TrainableAlpamayo2Super.forward:
+      - ast-v1:536bffef344f7970ee41e904b8c18e655b152c4bef4583beaf1b92be611c0042
+  accuracy_only: false
+- id: alpamayo2.reduce_recompute
+  enabled: true
+  options: {}
+  trust:
+    source_hashes:
+      alpamayo2_sft.models.trainable_alpamayo2_super.TrainableAlpamayo2Super.gradient_checkpointing_enable:
+      - source-v1:f7e6493dadd1d665a7ddf1b93c31ca4d3eb07b7a37a68896f5ab094a0c313638
+    ast_hashes:
+      alpamayo2_sft.models.trainable_alpamayo2_super.TrainableAlpamayo2Super.gradient_checkpointing_enable:
+      - ast-v1:11edab21750da212a73c4ed73eddd948d170815ae5dd3f21c241b2b6840c2ee8
+  accuracy_only: false
+- id: alpamayo2.gemm_layout
+  enabled: true
+  options: {}
+  trust:
+    source_hashes:
+      deepspeed.compile.inductor._patch_deepcompile_aot_kwargs:
+      - source-v1:90b5043211211528bb1387e299c1a858d40146e61756f58fe86e24f138b88a78
+    ast_hashes:
+      deepspeed.compile.inductor._patch_deepcompile_aot_kwargs:
+      - ast-v1:53e25bc1e54e246adab9988715ed95be76f6f3a2935eba5d20794a9b459ee0c3
+  accuracy_only: false
+- id: alpamayo2.fused_rope
   enabled: true
   options: {}
   trust:
@@ -170,5 +230,16 @@ optimization_groups:
       transformers.models.qwen3_vl.modeling_qwen3_vl.apply_rotary_pos_emb:
       - ast-v1:86f8d79c68d7b0d490f8fc1602b82586a3e685aaedfe17c14b2453a405baa4f7
   accuracy_only: false
+- id: alpamayo2.kv_pacing
+  enabled: true
+  options: {}
+  trust:
+    source_hashes:
+      deepspeed.compile.inductor.patch_compiler:
+      - source-v1:d92900ac710bed031586aad02093e791c46ee318637ddd58592b6f4a25bed380
+    ast_hashes:
+      deepspeed.compile.inductor.patch_compiler:
+      - ast-v1:a121ef80046ff2194301187d5a4db21ce8af2e292eea499c52e48893e88bb862
+  accuracy_only: false
 optimization_modules:
-- turbo_physai.optimizations.models.alpamayo2.stage2.catalog
+- turbo_physai.optimizations.models.alpamayo2.catalog

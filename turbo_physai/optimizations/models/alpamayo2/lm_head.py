@@ -3,20 +3,33 @@
 # Modified by Hygon.
 # SPDX-License-Identifier: Apache-2.0
 
-"""Skip unsupervised prefix logits during Stage-1 training."""
+"""Project only supervised suffix logits for VLM training and skip VLM logits for the expert."""
 
 from functools import wraps
 
+from . import TRAINING_STAGE
 
-def supports_loss_only_lm_head(self, tokenized_data, traj_data, labels_mask=None,
-                               expert_skip_vlm_lm_head=False, **kwargs):
-    return (self.training_stage == "vlm" and self.training
-            and labels_mask is not None and not expert_skip_vlm_lm_head)
+
+def supports_lm_head(self, tokenized_data, traj_data, labels_mask=None,
+                     expert_skip_vlm_lm_head=False, **kwargs):
+    if self.training_stage != TRAINING_STAGE:
+        raise ValueError(f"ALPAMAYO2_STAGE selects {TRAINING_STAGE}, got {self.training_stage}")
+    return TRAINING_STAGE == "expert" or (
+        self.training and labels_mask is not None and not expert_skip_vlm_lm_head
+    )
 
 
 def forward_wrapper(original, options):
     if options:
-        raise ValueError("alpamayo2.loss_only_lm_head does not support options")
+        raise ValueError("alpamayo2.lm_head does not support options")
+
+    if TRAINING_STAGE == "expert":
+        @wraps(original)
+        def expert_forward(self, tokenized_data, traj_data, labels_mask=None,
+                           expert_skip_vlm_lm_head=False, **kwargs):
+            return original(self, tokenized_data, traj_data, labels_mask,
+                            expert_skip_vlm_lm_head=True, **kwargs)
+        return expert_forward
 
     @wraps(original)
     def wrapped(self, tokenized_data, traj_data, labels_mask=None,
