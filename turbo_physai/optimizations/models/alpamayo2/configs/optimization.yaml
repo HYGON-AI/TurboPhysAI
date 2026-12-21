@@ -191,9 +191,13 @@ optimization_groups:
   options: {}
   trust:
     source_hashes:
+      alpamayo2_sft.models.trainable_alpamayo2_super.TrainableAlpamayo2Super.set_training_stage:
+      - source-v1:d7d7dc1c03536bd7816e7be8270f1afd1f80c5554c9281ddb1b10bbe001a4d85
       alpamayo2_sft.models.trainable_alpamayo2_super.TrainableAlpamayo2Super.forward:
       - source-v1:de607cfcbea754a73bc7bd79041f749d723a1a235bc345a917615f6ca04bc865
     ast_hashes:
+      alpamayo2_sft.models.trainable_alpamayo2_super.TrainableAlpamayo2Super.set_training_stage:
+      - ast-v1:7f04f7f0cc99c98a835b5e4a3697fb803795d8cd72bcd99cfe1d649ed132d274
       alpamayo2_sft.models.trainable_alpamayo2_super.TrainableAlpamayo2Super.forward:
       - ast-v1:536bffef344f7970ee41e904b8c18e655b152c4bef4583beaf1b92be611c0042
   accuracy_only: false

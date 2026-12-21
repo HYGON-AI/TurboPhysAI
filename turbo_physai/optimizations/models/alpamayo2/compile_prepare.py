@@ -11,7 +11,7 @@ from typing import NamedTuple
 
 import torch
 
-from . import STAGE
+from . import IS_STAGE1
 
 
 _region = local()
@@ -223,18 +223,28 @@ def vision_forward_wrapper(original, options):
     return wrapped
 
 
+def bind_stage2_text(module, compiled, options):
+    """Select the masked expert or the variable-length VLM adapter once per region."""
+    if module.config._attn_implementation != "flash_attention_2":
+        return compiled
+
+    segment_padding = options.get("segment_padding", True)
+
+    def vlm_forward(model, *args, attention_mask, **kwargs):
+        kwargs["_alpamayo_fa_metadata"] = prepare_text_metadata(attention_mask, segment_padding)
+        return compiled(model, *args, attention_mask=None, **kwargs)
+
+    return vlm_forward
+
+
 def text_forward_wrapper(original, options):
     segment_padding = options.get("segment_padding", True)
     if not isinstance(segment_padding, bool):
         raise ValueError("segment_padding must be a boolean")
 
-    if STAGE == "2":
+    if not IS_STAGE1:
         @wraps(original)
         def expert_training(model, *args, attention_mask, visual_pos_masks=None, **kwargs):
-            # Only the frozen VLM uses FA2. SDPA needs the complete prefix/action mask.
-            if model.config._attn_implementation == "flash_attention_2":
-                kwargs["_alpamayo_fa_metadata"] = prepare_text_metadata(attention_mask, segment_padding)
-                attention_mask = None
             if visual_pos_masks is not None:
                 visual_pos_masks = visual_pos_masks.flatten().nonzero().flatten()
             return model._alpamayo_compiled_region(

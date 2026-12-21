@@ -10,13 +10,19 @@ from functools import wraps
 from . import TRAINING_STAGE
 
 
+def set_training_stage_wrapper(original, options):
+    # The recipe calls this during construction and after loading weights.
+    @wraps(original)
+    def wrapped(self, training_stage):
+        if training_stage != TRAINING_STAGE:
+            raise ValueError(f"ALPAMAYO2_STAGE selects {TRAINING_STAGE}, got {training_stage}")
+        return original(self, training_stage)
+    return wrapped
+
+
 def supports_lm_head(self, tokenized_data, traj_data, labels_mask=None,
                      expert_skip_vlm_lm_head=False, **kwargs):
-    if self.training_stage != TRAINING_STAGE:
-        raise ValueError(f"ALPAMAYO2_STAGE selects {TRAINING_STAGE}, got {self.training_stage}")
-    return TRAINING_STAGE == "expert" or (
-        self.training and labels_mask is not None and not expert_skip_vlm_lm_head
-    )
+    return self.training and labels_mask is not None and not expert_skip_vlm_lm_head
 
 
 def forward_wrapper(original, options):

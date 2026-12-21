@@ -5,11 +5,12 @@
 
 from functools import wraps
 
-from . import STAGE
+from . import stage1_condition
 
 
+@stage1_condition
 def supports_sampler_epoch(dataloader, num_batches=0):
-    return (STAGE == "1" and num_batches > 0 and hasattr(dataloader, "iteration")
+    return (num_batches > 0 and hasattr(dataloader, "iteration")
             and callable(getattr(dataloader, "set_epoch", None)))
 
 

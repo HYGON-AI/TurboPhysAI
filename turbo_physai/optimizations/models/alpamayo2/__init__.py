@@ -8,9 +8,15 @@ import os
 STAGE = os.environ.get("ALPAMAYO2_STAGE", "1")
 if STAGE not in ("1", "2"):
     raise ValueError("ALPAMAYO2_STAGE must be 1 (vlm) or 2 (expert)")
-TRAINING_STAGE = "vlm" if STAGE == "1" else "expert"
+IS_STAGE1 = STAGE == "1"
+TRAINING_STAGE = "vlm" if IS_STAGE1 else "expert"
 PASS_NAME = f"alpamayo2_stage{STAGE}_z3"
 
 
 def stage1_only(*args, **kwargs):
-    return STAGE == "1"
+    return IS_STAGE1
+
+
+def stage1_condition(condition):
+    """Bind a Stage 1 runtime predicate once and skip it entirely for experts."""
+    return condition if IS_STAGE1 else stage1_only

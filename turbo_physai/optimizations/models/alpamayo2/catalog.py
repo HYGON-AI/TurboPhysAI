@@ -5,6 +5,8 @@
 
 from turbo_physai.engine.definitions import group, replace, wrap
 
+from . import IS_STAGE1
+
 
 RESUME_SAMPLER_EPOCH = group(
     "alpamayo2.resume_sampler_epoch",
@@ -39,7 +41,10 @@ BF16_COMMUNICATION = group(
     wrap(
         target="accelerate.utils.dataclasses.DeepSpeedPlugin.set_mixed_precision",
         replacement="turbo_physai.optimizations.models.alpamayo2.bf16_communication.bf16_communication_wrapper",
-        runtime_condition="turbo_physai.optimizations.models.alpamayo2.bf16_communication.use_bf16_communication",
+        runtime_condition=(
+            "turbo_physai.optimizations.models.alpamayo2.bf16_communication.use_bf16_communication"
+            if IS_STAGE1 else None
+        ),
     ),
 )
 
@@ -197,9 +202,16 @@ COMPILE_CACHE = group(
 LM_HEAD = group(
     "alpamayo2.lm_head",
     wrap(
+        target="alpamayo2_sft.models.trainable_alpamayo2_super.TrainableAlpamayo2Super.set_training_stage",
+        replacement="turbo_physai.optimizations.models.alpamayo2.lm_head.set_training_stage_wrapper",
+    ),
+    wrap(
         target="alpamayo2_sft.models.trainable_alpamayo2_super.TrainableAlpamayo2Super.forward",
         replacement="turbo_physai.optimizations.models.alpamayo2.lm_head.forward_wrapper",
-        runtime_condition="turbo_physai.optimizations.models.alpamayo2.lm_head.supports_lm_head",
+        runtime_condition=(
+            "turbo_physai.optimizations.models.alpamayo2.lm_head.supports_lm_head"
+            if IS_STAGE1 else None
+        ),
     ),
 )
 

@@ -10,7 +10,7 @@ from pathlib import Path
 
 import torch
 
-from . import STAGE
+from . import IS_STAGE1
 
 
 # Keep the AITER extension opaque to Dynamo, with the same output layouts in FakeTensor.
@@ -34,12 +34,17 @@ def _rope_kernel(bwd):
     return getattr(module, f"rope_cached_2c_{direction}_impl")
 
 
-def _qk_rope(q, k, cos, sin, bwd):
-    if STAGE == "1":
-        from aiter.ops.rope import rope_cached_2c_bwd, rope_cached_2c_fwd
-        kernel = rope_cached_2c_bwd if bwd else rope_cached_2c_fwd
-        return kernel(q, k, cos, sin, 0, False, False)
+@lru_cache(maxsize=2)
+def _aiter_kernel(bwd):
+    from aiter.ops.rope import rope_cached_2c_bwd, rope_cached_2c_fwd
+    return rope_cached_2c_bwd if bwd else rope_cached_2c_fwd
 
+
+def _aiter_rope(q, k, cos, sin, bwd):
+    return _aiter_kernel(bwd)(q, k, cos, sin, 0, False, False)
+
+
+def _prebuilt_rope(q, k, cos, sin, bwd):
     q_out, k_out = torch.empty_like(q), torch.empty_like(k)
     # NeoX split-half rotation with full-width frequency tables.
     _rope_kernel(bwd)(q_out, k_out, q, k, cos, sin, 0, False, False)
@@ -60,7 +65,7 @@ def _backward(ctx, dq, dk):
     return dq, dk, None, None, None
 
 
-_lib.impl("alpamayo2_qk_rope", _qk_rope, "CUDA")
+_lib.impl("alpamayo2_qk_rope", _aiter_rope if IS_STAGE1 else _prebuilt_rope, "CUDA")
 _lib.impl("alpamayo2_qk_rope", _meta, "Meta")
 torch.library.register_autograd(
     "turbo_physai::alpamayo2_qk_rope", _backward, setup_context=_setup_context

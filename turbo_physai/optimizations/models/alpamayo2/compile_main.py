@@ -8,7 +8,7 @@ import os
 import re
 from functools import wraps
 
-from . import PASS_NAME, STAGE, TRAINING_STAGE
+from . import IS_STAGE1, PASS_NAME, STAGE, TRAINING_STAGE, stage1_condition
 
 
 def disabled():
@@ -23,13 +23,20 @@ def enabled_only(factory):
     return install
 
 
+if IS_STAGE1:
+    def _codegen_active():
+        from .compile_compat import active
+        return active()
+else:
+    def _codegen_active():
+        return not disabled()
+
+
 def reduction_codegen_condition(*args, **kwargs):
     import torch
     from torch._inductor.virtualized import V
-    from .compile_compat import active
 
-    enabled = active() if STAGE == "1" else not disabled()
-    return enabled and bool(torch.version.hip) and V.graph.get_current_device_or_throw().type == "cuda"
+    return _codegen_active() and bool(torch.version.hip) and V.graph.get_current_device_or_throw().type == "cuda"
 
 
 _REDUCTION_LOOP = re.compile(
@@ -43,7 +50,7 @@ _STAGE2_LOOP = re.compile(
 
 
 def reduction_codegen_wrapper(original, options):
-    loop = _REDUCTION_LOOP if STAGE == "1" else _STAGE2_LOOP
+    loop = _REDUCTION_LOOP if IS_STAGE1 else _STAGE2_LOOP
 
     @wraps(original)
     def wrapped(kernel, *args, **kwargs):
@@ -57,7 +64,7 @@ def validate_engine(engine):
     model = engine.module
     if model.training_stage != TRAINING_STAGE or engine.zero_optimization_stage() != 3:
         raise ValueError(f"Stage {STAGE} requires ZeRO-3 and training_stage={TRAINING_STAGE}")
-    if STAGE == "2":
+    if not IS_STAGE1:
         if torch._dynamo.config.suppress_errors:
             raise ValueError("Stage 2 compile requires compiler errors to propagate")
         return
@@ -76,10 +83,11 @@ def validate_engine(engine):
             raise ValueError("expected non-reentrant checkpointing with RNG preservation")
 
 
+@stage1_condition
 def cpu_offload_condition(*args, **kwargs):
     # DeepSpeed resolves the offload config before creating gradient partitions.
     optimizer = args[0] if args else kwargs["self"]
-    return STAGE == "1" and not disabled() and optimizer.offload_optimizer
+    return not disabled() and optimizer.offload_optimizer
 
 
 def offload_setup_wrapper(original, options):
@@ -156,8 +164,11 @@ class CompileState:
     def __init__(self, engine):
         self.engine = engine
         self.expected = {p.ds_id for p in engine.module.parameters() if p.requires_grad}
-        self.frozen = ({p.ds_id for p in engine.module.vlm.model.parameters()}
-                       if STAGE == "2" else set())
+        self.frozen = set()
+        self.inductor_settings = {"emulate_precision_casts": True}
+        if not IS_STAGE1:
+            self.frozen = {p.ds_id for p in engine.module.vlm.model.parameters()}
+            self.inductor_settings["triton.cudagraphs"] = False
         self.graph_labels = {}
         self.executed = set()
         self.regions = {}
@@ -167,13 +178,13 @@ class CompileState:
         def audited(gm, inputs):
             import torch
             key = id(gm.graph)
-            params = {p.ds_id for p in inputs if hasattr(p, "ds_id") and (STAGE == "2" or p.requires_grad)}
+            if IS_STAGE1:
+                params = {p.ds_id for p in inputs if hasattr(p, "ds_id") and p.requires_grad}
+            else:
+                params = {p.ds_id for p in inputs if hasattr(p, "ds_id")}
             blocks = sum("tag_activation_checkpoint" in str(n.target) for n in gm.graph.nodes)
             self.graph_labels[key] = name, params, blocks, set()
-            settings = {"emulate_precision_casts": True}
-            if STAGE == "2":
-                settings["triton.cudagraphs"] = False
-            with (torch._inductor.config.patch(**settings),
+            with (torch._inductor.config.patch(**self.inductor_settings),
                   torch.compiler.config.patch(cache_key_tag=_region_cache_tag(name))):
                 compiled = native_backend(gm, inputs)
             if self.coverage_checked:
@@ -196,7 +207,7 @@ class CompileState:
         nodes = (gm if result is None else result).graph.nodes
         if bwd:
             reduced.update(int(n.args[-1]) for n in nodes if str(n.target).startswith("dc.reduce_grad"))
-        elif (params or STAGE == "2") and not any(str(n.target).startswith("dc.allgather_param") for n in nodes):
+        elif (params or not IS_STAGE1) and not any(str(n.target).startswith("dc.allgather_param") for n in nodes):
             raise RuntimeError(f"{name} has no native parameter gather")
         return result
 
@@ -208,10 +219,10 @@ class CompileState:
             name, params, count, reduced = self.graph_labels[graph_id]
             regions.add(name)
             captured.update(params)
-            reduced_params.update(params & reduced if STAGE == "1" else reduced)
+            reduced_params.update(params & reduced if IS_STAGE1 else reduced)
             if name in blocks:
                 blocks[name] += count
-        if STAGE == "1":
+        if IS_STAGE1:
             model = self.engine.module.vlm.model
             expected_blocks = {
                 "encoder": sum(bool(block.gradient_checkpointing) for block in model.visual.blocks),
@@ -260,13 +271,13 @@ def root_compile_wrapper(original, options):
         if state is None or not callable(backend) or not state.engine.is_deepcompile_active():
             raise RuntimeError("module regions must be initialized by native DeepCompile engine.compile()")
         import torch
-        from .compile_prepare import vision_region
+        from .compile_prepare import bind_stage2_text, vision_region
         from transformers.modeling_flash_attention_utils import lazy_import_flash_attention
 
         lazy_import_flash_attention("flash_attention_2")
 
         visual, text = model.vlm.model.visual, model.vlm.model.language_model
-        if STAGE == "1":
+        if IS_STAGE1:
             regions = [
                 ("encoder", visual, vision_region),
                 ("qwen", text, type(text).forward.__wrapped__),
@@ -298,7 +309,11 @@ def root_compile_wrapper(original, options):
                                          fullgraph=True, dynamic=kwargs["dynamic"]))
             for name, module, fn in regions
         }
-        if STAGE == "2":
+        if not IS_STAGE1:
+            # Bind FA2 and SDPA input handling before publishing the two text regions.
+            for name in ("vlm_text", "expert"):
+                module, compiled = state.regions[name]
+                state.regions[name] = (module, bind_stage2_text(module, compiled, options))
             # Module.compile updates the binding in place.
             expert.action_in_proj.compile(backend=state.backend("action_in", backend),
                                           fullgraph=True, dynamic=kwargs["dynamic"])
@@ -317,7 +332,7 @@ def _prepare_engine(engine, dynamic):
     validate_engine(engine)
     state = CompileState(engine)
     engine.register_compile_pass(PASS_NAME, state.zero3_pass, CONTRACT)
-    if STAGE == "2":
+    if not IS_STAGE1:
         action_in = model.expert.action_in_proj
         previous = action_in._compiled_call_impl
     model._alpamayo_pending_compile = state
@@ -329,7 +344,7 @@ def _prepare_engine(engine, dynamic):
         if not state.regions:
             raise RuntimeError(f"DeepCompile did not build the Stage {STAGE} regions")
     except BaseException:
-        if STAGE == "2":
+        if not IS_STAGE1:
             action_in._compiled_call_impl = previous
         raise
     finally:
