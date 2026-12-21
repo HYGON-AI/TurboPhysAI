@@ -57,7 +57,7 @@ def _fits_int32_offsets(x):
 
 def _can_use_cat_kernel(a, b):
     # The largest supported output at batch 64 has 1,541,406,720 elements.
-    # Check the actual output size too, including calls directly to the custom op.
+    # Matching non-temporal dimensions guarantee out.numel() == a.numel() + b.numel().
     return (
         1 <= a.shape[0] <= 64
         and a.numel() + b.numel() < 2**31
@@ -66,16 +66,29 @@ def _can_use_cat_kernel(a, b):
     )
 
 
-@torch.library.custom_op("turbo_fastwam::vae_temporal_cat", mutates_args=(), device_types="cuda")
-def _temporal_cat(a: torch.Tensor, b: torch.Tensor) -> torch.Tensor:
+def _allocate_cat_output(a, b):
+    # torch.ops callers can bypass temporal_cat. Validate before allocating
+    # or using a's geometry to index b, including during fake propagation.
+    if a.ndim != 5 or b.ndim != 5:
+        raise ValueError("vae_temporal_cat expects two 5D tensors")
+    if a.device != b.device:
+        raise ValueError("vae_temporal_cat expects inputs on the same device")
+    if a.shape[:2] != b.shape[:2] or a.shape[3:] != b.shape[3:]:
+        raise ValueError("vae_temporal_cat requires matching N, C, H and W")
     n, c, at, h, w = a.shape
-    bt = b.shape[2]
-    out = torch.empty(
-        (n, c, at + bt, h, w),
+    return torch.empty(
+        (n, c, at + b.shape[2], h, w),
         dtype=torch.promote_types(a.dtype, b.dtype),
         device=a.device,
         memory_format=torch.channels_last_3d,
     )
+
+
+@torch.library.custom_op("turbo_fastwam::vae_temporal_cat", mutates_args=(), device_types="cuda")
+def _temporal_cat(a: torch.Tensor, b: torch.Tensor) -> torch.Tensor:
+    out = _allocate_cat_output(a, b)
+    _, c, at, h, w = a.shape
+    bt = b.shape[2]
     if not _can_use_cat_kernel(a, b):
         # Keep the channels-last layout promised by the fake implementation.
         return torch.cat([a, b], dim=2, out=out)
@@ -108,14 +121,7 @@ def _temporal_cat(a: torch.Tensor, b: torch.Tensor) -> torch.Tensor:
     return out
 
 
-@_temporal_cat.register_fake
-def _temporal_cat_fake(a, b):
-    return torch.empty(
-        (a.shape[0], a.shape[1], a.shape[2] + b.shape[2], a.shape[3], a.shape[4]),
-        dtype=torch.promote_types(a.dtype, b.dtype),
-        device=a.device,
-        memory_format=torch.channels_last_3d,
-    )
+_temporal_cat.register_fake(_allocate_cat_output)
 
 
 def temporal_cat(a, b):

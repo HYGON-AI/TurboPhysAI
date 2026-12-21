@@ -18,16 +18,14 @@ for arg in "$@"; do
 done
 output="./runs/${task##*/}/$(date +%Y-%m-%d_%H-%M-%S)"
 mkdir -p "$output"
-export PYTHONPATH="$example_dir/../..:$PWD/src${PYTHONPATH:+:$PYTHONPATH}"
 async=false
 if [[ "$task" == libero_uncond_2cam224_1e-4 ]]; then async=true; fi
 
-python -m turbo_physai.cli run --model fastwam --log-report \
+turbo-physai run --model fastwam --log-report \
   python -m accelerate.commands.launch \
     --num_processes "$nproc" --num_machines 1 --use_deepspeed \
     --deepspeed_config_file "$example_dir/configs/ds_zero1_config.json" \
     --mixed_precision bf16 --dynamo_backend no \
     scripts/train.py "task=$task" "output_dir=$output" "wandb.name=$task" \
     "++async_param_allgather=$async" ++vae_encode_batch_size=16 ++profiler_active_steps=0 \
-    model.action_scheduler.train_shift=5.0 model.action_scheduler.infer_shift=5.0 \
     "${overrides[@]}" 2>&1 | tee "$output/train.log"

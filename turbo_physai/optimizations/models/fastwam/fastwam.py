@@ -439,6 +439,8 @@ class FastWAM(torch.nn.Module):
         image_is_pad: Optional[torch.Tensor],
         include_initial_video_step: bool,
     ) -> torch.Tensor:
+        if pred_video.shape[2] == 0 or target_video.shape[2] == 0:
+            raise ValueError("Video loss requires at least one latent step after removing conditioning frames")
         video_loss_token = F.mse_loss(pred_video.float(), target_video.float(), reduction="none").mean(dim=(1, 3, 4))
         if image_is_pad is None:
             return video_loss_token.mean(dim=1)
@@ -1106,12 +1108,15 @@ class FastWAM(torch.nn.Module):
         context_mask: Optional[torch.Tensor] = None,
         negative_prompt: Optional[str] = None,
         text_cfg_scale: float = 5.0,
+        action_cfg_scale: float = 1.0,
         num_inference_steps: int = 20,
         sigma_shift: Optional[float] = None,
         seed: Optional[int] = None,
         rand_device: str = "cpu",
         tiled: bool = False,
     ):
+        if action_cfg_scale != 1.0:
+            raise ValueError("FastWAM joint inference only supports action_cfg_scale=1.0")
         return self.infer_joint(
             prompt=prompt,
             input_image=input_image,

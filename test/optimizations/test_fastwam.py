@@ -477,9 +477,38 @@ def test_wan_video_dit_validate_forward_inputs_raises_value_error():
         )
 
 
+@pytest.mark.parametrize("with_mask", [False, True])
+def test_video_loss_requires_a_remaining_latent_step(with_mask):
+    model = tiny_inference_model("fastwam", "FastWAM")
+    latent = torch.ones(1, 4, 1, 2, 2)
+    mask = torch.zeros(1, 1, dtype=torch.bool) if with_mask else None
+    empty = latent[:, :, 1:]
+    with pytest.raises(ValueError, match="at least one latent step"):
+        model._compute_video_loss_per_sample(empty, empty, mask, include_initial_video_step=False)
+    loss = model._compute_video_loss_per_sample(latent, torch.zeros_like(latent), mask,
+                                                include_initial_video_step=True)
+    torch.testing.assert_close(loss, torch.ones(1))
+
+
+def test_infer_accepts_upstream_evaluation_kwargs():
+    import inspect
+
+    upstream = inspect.signature(module(UP, "fastwam").FastWAM.infer)
+    optimized = inspect.signature(module(OPT, "fastwam").FastWAM.infer)
+    assert list(optimized.parameters) == list(upstream.parameters)
+    model = tiny_inference_model("fastwam", "FastWAM")
+    kwargs = dict(inference_kwargs(), num_frames=5, action=torch.zeros(4, 3),
+                  proprio=None, text_cfg_scale=1.0, tiled=False)
+    with patch.object(model, "_decode_latents", return_value="decoded"):
+        default = model.infer(**kwargs)
+        explicit = model.infer(**kwargs, action_cfg_scale=1.0)
+    assert default["video"] == explicit["video"] == "decoded"
+    torch.testing.assert_close(default["action"], explicit["action"])
+
+
 def test_infer_rejects_unsupported_action_cfg_scale():
     model = tiny_inference_model("fastwam", "FastWAM")
-    with pytest.raises(TypeError, match="action_cfg_scale"):
+    with pytest.raises(ValueError, match="action_cfg_scale"):
         model.infer(prompt=None, input_image=torch.zeros(1, 3, 16, 16),
                     num_frames=5, action_cfg_scale=2.0)
 

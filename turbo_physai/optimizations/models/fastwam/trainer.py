@@ -17,7 +17,7 @@ from fastwam.utils.fs import ensure_dir
 from fastwam.utils.logging_config import get_logger
 from fastwam.utils.pytorch_utils import set_global_seed
 from fastwam.utils.samplers import ResumableEpochSampler
-from .deepspeed_compat import apply_zero_hook_count_fix
+from .deepspeed_compat import compile_zero_grad_norm, zero_hook_scope
 from .async_param_gather import AsyncParameterGather
 
 logger = get_logger(__name__)
@@ -73,8 +73,6 @@ class Wan22Trainer(BaseTrainer):
 
         plugin = self.accelerator.state.deepspeed_plugin
         stage = int(plugin.deepspeed_config.get("zero_optimization", {}).get("stage", 0)) if plugin else 0
-        if stage in (1, 2):
-            apply_zero_hook_count_fix()
 
         logger.info(
             "Accelerate training: distributed_type=%s zero_stage=%s world_size=%d process_index=%d cfg_mixed_precision=%s accelerator_mixed_precision=%s grad_accum=%d grad_clip=%.4f",
@@ -147,9 +145,10 @@ class Wan22Trainer(BaseTrainer):
         ensure_dir(self.state_dir)
         ensure_dir(self.eval_dir)
 
-        self.model, self.optimizer, self.train_loader, self.scheduler = self.accelerator.prepare(
-            self.model, self.optimizer, self.train_loader, self.scheduler
-        )
+        with zero_hook_scope(stage):
+            self.model, self.optimizer, self.train_loader, self.scheduler = self.accelerator.prepare(
+                self.model, self.optimizer, self.train_loader, self.scheduler
+            )
         self.optimizer.zero_grad(set_to_none=True)
         self.wandb_run = None
         self._init_wandb()
@@ -165,6 +164,8 @@ class Wan22Trainer(BaseTrainer):
             logger.info("VAE Conv3d weights in channels_last_3d: %d", conv3d_count)
 
         ds_opt = getattr(self.model, "optimizer", None)
+        if stage in (1, 2):
+            compile_zero_grad_norm(ds_opt)
         if (
             ds_opt is not None
             and hasattr(ds_opt, "flatten")
@@ -198,12 +199,11 @@ class Wan22Trainer(BaseTrainer):
         self._async_parameter_gather = None
         if bool(cfg.get("async_param_allgather", False)) and stage == 1:
             if type(self.train_loader).__name__ == "DataLoaderDispatcher":
-                raise RuntimeError(
-                    "Async parameter gather requires a sharded loader without per-batch broadcasts"
+                logger.warning("Using synchronous parameter gather with DataLoaderDispatcher")
+            else:
+                self._async_parameter_gather = AsyncParameterGather.try_create(
+                    self.model, self.accelerator.unwrap_model(self.model)
                 )
-            self._async_parameter_gather = AsyncParameterGather(
-                self.model, self.accelerator.unwrap_model(self.model)
-            )
 
         val_size = len(self.val_dataset) if self.val_dataset is not None else len(self.train_dataset)
         logger.info("Train/val dataset size: %d/%d", len(self.train_dataset), val_size)

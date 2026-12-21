@@ -14,9 +14,7 @@ TurboPhysAI 的 FastWAM 优化基于官方仓库 commit `7faa71108368fbb3b688564
 
 ### 3.1 VLA 配套镜像与训练依赖
 
-使用镜像 `harbor.sourcefind.cn:5443/hcu/admin/base/custom:dit-vla-wm-base-ubuntu22.04-dtk26.04-torch2.10-py3.10`。镜像提供 HCU 版 PyTorch、torchvision、torchcodec、DeepSpeed 及基础算子环境。不要执行上游包含 CUDA 固定版本的完整依赖安装。
-
-[requirements.txt](requirements.txt) 记录该镜像容器内准备的 Python 组件及其版本，包括本次补齐的数据和视频读取依赖。已验证 `RobotVideoDataset` 导入和 Hydra 类定位；完整八卡训练仍需在目标环境验证。GPU 运行时组件由镜像提供，不在该清单中重新安装。
+使用安装指南中的 VLA 配套镜像。镜像提供 HCU 版 PyTorch、torchvision、torchcodec 和 DeepSpeed。通过 [requirements.txt](requirements.txt) 补充模型依赖，保留镜像中的 HCU 运行时。将下方路径替换为安装当前版本所用的源码目录。
 
 ```bash
 export TURBO_PHYSAI_ROOT=/workspace/TurboPhysAI
@@ -75,13 +73,19 @@ python scripts/precompute_text_embeds.py task=libero_uncond_2cam224_1e-4
 
 `turbo-physai run --model fastwam` 自动加载内置 [OptimizationConfig](../../docs/zh/user_guide/optimization_config.md)，在各训练 rank 中应用优化，无需修改原模型训练入口。需要自定义运行环境时，通过 `--runtime-config` 指定 [RuntimeConfig](../../docs/zh/user_guide/runtime_config.md)。
 
-在官方 FastWAM 根目录执行单机 ZeRO-1 示例。脚本从 TurboPhysAI 源码树加载 CLI，使用随示例提供的 [DeepSpeed 配置](configs/ds_zero1_config.json)，将日志写入本次运行目录。
+在 FastWAM 根目录使用上游 ZeRO-1 脚本。LIBERO 默认每卡 16 个样本，视频调度器 shift 为 5.0，动作调度器的训练和推理 shift 均为 1.0。
+
+```bash
+turbo-physai run --model fastwam --log-report bash scripts/train_zero1.sh 8 task=libero_uncond_2cam224_1e-4
+```
+
+如需在单机上尝试通信优化，可改用下面的[示例脚本](train_zero1.sh)。它通过已安装的 CLI 启动同一个 `scripts/train.py`，使用[示例 DeepSpeed 配置](configs/ds_zero1_config.json) 开启 BF16 通信、通信重叠和连续梯度缓冲，以减少通信开销。这些设置由 DeepSpeed 读取，关闭优化组不会撤销它们。两种入口均沿用上游任务的调度参数。
 
 ```bash
 bash "$TURBO_PHYSAI_ROOT/model_examples/FastWAM/train_zero1.sh" 8 task=libero_uncond_2cam224_1e-4
 ```
 
-[启动脚本](train_zero1.sh) 保留每卡 16 个样本和动作调度器 shift 5.0。可以在命令末尾追加 `vae_encode_batch_size=4`、`async_param_allgather=false` 或 `profiler_active_steps=5`。VAE 默认每次编码最多 16 个视频，最后一块可以不足 16 个。Profiler 默认关闭，开启后等待 80 步，预热 5 步，采集指定步数。
+示例脚本支持追加 `vae_encode_batch_size=4`、`async_param_allgather=false` 或 `profiler_active_steps=5`。默认分块大小为 16，Profiler 默认关闭。
 
 | 优化组 | 作用 |
 | --- | --- |
@@ -90,7 +94,7 @@ bash "$TURBO_PHYSAI_ROOT/model_examples/FastWAM/train_zero1.sh" 8 task=libero_un
 | `fastwam.training` | Apex FusedAdam、ZeRO 梯度处理、异步参数同步、指标合并和吞吐统计 |
 | `fastwam.data` | 对兼容变换提前选帧、保留 uint8、PyAV 回退和每个 worker 最多 64 条文本缓存 |
 
-异步同步仅在该示例的 LIBERO 任务上默认开启，要求 DeepSpeed 0.18.5、ZeRO-1、无 CPU offload 且 VAE 已冻结。其他版本请关闭异步同步。ZeRO 钩子优化仅支持已验证的实现，遇到未知实现会拒绝修改。没有 Apex 时使用 AdamW。训练热路径默认使用 PyTorch 默认编译模式，可通过 `TURBO_PHYSAI_FASTWAM_COMPILE_MODE` 显式指定模式。
+异步同步仅在该示例的 LIBERO 任务上默认开启，要求 DeepSpeed 0.18.5、ZeRO-1、无 CPU offload 且 VAE 已冻结。不满足条件时沿用同步通信。ZeRO 钩子优化仅在创建优化器期间对已验证的实现生效。没有 Apex 时使用 AdamW。训练热路径默认使用 PyTorch 默认编译模式，可通过 `TURBO_PHYSAI_FASTWAM_COMPILE_MODE` 显式指定模式。
 
 [RuntimeConfig](../../turbo_physai/optimizations/models/fastwam/configs/runtime.yaml) 启用 NUMA 自动绑定和 MIOpen 布局提示。精度模式下移除示例中的两个 TF32 环境变量。ZeRO-2 可沿用官方启动参数，按需设置 `PYTORCH_HIP_ALLOC_CONF=expandable_segments:True`，并关闭异步参数同步。
 
@@ -106,4 +110,4 @@ bash "$TURBO_PHYSAI_ROOT/model_examples/FastWAM/train_zero1.sh" 8 task=libero_un
 
 ### 推理接口
 
-`infer_action(..., compile_action_infer=False)` 使用 eager 路径，传 `True` 才启用推理 hotpath 的惰性编译。`TURBO_PHYSAI_DISABLE_TORCH_COMPILE=1` 始终优先关闭编译。IDM 和 Optional IDM 的 IDM 动作推理返回 `action`、`video_latents`，不解码视频；`infer_joint` 返回 `action`、`video` 并解码一次。旧的 `infer(action_cfg_scale=...)` 参数已移除，因为联合推理没有实现 action CFG，避免非默认值被静默忽略。
+`infer_action(..., compile_action_infer=False)` 使用 eager 路径，传 `True` 才启用推理 hotpath 的惰性编译。`TURBO_PHYSAI_DISABLE_TORCH_COMPILE=1` 始终优先关闭编译。IDM 和 Optional IDM 的 IDM 动作推理返回 `action`、`video_latents`，不解码视频；`infer_joint` 返回 `action`、`video` 并解码一次。上游评估可直接调用 `infer(action_cfg_scale=1.0)` 或省略该参数。联合推理尚不支持动作 CFG，其他取值会触发 `ValueError`。

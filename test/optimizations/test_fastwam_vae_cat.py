@@ -60,3 +60,29 @@ def test_temporal_cat_kernel_and_fallback(frames):
     for output in (actual, fallback):
         assert output.is_contiguous(memory_format=torch.channels_last_3d)
         assert torch.equal(output, expected)
+
+
+@pytest.mark.parametrize("device", ["meta", pytest.param("cuda", marks=[
+    pytest.mark.hcu, pytest.mark.skipif(not torch.cuda.is_available(), reason="requires a Triton device"),
+])])
+@pytest.mark.parametrize("axis", [0, 1, 3, 4, None])
+def test_direct_temporal_cat_rejects_invalid_geometry(device, axis):
+    a = torch.empty((2, 4, 1, 3, 5), device=device, dtype=torch.bfloat16)
+    shape = [2, 4, 2, 3, 5]
+    if axis is None:
+        shape.pop()
+    else:
+        shape[axis] -= 1
+    b = torch.empty(shape, device=device, dtype=a.dtype)
+    with patch.object(vae_cat, "_cat_channels_last") as kernel:
+        with pytest.raises(ValueError, match="5D tensors" if axis is None else "matching N, C, H and W"):
+            torch.ops.turbo_fastwam.vae_temporal_cat(a, b)
+        kernel.__getitem__.assert_not_called()
+
+
+def test_direct_temporal_cat_fake_output():
+    a, b = _input(2, 1), _input(2, 4)
+    out = torch.ops.turbo_fastwam.vae_temporal_cat(a, b)
+    assert out.shape == (2, 160, 5, 112, 224)
+    assert out.dtype == a.dtype
+    assert out.is_contiguous(memory_format=torch.channels_last_3d)

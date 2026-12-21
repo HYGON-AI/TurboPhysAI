@@ -23,9 +23,6 @@ FASTWAM_MIT_FILES = {
     f"turbo_physai/optimizations/models/fastwam/{name}.py"
     for name in ("action_dit", "fastwam", "fastwam_joint", "fastwam_idm",
                  "fastwam_optional_idm", "mot", "wan_video_dit", "wan22", "loader", "vae")
-} | {
-    f"model_examples/FastWAM/configs/model/turbo_{name}.yaml"
-    for name in ("fastwam", "fastwam_joint", "fastwam_idm")
 }
 
 
