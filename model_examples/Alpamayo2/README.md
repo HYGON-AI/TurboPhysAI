@@ -107,8 +107,8 @@ python3 scripts/download_pai.py \
 
 如果发生显存不足的情况，请同时启用 CPU offload 并恢复完整重计算。
 
-- 在 `--log-report` 与单独的 `--` 之间添加 `--disable-group alpamayo2.reduce_recompute`。
-- 保留默认参数 `trainer.deepspeed=configs/deepspeed/zero3_optimizer_offload.json`。
+- 给 `turbo-physai run` 添加 `--disable-group alpamayo2.reduce_recompute`。
+- 将 DeepSpeed 配置改为 `trainer.deepspeed=configs/deepspeed/zero3_optimizer_offload.json`。
 
 ```bash
 export MODEL_DIR=/workspace/alpamayo2-super
@@ -140,7 +140,7 @@ turbo-physai run \
     data.train_dataset.chunk_ids="0-99" \
     data.val_dataset.local_dir="$PAI_DIR" \
     data.val_dataset.chunk_ids="99-100" \
-    trainer.deepspeed=configs/deepspeed/zero3_optimizer_offload.json \
+    trainer.deepspeed=configs/deepspeed/zero3.json \
     trainer.dataloader_num_workers=4 \
     trainer.dataloader_pin_memory=false \
     trainer.gradient_accumulation_steps=1 \
