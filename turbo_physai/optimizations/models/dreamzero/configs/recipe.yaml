@@ -13,6 +13,7 @@ model:
   name: DreamZero
 
 optimization_modules:
+  - turbo_physai.optimizations.common.pytorch.catalog
   - turbo_physai.optimizations.models.dreamzero.catalog
 
 extends: []
@@ -25,8 +26,13 @@ optimization_groups:
     enabled: true
   - id: dreamzero.training.cache_train_mode
     enabled: true
-  - id: dreamzero.training.freeze_gc_after_warmup
+  - id: pytorch.gc_freeze
     enabled: true
+    options:
+      mode: warmup
+      warmup_steps: 50
+    # options: {mode: startup}
+    # options: {mode: periodic, freeze_interval: 100}
   - id: dreamzero.dit.channels_last_gradient_checkpointing
     enabled: true
   - id: dreamzero.dit.fold_state_blocks

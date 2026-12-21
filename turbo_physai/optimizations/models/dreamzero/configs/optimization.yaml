@@ -51,16 +51,18 @@ optimization_groups:
       groot.vla.model.dreamzero.action_head.wan_flow_matching_action_tf.WANPolicyHead.inject_lora_after_loading:
       - ast-v1:d3a0ef50b1acde91053e4ab2f1bb1894bedb3e80cf468a8fd16390f533b599b2
   accuracy_only: false
-- id: dreamzero.training.freeze_gc_after_warmup
+- id: pytorch.gc_freeze
   enabled: true
-  options: {}
+  options:
+    mode: warmup
+    warmup_steps: 50
   trust:
     source_hashes:
-      groot.vla.experiment.experiment.VLATrainer.training_step:
-      - source-v1:32984032732cd62d378dcbb1c8f5a053ecdd63ac7110954a5cf640d3ca46bc05
+      torch.optim.Optimizer.__init__:
+      - source-v1:96bff77baea58d3ec22e2827ceab10a7a5d8447f3542b7101637cd9083c3767b
     ast_hashes:
-      groot.vla.experiment.experiment.VLATrainer.training_step:
-      - ast-v1:c2abe03b27cf50de9886a313382df869bf30e6d59586ee0ac73a1f3babb07e2b
+      torch.optim.Optimizer.__init__:
+      - ast-v1:6634e5d48029a065b826c1d4cb6fddb246ccc6ab4bd71047d3da546415f1d132
   accuracy_only: false
 - id: dreamzero.dit.channels_last_gradient_checkpointing
   enabled: true
@@ -183,4 +185,5 @@ optimization_groups:
       - ast-v1:b371cf510df2b1e8e68deffdee8b5e0c74ad91d12eacf514e00693f5ae999dc5
   accuracy_only: false
 optimization_modules:
+- turbo_physai.optimizations.common.pytorch.catalog
 - turbo_physai.optimizations.models.dreamzero.catalog

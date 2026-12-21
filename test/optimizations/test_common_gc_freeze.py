@@ -127,6 +127,46 @@ def test_resume_and_order(collector):
     ]
 
 
+@pytest.mark.parametrize(("initialized", "world_size", "expect_barrier"), [
+    (True, 8, True),
+    (True, 1, False),
+    (False, 0, False),
+])
+def test_warmup_barrier_order(monkeypatch, collector, initialized, world_size, expect_barrier):
+    dist = pytest.importorskip("torch.distributed")
+    monkeypatch.setattr(dist, "is_available", lambda: True)
+    monkeypatch.setattr(dist, "is_initialized", lambda: initialized)
+    monkeypatch.setattr(dist, "get_world_size", lambda: world_size)
+    monkeypatch.setattr(dist, "barrier", collector.barrier)
+    options = {"mode": "warmup", "warmup_steps": 50}
+    schedule = common.GCFreezeSchedule(options)
+    for step in range(50):
+        assert not schedule.advance(step)
+    assert not collector.mock_calls
+    assert schedule.advance(50)
+    assert not schedule.advance(50)
+    assert not schedule.advance(51)
+    expected = [call.barrier()] if expect_barrier else []
+    assert collector.mock_calls == expected + [call.collect(2), call.freeze(), call.get_freeze_count()]
+
+
+@pytest.mark.parametrize("options", [
+    {"mode": "startup"},
+    {"mode": "periodic", "freeze_interval": 2},
+])
+def test_other_modes_do_not_synchronize(monkeypatch, collector, options):
+    dist = pytest.importorskip("torch.distributed")
+    monkeypatch.setattr(dist, "is_available", lambda: True)
+    monkeypatch.setattr(dist, "is_initialized", lambda: True)
+    monkeypatch.setattr(dist, "get_world_size", lambda: 8)
+    monkeypatch.setattr(dist, "barrier", collector.barrier)
+    schedule = common.GCFreezeSchedule(options)
+    for step in range(3):
+        schedule.advance(step)
+    collector.freeze.assert_called_once_with()
+    collector.barrier.assert_not_called()
+
+
 def test_entry_fresh_per_run(collector):
     def train(self, *, token):
         collector.train()

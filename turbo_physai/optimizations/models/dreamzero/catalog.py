@@ -203,13 +203,3 @@ TRAIN_MODE_CACHE = group(
         ),
     ),
 )
-
-FREEZE_GC_AFTER_WARMUP = group(
-    "dreamzero.training.freeze_gc_after_warmup",
-    wrap(
-        target="groot.vla.experiment.experiment.VLATrainer.training_step",
-        replacement=(
-            "turbo_physai.optimizations.models.dreamzero.Fix_GC.freeze_gc_after_warmup"
-        ),
-    ),
-)

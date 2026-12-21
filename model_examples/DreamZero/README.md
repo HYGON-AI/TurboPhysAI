@@ -63,7 +63,7 @@ hf download \
 
 ## 6. 准备预训练权重
 
-下载Wan2.2 14B I2V模型权重(~28GB)，用于14B模型训练：
+下载Wan2.1 14B I2V模型权重(~28GB)，用于14B模型训练：
 
 ```bash
 mkdir -p /workspace/checkpoints
