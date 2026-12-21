@@ -6,10 +6,19 @@
 import os
 import re
 from functools import wraps
+from weakref import WeakSet
+
+
+_active_configs = WeakSet()
+_previous_limit = None
 
 
 def disabled():
     return os.environ.get("TURBO_PHYSAI_DISABLE_TORCH_COMPILE") == "1"
+
+
+def active():
+    return bool(_active_configs) and not disabled()
 
 
 def enabled_only(factory):
@@ -48,6 +57,7 @@ class _Audit:
         self.executed = set()
         self.coverage_checked = False
         self.schedule_started = False
+        self.regions = None
 
     def backend(self, name, native_backend):
         def compile_graph(gm, inputs):
@@ -119,14 +129,24 @@ def static_parameter_wrapper(original, options):
     def wrapped(compile_kwargs):
         import torch
 
-        previous_limit = torch._dynamo.config.fail_on_recompile_limit_hit
+        global _previous_limit
         restore = original(compile_kwargs)
-        torch._dynamo.config.force_parameter_static_shapes = True
-        torch._dynamo.config.force_nn_module_property_static_shapes = True
-        torch._dynamo.config.fail_on_recompile_limit_hit = True
+        if restore is None:
+            raise RuntimeError("DeepCompile did not acquire the ZeRO-3 Dynamo configuration")
+        config = torch._dynamo.config
+        if not _active_configs:
+            _previous_limit = config.fail_on_recompile_limit_hit
+        _active_configs.add(restore)
+        config.force_parameter_static_shapes = True
+        config.force_nn_module_property_static_shapes = True
+        config.fail_on_recompile_limit_hit = True
 
         def release():
-            torch._dynamo.config.fail_on_recompile_limit_hit = previous_limit
+            if restore not in _active_configs:
+                return
+            _active_configs.remove(restore)
+            if not _active_configs:
+                config.fail_on_recompile_limit_hit = _previous_limit
             restore()
 
         return release
@@ -142,7 +162,9 @@ def root_compile_wrapper(original, options):
         from transformers.modeling_flash_attention_utils import lazy_import_flash_attention
         from .compile_prepare import vision_region
 
-        state = model._turbo_stage2_compile
+        state = getattr(model, "_turbo_stage2_pending", None)
+        if state is None or not callable(backend) or not state.engine.is_deepcompile_active():
+            raise RuntimeError("Stage 2 regions require native DeepCompile initialization")
         lazy_import_flash_attention("flash_attention_2")
         visual, text = model.vlm.model.visual, model.vlm.model.language_model
         expert = model.expert
@@ -155,14 +177,19 @@ def root_compile_wrapper(original, options):
         def compile_region(name, fn):
             return torch.compile(fn, backend=state.backend(name, backend), fullgraph=True, dynamic=True)
 
-        visual._turbo_stage2_region_dtype = next(visual.parameters()).dtype
-        visual._turbo_stage2_vision_region = compile_region("vision", vision_region)
-        text._turbo_stage2_text_region = compile_region("vlm_text", type(text).forward.__wrapped__)
-        expert.expert._turbo_stage2_text_region = compile_region("expert", expert_region)
-        text.embed_tokens._turbo_stage2_parameter_region = compile_region(
-            "embedding", torch.nn.Embedding.forward.__wrapped__)
-        expert.action_out_proj._turbo_stage2_parameter_region = compile_region(
-            "action_out", torch.nn.Linear.forward.__wrapped__)
+        # Keep the region bindings private until DeepSpeed accepts the model.
+        state.regions = (
+            (visual, "_turbo_stage2_region_dtype", next(visual.parameters()).dtype),
+            (visual, "_turbo_stage2_vision_region", compile_region("vision", vision_region)),
+            (text, "_turbo_stage2_text_region", compile_region("vlm_text", type(text).forward.__wrapped__)),
+            (expert.expert, "_turbo_stage2_text_region", compile_region("expert", expert_region)),
+            (text.embed_tokens, "_turbo_stage2_parameter_region",
+             compile_region("embedding", torch.nn.Embedding.forward.__wrapped__)),
+            (expert.action_out_proj, "_turbo_stage2_parameter_region",
+             compile_region("action_out", torch.nn.Linear.forward.__wrapped__)),
+        )
+        # Module.compile updates this binding in place, unlike torch.compile.
+        state.previous_action_in = expert.action_in_proj._compiled_call_impl
         expert.action_in_proj.compile(
             backend=state.backend("action_in", backend), fullgraph=True, dynamic=True)
     return wrapped
@@ -180,18 +207,36 @@ def prepare_wrapper(original, options):
         for engine in result if isinstance(result, (tuple, list)) else (result,):
             if not isinstance(engine, DeepSpeedEngine):
                 continue
-            if hasattr(engine.module, "_turbo_stage2_compile"):
-                continue
-            if engine.zero_optimization_stage() != 3 or engine.module.training_stage != "expert":
+            model = engine.module
+            existing = getattr(model, "_turbo_stage2_compile", None)
+            if existing is not None:
+                if existing.engine is engine and engine.is_deepcompile_active() and engine._deepcompile_native_initialized:
+                    continue
+                raise RuntimeError("Stage 2 model belongs to a different or inactive DeepCompile engine")
+            if engine.zero_optimization_stage() != 3 or model.training_stage != "expert":
                 raise ValueError("Stage2 compile requires ZeRO-3 expert training")
             if torch._dynamo.config.suppress_errors:
                 raise ValueError("Stage2 compile requires compiler errors to propagate")
-            engine.module._turbo_stage2_compile = state = _Audit(engine)
+            state = _Audit(engine)
             engine.register_compile_pass("alpamayo2_stage2_z3", state.z3_pass, CONTRACT)
-            engine.compile(backend="inductor", compile_kwargs={"fullgraph": True, "dynamic": True},
-                           schedule=[(0, ["alpamayo2_stage2_z3", "prefetch"])])
-            if not engine.is_deepcompile_active() or not engine._deepcompile_native_initialized:
-                raise RuntimeError("Native DeepCompile did not activate")
+            model._turbo_stage2_pending = state
+            try:
+                engine.compile(backend="inductor", compile_kwargs={"fullgraph": True, "dynamic": True},
+                               schedule=[(0, ["alpamayo2_stage2_z3", "prefetch"])])
+                if not engine.is_deepcompile_active() or not engine._deepcompile_native_initialized or not state.regions:
+                    raise RuntimeError("Stage 2 DeepCompile did not initialize all six regions")
+            except BaseException:
+                if state.regions is not None:
+                    model.expert.action_in_proj._compiled_call_impl = state.previous_action_in
+                    state.regions = None
+                raise
+            finally:
+                del model._turbo_stage2_pending
+            for module, attr, value in state.regions:
+                setattr(module, attr, value)
+            state.regions = None
+            del state.previous_action_in
+            model._turbo_stage2_compile = state
         return result
 
     return wrapped
@@ -199,7 +244,8 @@ def prepare_wrapper(original, options):
 
 def engine_condition(*args, **kwargs):
     engine = args[0] if args else kwargs["self"]
-    return not disabled() and hasattr(engine.module, "_turbo_stage2_compile")
+    state = getattr(engine.module, "_turbo_stage2_compile", None)
+    return not disabled() and state is not None and state.engine is engine
 
 
 @enabled_only

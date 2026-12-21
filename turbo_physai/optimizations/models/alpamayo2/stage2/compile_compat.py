@@ -7,44 +7,40 @@
 from functools import wraps
 from importlib import import_module
 
-_ACTIVE = False
+from .compile_main import active, enabled_only
 
-def fake_tensor_condition(*args, **kwargs):
-    from .compile_main import disabled
-    return _ACTIVE and not disabled()
 
+def fake_tensor_condition(e=None, tensor=None, *args, **kwargs):
+    # The two targets receive (e, tx) and (self, tensor), respectively.
+    return active() and (hasattr(e, "ds_id") or hasattr(tensor, "ds_id"))
+
+
+@enabled_only
 def activate_fake_compat_wrapper(original, options):
-    from .compile_main import disabled
-    if disabled():
-        return original
-
     @wraps(original)
     def wrapped():
-        global _ACTIVE
-        _ACTIVE = True
-        # Torch targets are installed and restored by the Engine, not here.
+        # Turbo owns the Torch targets. DeepSpeed releases the Dynamo config.
+        return None
     return wrapped
 
 
 def fake_record_wrapper(original, options):
     @wraps(original)
-    def wrapped(t, *args, **kwargs):
+    def wrapped(e, tx, *, source, **kwargs):
         import torch
         ds = import_module('deepspeed.compile.patch_fake_tensor')
-        dummy = ds.wrap_if_ds_param(t)
-        result = original(dummy, *args, **kwargs)
+        dummy = ds.wrap_if_ds_param(e)
+        result = original(dummy, tx, source=source, **kwargs)
         if tracing := torch._guards.TracingContext.try_get():
-            tracing.tensor_to_context[t] = tracing.tensor_to_context.pop(dummy)
-        source = kwargs.get('source')
-        if source is not None and hasattr(t, 'ds_id'):
-            tx = kwargs.get('tx') if 'tx' in kwargs else args[0]
-            size, stride = ds._get_guard_sizes_strides(t)
+            tracing.tensor_to_context[e] = tracing.tensor_to_context.pop(dummy)
+        if source is not None:
+            size, stride = ds._get_guard_sizes_strides(e)
             tx.output.input_source_to_sizes_strides[source] = {'size':size, 'stride':stride}
         return result
     return wrapped
 
 def tensor_match_condition(self, guard, value=None):
-    if not fake_tensor_condition():
+    if not active():
         return False
     ds = import_module('deepspeed.compile.patch_fake_tensor')
     param = ds._resolve_zero3_guarded_value(self, guard, value)
@@ -68,10 +64,10 @@ def tensor_match_wrapper(original, options):
 
 def fake_from_tensor_wrapper(original, options):
     @wraps(original)
-    def wrapped(self, t, *args, **kwargs):
+    def wrapped(self, tensor, *args, **kwargs):
         ds = import_module('deepspeed.compile.patch_fake_tensor')
         with ds.unset_fake_temporarily():
-            return original(self,ds.wrap_if_ds_param(t),*args,**kwargs)
+            return original(self, ds.wrap_if_ds_param(tensor), *args, **kwargs)
     return wrapped
 
 def node_requirements_wrapper(original, options):
