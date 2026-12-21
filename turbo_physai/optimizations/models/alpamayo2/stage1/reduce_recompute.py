@@ -22,7 +22,7 @@ def _attention_context(intermediate_size):
 
 
 def gradient_checkpointing_enable_wrapper(original, options):
-    save_attention = options.get("save_attention", False)
+    save_attention = options.get("save_attention", True)
     if not isinstance(save_attention, bool):
         raise ValueError("save_attention must be a boolean")
     retain = options.get("retain_last_text_layers", 32)
