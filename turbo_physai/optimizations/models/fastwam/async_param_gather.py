@@ -38,7 +38,10 @@ class AsyncParameterGather:
         # never be mistaken for a successful fallback to synchronous gather.
         engine.optimizer.step = controller._step
         model._parameter_sync_waiter = controller.wait
-        logger.info("Enabled async ZeRO-1 parameter allgather: launch after metrics, wait after frozen VAE.")
+        logger.info(
+            "Enabled async ZeRO-1 parameter allgather: launch after metrics, wait after frozen VAE "
+            "(DeepSpeed's OPTIMIZER_ALLGATHER_TIMER only reflects deferral overhead in async mode)."
+        )
         return controller
 
     def __init__(self, engine, model):
@@ -122,6 +125,8 @@ def tail(self):
         if self._queued is not None or self._inflight:
             raise RuntimeError("Previous parameter sync was not consumed before the next optimizer update")
         # Own the references until wait(). No copies, reordering or dtype casts.
+        # Actual collective time overlaps with the next frozen VAE encode rather than
+        # DeepSpeed's synchronous OPTIMIZER_ALLGATHER_TIMER window.
         self._queued = (groups_flat, partitioned_param_groups, dp_process_group)
 
     def start(self):
