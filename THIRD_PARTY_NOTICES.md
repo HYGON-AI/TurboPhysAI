@@ -151,9 +151,12 @@ The LingBot-VA Flex assets above are modified derivatives of PyTorch v2.10.0. Th
 | MoGe | `turbo_physai/optimizations/models/lingbot_vla_v2/moge_depth_only.py` | <https://github.com/microsoft/moge> @ `b942f00bdc2a2a23ebb474fbe034d487e6dcceec`, vendored in <https://github.com/Robbyant/lingbot-vla-v2> @ `be969b8fd117fb70550c5d4bf4bc328211b5b1b6` | `moge/model/v2.py` (`MoGeModel.forward`) | MIT AND Apache-2.0 | No `NOTICE` file identified at the fixed baseline. |
 | MoGe | `turbo_physai/optimizations/models/lingbot_vla_v2/moge_focal_gpu.py` | <https://github.com/microsoft/moge> @ `b942f00bdc2a2a23ebb474fbe034d487e6dcceec`, vendored in <https://github.com/Robbyant/lingbot-vla-v2> @ `be969b8fd117fb70550c5d4bf4bc328211b5b1b6` | `moge/utils/geometry_numpy.py` (`solve_optimal_focal_shift`, `recover_focal_shift_numpy`) | MIT AND Apache-2.0; also translates the public-domain MINPACK routines listed below | No `NOTICE` file identified at the fixed baseline. |
 | Sparse4D | `turbo_physai/operators/deformable_aggregation.py`; `kernel/deformable_aggregation/DeformableAggregation.cu` | <https://github.com/HorizonRobotics/Sparse4D> @ `249ffbb695f4e9db628d953e2bf6d36de04bbb69` | `projects/mmdet3d_plugin/ops/deformable_aggregation.py`; `projects/mmdet3d_plugin/ops/src/deformable_aggregation_cuda.cu` | MIT | No `NOTICE` file identified at the fixed baseline. |
+| FastWAM | `turbo_physai/optimizations/models/fastwam/{action_dit,fastwam,fastwam_joint,fastwam_idm,fastwam_optional_idm,mot,wan_video_dit,wan22,loader,vae,vae_cat,softmax_ops,trainer,data,async_param_gather,deepspeed_compat}.py` | <https://github.com/yuantianyuan01/FastWAM> @ `7faa71108368fbb3b6885649f112af607427a2d4` (public upstream baseline) | `src/fastwam/models/wan22/*.py`; `src/fastwam/models/wan22/helpers/loader.py`; `src/fastwam/trainer.py`; `src/fastwam/datasets/lerobot/robot_video_dataset.py` | MIT | No `NOTICE` file identified at the fixed baseline. |
 
+The video decoder in `turbo_physai/optimizations/models/fastwam/video.py` adapts the Apache-2.0 licensed Hugging Face LeRobot decoder distributed at `src/fastwam/datasets/lerobot/lerobot/datasets/video_utils.py` in the same FastWAM baseline. The original copyright and license header are retained.
+
+The complete FastWAM license text is in [third_party/licenses/FastWAM-MIT.txt](third_party/licenses/FastWAM-MIT.txt).
 The complete MoGe license text is in [third_party/licenses/MoGe-LICENSE.txt](third_party/licenses/MoGe-LICENSE.txt). The upstream `LICENSE` at the fixed commit contains the MIT text followed by the full Apache License 2.0, and is reproduced verbatim.
-
 The complete Sparse4D license text is in [third_party/licenses/Sparse4D-MIT.txt](third_party/licenses/Sparse4D-MIT.txt).
 
 ## Confirmed public-domain material (MINPACK)
@@ -207,3 +210,5 @@ All previously identified source files now have a direct upstream path and a fix
 ## Hygon modification notice
 
 Where Apache-2.0 source code was modified, the source file retains the upstream copyright and license notice, then adds Hygon copyright and `Modified by Hygon.`. The notice does not change the upstream license.
+
+FastWAM optimization adaptations were developed in a local working tree based on the public baseline above. They include lazy compilation, attention/checkpointing and VAE batching changes, package import adaptation, and legacy API compatibility. The previously recorded `9f26b0d94cdb2593474af02e405eb2af3022c800` was a local development revision, not a publicly retrievable commit in the upstream repository. The adaptations are distributed in this repository and can be reviewed against the public baseline.
