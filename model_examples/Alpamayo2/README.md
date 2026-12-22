@@ -108,7 +108,7 @@ python3 scripts/download_pai.py \
 如果显存不足，建议同时进行以下两项调整。两项调整都会降低训练吞吐。
 
 - **禁用减少重计算的优化项**。在 `turbo-physai run` 的 `--` 前加 `--disable-group alpamayo2.reduce_recompute`，减少显存占用。
-- **启用 CPU offload**。把下方参数改为 `trainer.deepspeed=configs/deepspeed/zero3_optimizer_offload.json`。
+- **启用 CPU offload**。把启动脚本中的 `trainer.deepspeed` 值改为 `configs/deepspeed/zero3_optimizer_offload.json`。将优化器更新转移到 CPU 上执行，减少显存占用。
 
 ```bash
 export MODEL_DIR=/workspace/alpamayo2-super
