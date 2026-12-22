@@ -289,6 +289,8 @@ class Wan22Trainer(BaseTrainer):
 
         if self.max_steps is None:
             raise ValueError("`max_steps` must be set before entering the while-step training loop.")
+        if hasattr(self.train_dataset, "__len__") and len(self.train_dataset) == 0:
+            raise ValueError("`train_dataset` is empty; cannot start training.")
 
         logger.info("Starting training with max_steps=%d", self.max_steps)
         train_model = self.model
@@ -326,11 +328,19 @@ class Wan22Trainer(BaseTrainer):
             )
             self._profiler.start()
 
+        empty_epochs = 0
         while self.global_step < self.max_steps:
             try:
                 sample = next(data_iter)
+                empty_epochs = 0
                 self.batch_in_epoch += 1
             except StopIteration:
+                empty_epochs += 1
+                if empty_epochs >= 2:
+                    raise ValueError(
+                        "`train_loader` yielded no batches across consecutive epochs; "
+                        "check `train_dataset` size and `batch_size`."
+                    )
                 # Iterator creation may synchronize RNG state using the default group.
                 self._wait_for_pending_parameters()
                 self.epoch += 1

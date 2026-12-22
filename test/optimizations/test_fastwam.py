@@ -685,3 +685,27 @@ def test_load_checkpoint_warns_on_mismatched_keys(tmp_path, kind):
     with patch.object(mod.logger, "warning") as warn:
         model.load_checkpoint(path)
     assert any("mismatched keys" in str(call.args[0]) for call in warn.call_args_list)
+
+
+def test_trainer_rejects_empty_dataset_and_empty_loader():
+    trainer_cls = module(OPT, "trainer").Wan22Trainer
+
+    def make(dataset, loader):
+        obj = trainer_cls.__new__(trainer_cls)
+        obj._set_dit_only_train_mode = lambda: None
+        obj._wait_for_pending_parameters = lambda: None
+        obj.max_steps = 1
+        obj.global_step = 0
+        obj.epoch = 0
+        obj.batch_in_epoch = 0
+        obj.cfg = {}
+        obj.model = SimpleNamespace(training_loss=lambda s: None)
+        obj.train_dataset = dataset
+        obj.train_loader = loader
+        obj.train_sampler = SimpleNamespace(clear_resume_batch_offset=lambda: None)
+        return obj
+
+    with pytest.raises(ValueError, match="train_dataset.*empty"):
+        make([], [])._train()
+    with pytest.raises(ValueError, match="yielded no batches"):
+        make([1], [])._train()
