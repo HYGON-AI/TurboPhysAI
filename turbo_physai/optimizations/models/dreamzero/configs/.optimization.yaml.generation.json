@@ -4,14 +4,14 @@
   "model_commit": "ab790c198fbce33503358efbbd4187ce9a89adf3",
   "config": {
     "path": "optimization.yaml",
-    "sha256": "670aa16f8867950692010ec5d33c57d26cc5aa236c02ea36778cd2da5ac65ef7"
+    "sha256": "b08327c168b0b5c4b94eb9b6275c1afc1e45253c1c776c7701210dbad2c6d4b6"
   },
   "inputs": [
     {
       "role": "recipe",
       "base": "package",
       "path": "optimizations/models/dreamzero/configs/recipe.yaml",
-      "sha256": "7249eecfb142e035ffcd9cc6726a6b039c5984a52e15641865e36a26ebd71cc3"
+      "sha256": "cc58bd1057c8208c6f6d63b38fe067c76cbb981cc8c08fe6522320c9e7db6770"
     },
     {
       "role": "catalog",
@@ -23,7 +23,7 @@
       "role": "catalog",
       "base": "package",
       "path": "optimizations/models/dreamzero/catalog.py",
-      "sha256": "1775511c1c6d692f4eb2206313d11e8cb3f9d312fab0e09539d895d2dcb8475a"
+      "sha256": "1439bb3a306c68b7df7a74895e18e90c25c8fec2b1ad28a86c7d57a6df0edd81"
     }
   ]
 }

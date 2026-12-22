@@ -1,15 +1,16 @@
 # Copyright 2026 Hygon Information Technology Co., Ltd.
 # SPDX-License-Identifier: BSD-3-Clause
 
-"""Modulation/FFN numerical equivalence.
+"""Modulation/FFN numerical equivalence and dynamic I2V cross-attention.
 
-FP64 CPU tensors, fixed seed/weights/upstream gradients; tolerance 1e-12.
+The modulation/FFN tests use FP64 CPU tensors and a tolerance of 1e-12.
 Frequency/cache metadata is forwarded unchanged and needs no gradient.
 """
 
 from __future__ import annotations
 
 import copy
+from types import SimpleNamespace
 
 import pytest
 
@@ -20,6 +21,7 @@ from torch import nn
 from turbo_physai.optimizations.models.dreamzero import (
     CausalWanAttentionBlock as optimized,
 )
+from turbo_physai.optimizations.models.dreamzero.attention import dense_flash_attention
 
 
 def assert_contract(actual, expected):
@@ -122,3 +124,45 @@ def test_alignment_outputs_all_training_gradients_and_cache_contract(
     for actual, expected in zip(opt_inputs, ref_inputs):
         torch.testing.assert_close(actual.grad, expected.grad, rtol=1e-12, atol=1e-12)
     assert_parameter_grads(opt, ref, rtol=1e-12, atol=1e-12)
+
+
+@pytest.mark.hcu
+@pytest.mark.model_deps
+def test_i2v_dynamic_fullgraph_traces_both_flash_attention_calls(monkeypatch):
+    """Both text and image branches must trace with gradients enabled."""
+    attention = pytest.importorskip("groot.vla.model.dreamzero.modules.attention")
+    wan = pytest.importorskip("groot.vla.model.dreamzero.modules.wan2_1_submodule")
+    if not attention.FLASH_ATTN_2_AVAILABLE or not attention._gpu_supports_flash_attention():
+        pytest.skip("requires FlashAttention 2 on a supported device")
+    monkeypatch.delenv("TURBO_PHYSAI_DISABLE_TORCH_COMPILE", raising=False)
+    monkeypatch.delenv("ENABLE_TENSORRT", raising=False)
+    monkeypatch.setattr(attention, "FLASH_ATTN_3_AVAILABLE", False)
+    monkeypatch.setattr(wan, "flash_attention", dense_flash_attention(attention.flash_attention, {}))
+
+    def init(owner):
+        owner.cross_attn = wan.WanI2VCrossAttention(256, 2).to("cuda", torch.bfloat16)
+
+    # Exercise Dynamo without requiring Inductor code generation in the test.
+    graphs = []
+
+    def backend(graph, inputs):
+        graphs.append(graph)
+        return graph.forward
+
+    owner = SimpleNamespace()
+    optimized.compile_cross_attn(init, {"backend": backend})(owner)
+    module = owner.cross_attn
+    for length in (128, 176):
+        x = torch.randn(1, length, 256, device="cuda", dtype=torch.bfloat16, requires_grad=True)
+        context = torch.randn(1, 257 + 512, 256, device="cuda", dtype=x.dtype, requires_grad=True)
+        # Calling forward directly bypasses the nn.Module.compile wrapper.
+        expected = module.forward(x, context)
+        actual = module(x, context)
+        torch.testing.assert_close(actual, expected)
+        grad = torch.randn_like(actual)
+        inputs = (x, context)
+        torch.testing.assert_close(
+            torch.autograd.grad(actual, inputs, grad),
+            torch.autograd.grad(expected, inputs, grad),
+        )
+    assert len(graphs) == 1

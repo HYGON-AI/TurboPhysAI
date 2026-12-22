@@ -63,6 +63,12 @@ def test_compile_group_factories_use_the_same_switch(monkeypatch, factory, eager
     assert all(call.kwargs["backend"] == "eager" for call in compile.call_args_list)
 
 
+def test_compile_switch_skips_cross_attention_compilation(monkeypatch):
+    monkeypatch.setenv("TURBO_PHYSAI_DISABLE_TORCH_COMPILE", "1")
+    original = Mock()
+    assert CausalWanAttentionBlock.compile_cross_attn(original, {}) is original
+
+
 @pytest.mark.parametrize("options, expected", [(None, False), ({"dynamic": True}, True)])
 @pytest.mark.parametrize(
     "factory", [wan_video_vae.compile_encoder3d_38_forward, wan_video_image_encoder.compile_forward]

@@ -112,6 +112,8 @@ optimization_groups:
       - source-v1:ac6b62eb6e356a51c452184966443565f4f7df6fe719cde99fe8d483641a18dc
       groot.vla.model.dreamzero.modules.wan_video_dit_action_casual_chunk.CausalWanAttentionBlock.forward:
       - source-v1:8d5f260e7050e4b29dedab7a9814a85e24ead23d088fd457d53d99170957b68e
+      groot.vla.model.dreamzero.modules.wan_video_dit_action_casual_chunk.CausalWanAttentionBlock.__init__:
+      - source-v1:10874af5fc6a332c9123ea3b01276c85e2129d57a85e15bd833db3f0585d2255
     ast_hashes:
       groot.vla.model.dreamzero.modules.wan_video_dit_action_casual_chunk.CausalWanModel.__init__:
       - ast-v1:92116b3b3a97cc82c35855f052e2072c8d92b5c710f06554de309c89ab69c097
@@ -119,6 +121,8 @@ optimization_groups:
       - ast-v1:c7f28b85fb5da4d726f939a0899eca3d1823dce23bc389b375bc131f38c4b94d
       groot.vla.model.dreamzero.modules.wan_video_dit_action_casual_chunk.CausalWanAttentionBlock.forward:
       - ast-v1:da746b98033a63971f9ac85852521fea2f65a9517209c3005153ae28270b0c1a
+      groot.vla.model.dreamzero.modules.wan_video_dit_action_casual_chunk.CausalWanAttentionBlock.__init__:
+      - ast-v1:d3637b6111edeabf1079e10fc1b13e6c152ab8019e5b6ae21777c7ae064c01ab
   accuracy_only: false
 - id: dreamzero.vae.channels_last
   enabled: true
@@ -183,6 +187,37 @@ optimization_groups:
     ast_hashes:
       groot.vla.model.dreamzero.modules.wan_video_image_encoder.VisionTransformer.forward:
       - ast-v1:b371cf510df2b1e8e68deffdee8b5e0c74ad91d12eacf514e00693f5ae999dc5
+  accuracy_only: false
+- id: dreamzero.training.overlap_zero_allgather
+  enabled: true
+  options: {}
+  trust:
+    source_hashes:
+      deepspeed.runtime.zero.stage_1_and_2.DeepSpeedZeroOptimizer.step:
+      - source-v1:bd5f9c0f526c0885079cc9d8da98a764702f84cc6216dc7ee541113aa5ddc42f
+      deepspeed.runtime.utils.all_gather_dp_groups:
+      - source-v1:87c5e3c4215b81943e6498bcf166b63dd5cd007103256b86eb154d9fc2d93f34
+      deepspeed.runtime.engine.DeepSpeedEngine.step:
+      - source-v1:9dd0c536e2e6167ccdafbfcfda8784f5d7ff31bd4f9d0eac2328533ea77a0714
+      groot.vla.model.dreamzero.modules.wan_video_dit_action_casual_chunk.CausalWanModel.forward:
+      - source-v1:7047e84a510aa72fee4e85a7a64424098acdf09bca2489a5c9d433f17be14ba0
+      deepspeed.runtime.engine.DeepSpeedEngine.save_checkpoint:
+      - source-v1:80259584a1fc9558f59a8ed9dfb857b1aec630615a1a0e33efdbe1284d574e99
+      groot.vla.experiment.base.BaseTrainer.save_model:
+      - source-v1:2d8c12742271365cf5dcd153df412cf54b032e461a609e6b960aac66c2df12a9
+    ast_hashes:
+      deepspeed.runtime.zero.stage_1_and_2.DeepSpeedZeroOptimizer.step:
+      - ast-v1:c023ac72bb1da9d734ae577ef9e3cbc4200fb83123c7637cb41e507fe70d66b0
+      deepspeed.runtime.utils.all_gather_dp_groups:
+      - ast-v1:2fa8c610840b12f9165b7e38a349fe3967842216339d1304346b802e90e4354c
+      deepspeed.runtime.engine.DeepSpeedEngine.step:
+      - ast-v1:d22e4ecde9524f3e80af02898479c2bd2adb63e0eca6d744a0b46ca0a38243af
+      groot.vla.model.dreamzero.modules.wan_video_dit_action_casual_chunk.CausalWanModel.forward:
+      - ast-v1:04fed15e171bbc2a9e779ddeca5e1fa2cc16af85a1dbc6587de1062c073bc757
+      deepspeed.runtime.engine.DeepSpeedEngine.save_checkpoint:
+      - ast-v1:c237abf0bac8c45a1ffb40caba4605f3f0e23b2a0cbcf902aea638f94b48fccb
+      groot.vla.experiment.base.BaseTrainer.save_model:
+      - ast-v1:d8e2b9bd929b0c08ff83749f4e43d92b1475d3fde04c17bae2b3c751cf2c0571
   accuracy_only: false
 optimization_modules:
 - turbo_physai.optimizations.common.pytorch.catalog

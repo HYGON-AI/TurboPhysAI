@@ -82,6 +82,15 @@ CAUSAL_WAN_MODEL_REAL_ROPE_COMPILE = group(
             "turbo_physai.optimizations.models.dreamzero.CausalWanAttentionBlock.compile_forward"
         ),
     ),
+    wrap(
+        target=(
+            "groot.vla.model.dreamzero.modules."
+            "wan_video_dit_action_casual_chunk.CausalWanAttentionBlock.__init__"
+        ),
+        replacement=(
+            "turbo_physai.optimizations.models.dreamzero.CausalWanAttentionBlock.compile_cross_attn"
+        ),
+    ),
     depends_on=("dreamzero.dit.dense_flash_attention",),
 )
 
@@ -203,3 +212,55 @@ TRAIN_MODE_CACHE = group(
         ),
     ),
 )
+
+
+OVERLAP_ZERO_ALLGATHER = group(
+    "dreamzero.training.overlap_zero_allgather",
+    wrap(
+        target="deepspeed.runtime.zero.stage_1_and_2.DeepSpeedZeroOptimizer.step",
+        replacement=(
+            "turbo_physai.optimizations.models.dreamzero."
+            "overlap_zero_allgather.wrap_zero_optimizer_step"
+        ),
+    ),
+    wrap(
+        target="deepspeed.runtime.utils.all_gather_dp_groups",
+        aliases=("deepspeed.runtime.zero.stage_1_and_2.all_gather_dp_groups",),
+        replacement=(
+            "turbo_physai.optimizations.models.dreamzero."
+            "overlap_zero_allgather.wrap_all_gather_dp_groups"
+        ),
+    ),
+    wrap(
+        target="deepspeed.runtime.engine.DeepSpeedEngine.step",
+        replacement=(
+            "turbo_physai.optimizations.models.dreamzero."
+            "overlap_zero_allgather.wrap_deepspeed_engine_step"
+        ),
+    ),
+    wrap(
+        target=(
+            "groot.vla.model.dreamzero.modules."
+            "wan_video_dit_action_casual_chunk.CausalWanModel.forward"
+        ),
+        replacement=(
+            "turbo_physai.optimizations.models.dreamzero."
+            "overlap_zero_allgather.wrap_wait_before_call"
+        ),
+    ),
+    wrap(
+        target="deepspeed.runtime.engine.DeepSpeedEngine.save_checkpoint",
+        replacement=(
+            "turbo_physai.optimizations.models.dreamzero."
+            "overlap_zero_allgather.wrap_wait_before_call"
+        ),
+    ),
+    wrap(
+        target="groot.vla.experiment.base.BaseTrainer.save_model",
+        replacement=(
+            "turbo_physai.optimizations.models.dreamzero."
+            "overlap_zero_allgather.wrap_wait_before_call"
+        ),
+    ),
+)
+

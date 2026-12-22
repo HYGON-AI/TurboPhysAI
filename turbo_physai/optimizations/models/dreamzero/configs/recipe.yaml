@@ -49,3 +49,5 @@ optimization_groups:
     enabled: true
   - id: dreamzero.image_encoder.compile_forward
     enabled: true
+  - id: dreamzero.training.overlap_zero_allgather
+    enabled: true
