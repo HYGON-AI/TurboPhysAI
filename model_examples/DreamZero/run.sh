@@ -35,6 +35,7 @@ turbo-physai run \
     num_action_per_block=24 \
     num_state_per_block=1 \
     seed=42 \
+    +training_args.full_determinism=true \
     training_args.learning_rate=1e-5 \
     optim=adamw_apex_fused \
     training_args.deepspeed=/workspace/TurboPhysAI/model_examples/DreamZero/zero2_overlap.json \
