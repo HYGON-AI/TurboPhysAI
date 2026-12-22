@@ -107,7 +107,7 @@ python3 scripts/download_pai.py \
 
 如果显存不足，建议同时进行以下两项调整。两项调整都会降低训练吞吐。
 
-- **恢复完整重计算**。给 `turbo-physai run` 添加 `--disable-group alpamayo2.reduce_recompute`，让文本模型的最后 32 层也参与重计算，并取消前面各层对部分注意力计算结果的额外缓存。反向传播时按需重新计算，减少激活值占用的显存。
+- **禁用减少重计算的优化项**。在 `turbo-physai run` 的 `--` 前加 `--disable-group alpamayo2.reduce_recompute`，减少显存占用。
 - **启用 CPU offload**。把下方参数改为 `trainer.deepspeed=configs/deepspeed/zero3_optimizer_offload.json`。
 
 ```bash
