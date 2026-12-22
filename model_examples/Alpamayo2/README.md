@@ -108,21 +108,7 @@ python3 scripts/download_pai.py \
 如果显存不足，建议同时进行以下两项调整。两项调整都会降低训练吞吐。
 
 - **恢复完整重计算**。给 `turbo-physai run` 添加 `--disable-group alpamayo2.reduce_recompute`，让文本模型的最后 32 层也参与重计算，并取消前面各层对部分注意力计算结果的额外缓存。反向传播时按需重新计算，减少激活值占用的显存。
-- **启用 CPU offload**。运行下面的命令，从官方配置生成关闭优化器锁页内存的配置。启动训练时，在 `turbo-physai run` 的 `--` 前添加 `--disable-numa`。
-
-```bash
-export DEEPSPEED_CONFIG="$(mktemp -d /tmp/alpamayo2-offload.XXXXXXXX)/zero3.json"
-python3 - "$DEEPSPEED_CONFIG" <<'PYTHON'
-import json
-import sys
-from pathlib import Path
-
-source = Path("/workspace/alpamayo-recipes/recipes/alpamayo2_sft/configs/deepspeed/zero3_optimizer_offload.json")
-config = json.loads(source.read_text())
-config["zero_optimization"]["offload_optimizer"]["pin_memory"] = False
-Path(sys.argv[1]).write_text(json.dumps(config, indent=2) + "\n")
-PYTHON
-```
+- **启用 CPU offload**。将配置保存为 `/tmp/zero3_optimizer_offload.json`，把下方参数改为 `trainer.deepspeed=/tmp/zero3_optimizer_offload.json`，并在 `turbo-physai run` 的 `--` 前加 `--disable-numa`。[下载配置](zero3_optimizer_offload.json)
 
 ```bash
 export MODEL_DIR=/workspace/alpamayo2-super
@@ -155,7 +141,7 @@ turbo-physai run --model alpamayo2 \
     data.train_dataset.chunk_ids="0-99" \
     data.val_dataset.local_dir="$PAI_DIR" \
     data.val_dataset.chunk_ids="99-100" \
-    trainer.deepspeed="${DEEPSPEED_CONFIG:-configs/deepspeed/zero3.json}" \
+    trainer.deepspeed=configs/deepspeed/zero3.json \
     trainer.dataloader_pin_memory=false \
     trainer.gradient_accumulation_steps=1 \
     trainer.save_steps=500 \
