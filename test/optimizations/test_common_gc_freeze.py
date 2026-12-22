@@ -4,6 +4,8 @@
 """CPU checks for the shared scheduler and training-entry adapter."""
 
 import subprocess
+import sys
+from textwrap import dedent
 from types import SimpleNamespace
 from unittest.mock import Mock, call
 
@@ -38,7 +40,66 @@ def test_schedule(collector, options, expected):
     observed = [n for n in range(7) for _ in range(2) if schedule.advance(n)]
     assert observed == expected
     assert collector.freeze.call_count == len(expected)
-    assert collector.collect.call_args_list == [call(2) for step in expected if step]
+    assert collector.collect.call_args_list == [call(2)] * len(expected)
+    if options.get("mode") != "periodic":
+        collector.unfreeze.assert_not_called()
+
+
+def test_periodic_refresh_order(collector):
+    schedule = common.GCFreezeSchedule({"mode": "periodic", "freeze_interval": 2})
+    for step in (0, 2, 2, 3, 4, 4):
+        schedule.advance(step, before_freeze=collector.before)
+    assert collector.mock_calls == [
+        call.before(), call.collect(2), call.freeze(), call.get_freeze_count(),
+        call.before(), call.unfreeze(), call.collect(2), call.freeze(), call.get_freeze_count(),
+    ]
+
+
+@pytest.mark.parametrize("options", [
+    {"mode": "startup", "collect_before_freeze": False},
+    {"mode": "periodic", "freeze_interval": 1, "collect_before_freeze": False},
+])
+def test_explicit_collect_opt_out(collector, options):
+    schedule = common.GCFreezeSchedule(options)
+    for step in range(3):
+        schedule.advance(step)
+    collector.collect.assert_not_called()
+    collector.unfreeze.assert_not_called()
+    assert collector.freeze.call_count == (1 if options["mode"] == "startup" else 2)
+
+
+def test_real_gc_reclaims_cycles_at_startup_and_periodic_refresh():
+    # Keep process-wide freeze/unfreeze and automatic GC changes out of pytest.
+    subprocess.run([sys.executable, "-c", dedent("""
+        import gc
+        import weakref
+        from turbo_physai.optimizations.common.pytorch.gc_freeze import GCFreezeSchedule
+
+        class Batch:
+            def __init__(self):
+                self.cycle = self
+
+        gc.disable()
+        stale = weakref.ref(Batch())
+        assert stale() is not None
+        GCFreezeSchedule().advance(0)
+        assert stale() is None
+        gc.unfreeze()
+
+        schedule = GCFreezeSchedule({"mode": "periodic", "freeze_interval": 2})
+        schedule.advance(0)
+        refs = []
+        for step in (2, 4, 6):
+            batch = Batch()
+            refs.append(weakref.ref(batch))
+            schedule.advance(step)
+            del batch
+            gc.collect(2)
+            # The most recent batch was still live during freeze.
+            assert [ref() is not None for ref in refs] == [False] * (len(refs) - 1) + [True]
+        schedule.advance(8)
+        assert all(ref() is None for ref in refs)
+    """)], check=True)
 
 
 @pytest.mark.parametrize("options", [

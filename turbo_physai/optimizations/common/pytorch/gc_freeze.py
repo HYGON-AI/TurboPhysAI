@@ -33,8 +33,12 @@ class GCFreezeSchedule:
     Recipe options select startup (default), warmup with warmup_steps (a
     positive integer or increasing milestones), or periodic with a positive
     freeze_interval. Subsequent calls take the completed step number.
-    collect_before_freeze defaults to false at entry and true on later steps.
-    Freezing affects the interpreter, including objects outside the model.
+    By default, collect before every freeze, including step zero. From the
+    second periodic freeze onward, unfreeze first so a full collection can
+    reclaim cycles that became unreachable since the previous freeze.
+    This affects all frozen objects in the interpreter, including those
+    outside the model. Setting collect_before_freeze to false skips both
+    unfreezing and collection and can retain cycles across intervals.
     """
 
     def __init__(self, options: Mapping[str, Any] | None = None):
@@ -42,9 +46,9 @@ class GCFreezeSchedule:
             raise ValueError("GC options must be a mapping")
         config = dict(options or {})
         mode = config.pop("mode", "startup")
-        if not isinstance(config.get("collect_before_freeze", False), bool):
+        self.collect = config.pop("collect_before_freeze", True)
+        if not isinstance(self.collect, bool):
             raise ValueError("collect_before_freeze must be a boolean")
-        self.collect = config.pop("collect_before_freeze", None)
         self.interval = None
         self.milestones = ()
         if mode == "startup":
@@ -69,6 +73,7 @@ class GCFreezeSchedule:
         if config:
             raise ValueError(f"unexpected GC options for {mode}: {sorted(config)}")
         self._last_step = -1
+        self._has_frozen = False
 
     @property
     def needs_steps(self) -> bool:
@@ -87,10 +92,12 @@ class GCFreezeSchedule:
         if due:
             if before_freeze is not None:
                 before_freeze()
-            # Collect before re-freezing, so stale cycles don't become permanent.
-            if self.collect is True or (self.collect is None and step > 0):
+            if self.collect:
+                if self.interval is not None and self._has_frozen:
+                    gc.unfreeze()
                 gc.collect(2)
             freeze_gc()
+            self._has_frozen = True
         self._last_step = step
         return due
 
