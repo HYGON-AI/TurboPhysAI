@@ -109,7 +109,6 @@ The bundled `kernel/sparse_conv/include/prettyprint.h` file is registered separa
 | Local file | Upstream file | HYGON modification |
 | --- | --- | --- |
 | `turbo_physai/optimizations/models/alpamayo2/lm_head.py` | `recipes/alpamayo2_sft/models/trainable_alpamayo2_super.py` (`TrainableAlpamayo2Super.forward`) | Modified |
-| `model_examples/Alpamayo2/zero3_optimizer_offload.json` | `recipes/alpamayo2_sft/configs/deepspeed/zero3_optimizer_offload.json` | Modified |
 
 ### DeepSpeed
 
