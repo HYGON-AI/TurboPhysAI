@@ -1,0 +1,137 @@
+schema_version: turbophysai/optimization-config/v1
+kind: OptimizationConfig
+metadata:
+  id: model.spirit_v18.development.hcu
+  version: 0.1.0
+  description: spirit_v18 optimization development config
+model:
+  name: spirit_v18
+compatibility:
+  commits:
+  - 7eeaa12cba5a5c376ddd3fcf52fddec3b88709ce
+optimization_groups:
+- id: spirit_v18.channels_last_patch_conv
+  enabled: true
+  options: {}
+  trust:
+    source_hashes:
+      transformers.models.qwen3_vl.modeling_qwen3_vl.Qwen3VLVisionPatchEmbed.forward:
+      - source-v1:8a9155b5aa2fad48521834fb177e946d880c117270e73ba408869bc32f577968
+    ast_hashes:
+      transformers.models.qwen3_vl.modeling_qwen3_vl.Qwen3VLVisionPatchEmbed.forward:
+      - ast-v1:bdcd00dfa6847276fd229f3a44b1b36343065dd9084493f994a4ca8da101dd82
+  accuracy_only: false
+- id: spirit_v18.skip_joint_checkpoint
+  enabled: true
+  options: {}
+  trust:
+    source_hashes:
+      model.modeling_spirit.SpiritPolicy.velocity:
+      - source-v1:710a1e3237e96c7563644ee211aeabf0825282d38a47158ff535cb6a66824fde
+    ast_hashes:
+      model.modeling_spirit.SpiritPolicy.velocity:
+      - ast-v1:812c096e472e3c0bc4aece5a5de2003087efd1ab37b831a9d71ad1c227c0e561
+  accuracy_only: false
+- id: spirit_v18.vision_position_cache
+  enabled: true
+  options: {}
+  trust:
+    source_hashes:
+      model.modeling_spirit.SpiritPolicy.__call__:
+      - source-v1:b11681464e3ee0eba9b806c3b503dfaba804fc28ade233e74998fc3104dcac91
+      transformers.models.qwen3_vl.modeling_qwen3_vl.Qwen3VLVisionModel.fast_pos_embed_interpolate:
+      - source-v1:61d301b0c88ebb06a6fd023eea0091919b5ef0e716d95739b5ec71c18955d96c
+      transformers.models.qwen3_vl.modeling_qwen3_vl.Qwen3VLVisionModel.rot_pos_emb:
+      - source-v1:3b0683bc80d5b20ad54b6808af036bb29d6895d70065fb56d5b45fa5196c1338
+    ast_hashes:
+      model.modeling_spirit.SpiritPolicy.__call__:
+      - ast-v1:b8224c6ae2fb1a8266078302abb609bb779e423804fc253912c161d2858ebb96
+      transformers.models.qwen3_vl.modeling_qwen3_vl.Qwen3VLVisionModel.fast_pos_embed_interpolate:
+      - ast-v1:7700dce19277a366bf881149fe4ad551992572f816451d6aa91e645602f9df30
+      transformers.models.qwen3_vl.modeling_qwen3_vl.Qwen3VLVisionModel.rot_pos_emb:
+      - ast-v1:31cf237becf9b97b1328c2f9269c8436bf07c8c9afc97992fd00f43c6cd8012b
+  accuracy_only: false
+- id: spirit_v18.vision_compile
+  enabled: true
+  options: {}
+  trust:
+    source_hashes:
+      transformers.models.qwen3_vl.modeling_qwen3_vl.Qwen3VLVisionModel.forward:
+      - source-v1:8a969ce19b67cb35979d1e17d9244a1a168b9aa0e84c688c89dc47668beec852
+      transformers.models.qwen3_vl.modeling_qwen3_vl.Qwen3VLVisionBlock.forward:
+      - source-v1:ec9b863b5af14e46c05a46e4501582fefb9267066e5a2c1c443b120bd2f62ac1
+      transformers.models.qwen3_vl.modeling_qwen3_vl.Qwen3VLVisionAttention.forward:
+      - source-v1:22d72419e32ec188829080f75f363113e70cd259238da3d3fbc92e0fc8cb8ee2
+    ast_hashes:
+      transformers.models.qwen3_vl.modeling_qwen3_vl.Qwen3VLVisionModel.forward:
+      - ast-v1:a69186b100780993b58a46c1feea20d63735e0413701df31b0dbfb8c074b1fb1
+      transformers.models.qwen3_vl.modeling_qwen3_vl.Qwen3VLVisionBlock.forward:
+      - ast-v1:9d6ac5df4fbf1400c13905ec01b3449c60eb8918067b4b1bcaec4ea27b8fea0c
+      transformers.models.qwen3_vl.modeling_qwen3_vl.Qwen3VLVisionAttention.forward:
+      - ast-v1:a53f77585d841291a50978e59a073feb04434e0ff218beaf791898408287462f
+  accuracy_only: false
+- id: pytorch.gc_freeze
+  enabled: true
+  options:
+    mode: warmup
+    warmup_steps: 1
+  trust:
+    source_hashes:
+      torch.optim.Optimizer.__init__:
+      - source-v1:96bff77baea58d3ec22e2827ceab10a7a5d8447f3542b7101637cd9083c3767b
+    ast_hashes:
+      torch.optim.Optimizer.__init__:
+      - ast-v1:6634e5d48029a065b826c1d4cb6fddb246ccc6ab4bd71047d3da546415f1d132
+  accuracy_only: false
+- id: spirit_v18.local_adamw
+  enabled: true
+  options: {}
+  trust:
+    source_hashes:
+      training.distributed.make_optimizer:
+      - source-v1:73cbce50de23a3b9c2d07204f0f1b8fe1c6de8389d21b32097ad175ceadb3c7f
+    ast_hashes:
+      training.distributed.make_optimizer:
+      - ast-v1:53e6f078fb6ecc28f94131e0f669ea6c4dceeac895609d370d0e5c17922190b6
+  accuracy_only: false
+- id: spirit_v18.expert_compile
+  enabled: true
+  options: {}
+  trust:
+    source_hashes:
+      model.modeling_spirit.ExpertLayer.forward:
+      - source-v1:ecd1572a20e01b8779e55714d522cfea05188274bd5c258bad2749497fb8ab16
+      model.packed_training.PackedAttention.joint:
+      - source-v1:b7d521f33d4d6fd6fa7ce618bb92f308b368ca1f2aaca4e591000f96a9c8c397
+      model.modeling_spirit.ExpertLayer.project:
+      - source-v1:a4dd4775e442da2bdc616d942799e26e7f94955d790ad176a5cc62701faf4630
+      model.modeling_spirit.ExpertLayer.finish:
+      - source-v1:7c24a9d22886c72f88e1ecafedf72b097b5e89d96c2d8edd22d307b7867350dc
+    ast_hashes:
+      model.modeling_spirit.ExpertLayer.forward:
+      - ast-v1:f848f27b831eb6e9a99d4746922f29351b1ac9939f8ecb395188dc05d4514673
+      model.packed_training.PackedAttention.joint:
+      - ast-v1:3b5d255699288712b7cc942aa214e987ec0e4743fdbec3f77d6f58b9214b70de
+      model.modeling_spirit.ExpertLayer.project:
+      - ast-v1:172bdf46a4e06ee358f5ebf4c3779b0f61b687001d2d273e1813148877f91b89
+      model.modeling_spirit.ExpertLayer.finish:
+      - ast-v1:102f947d3c2d12fa3c20fde2f8e5d283978169c79c5060146d891456ac4f0b1a
+  accuracy_only: false
+- id: spirit_v18.timestep_modulation
+  enabled: true
+  options: {}
+  trust:
+    source_hashes:
+      model.modeling_spirit.AdaRMSNorm.forward:
+      - source-v1:d6d70e0511a3f5a90e538d0c5848deade32625415f74060e9e417f3e46e184fd
+      model.modeling_spirit.ActionExpert.finish:
+      - source-v1:1bf251f7e1e02939f30f52d13ff59083c7f48eb1a331747079ae5f0e122533aa
+    ast_hashes:
+      model.modeling_spirit.AdaRMSNorm.forward:
+      - ast-v1:c34d858c38e8c54fd1e76384c56e8f15b6437d38f6ec26bca350663bde8e7c19
+      model.modeling_spirit.ActionExpert.finish:
+      - ast-v1:8cfd55b6ff8aae252ea98d43b6ff5924cb2f5b2c6933bd16437023b843723a86
+  accuracy_only: false
+optimization_modules:
+- turbo_physai.optimizations.common.pytorch.catalog
+- turbo_physai.optimizations.models.spirit_v18.catalog

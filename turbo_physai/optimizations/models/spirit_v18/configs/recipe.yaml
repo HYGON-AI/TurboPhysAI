@@ -1,0 +1,39 @@
+schema_version: turbophysai/optimization-config/v1
+kind: OptimizationConfig
+
+metadata:
+  id: model.spirit_v18.development.hcu
+  version: "0.1.0"
+  description: spirit_v18 optimization development config
+
+model:
+  name: spirit_v18
+
+optimization_modules:
+  - turbo_physai.optimizations.common.pytorch.catalog
+  - turbo_physai.optimizations.models.spirit_v18.catalog
+
+extends: []
+
+compatibility: {}
+
+optimization_groups:
+  - id: spirit_v18.channels_last_patch_conv
+    enabled: true
+  - id: spirit_v18.skip_joint_checkpoint
+    enabled: true
+  - id: spirit_v18.vision_position_cache
+    enabled: true
+  - id: spirit_v18.vision_compile
+    enabled: true
+  - id: pytorch.gc_freeze
+    enabled: true
+    options:
+      mode: warmup
+      warmup_steps: 1
+  - id: spirit_v18.local_adamw
+    enabled: true
+  - id: spirit_v18.expert_compile
+    enabled: true
+  - id: spirit_v18.timestep_modulation
+    enabled: true

@@ -151,10 +151,16 @@ The LingBot-VA Flex assets above are modified derivatives of PyTorch v2.10.0. Th
 | MoGe | `turbo_physai/optimizations/models/lingbot_vla_v2/moge_depth_only.py` | <https://github.com/microsoft/moge> @ `b942f00bdc2a2a23ebb474fbe034d487e6dcceec`, vendored in <https://github.com/Robbyant/lingbot-vla-v2> @ `be969b8fd117fb70550c5d4bf4bc328211b5b1b6` | `moge/model/v2.py` (`MoGeModel.forward`) | MIT AND Apache-2.0 | No `NOTICE` file identified at the fixed baseline. |
 | MoGe | `turbo_physai/optimizations/models/lingbot_vla_v2/moge_focal_gpu.py` | <https://github.com/microsoft/moge> @ `b942f00bdc2a2a23ebb474fbe034d487e6dcceec`, vendored in <https://github.com/Robbyant/lingbot-vla-v2> @ `be969b8fd117fb70550c5d4bf4bc328211b5b1b6` | `moge/utils/geometry_numpy.py` (`solve_optimal_focal_shift`, `recover_focal_shift_numpy`) | MIT AND Apache-2.0; also translates the public-domain MINPACK routines listed below | No `NOTICE` file identified at the fixed baseline. |
 | Sparse4D | `turbo_physai/operators/deformable_aggregation.py`; `kernel/deformable_aggregation/DeformableAggregation.cu` | <https://github.com/HorizonRobotics/Sparse4D> @ `249ffbb695f4e9db628d953e2bf6d36de04bbb69` | `projects/mmdet3d_plugin/ops/deformable_aggregation.py`; `projects/mmdet3d_plugin/ops/src/deformable_aggregation_cuda.cu` | MIT | No `NOTICE` file identified at the fixed baseline. |
+| Spirit-v1.8 | `turbo_physai/optimizations/models/spirit_v18/expert_compile.py` | <https://github.com/Spirit-AI-Tech/spirit-v1.8> @ `7eeaa12cba5a5c376ddd3fcf52fddec3b88709ce` | `model/modeling_spirit.py` (`project_qkv`, `ExpertLayer.forward`) and `model/packed_training.py` (`PackedAttention.joint`) | MIT | No `NOTICE` file identified at the fixed baseline. |
+| Spirit-v1.8 | `turbo_physai/optimizations/models/spirit_v18/gradient_checkpoint.py` | <https://github.com/Spirit-AI-Tech/spirit-v1.8> @ `7eeaa12cba5a5c376ddd3fcf52fddec3b88709ce` | `model/modeling_spirit.py` (`SpiritPolicy.velocity`) | MIT | No `NOTICE` file identified at the fixed baseline. |
+| Spirit-v1.8 | `turbo_physai/optimizations/models/spirit_v18/local_adamw.py` | <https://github.com/Spirit-AI-Tech/spirit-v1.8> @ `7eeaa12cba5a5c376ddd3fcf52fddec3b88709ce` | `training/distributed.py` (`make_optimizer`, FSDP2 branch) | MIT | No `NOTICE` file identified at the fixed baseline. |
+| Spirit-v1.8 | `turbo_physai/optimizations/models/spirit_v18/timestep_modulation.py` | <https://github.com/Spirit-AI-Tech/spirit-v1.8> @ `7eeaa12cba5a5c376ddd3fcf52fddec3b88709ce` | `model/modeling_spirit.py` (`AdaRMSNorm.forward`, `ActionExpert.finish`) | MIT | No `NOTICE` file identified at the fixed baseline. |
 
 The complete MoGe license text is in [third_party/licenses/MoGe-LICENSE.txt](third_party/licenses/MoGe-LICENSE.txt). The upstream `LICENSE` at the fixed commit contains the MIT text followed by the full Apache License 2.0, and is reproduced verbatim.
 
 The complete Sparse4D license text is in [third_party/licenses/Sparse4D-MIT.txt](third_party/licenses/Sparse4D-MIT.txt).
+
+The complete Spirit-v1.8 license text is in [third_party/licenses/Spirit-v1.8-MIT.txt](third_party/licenses/Spirit-v1.8-MIT.txt).
 
 ## Confirmed public-domain material (MINPACK)
 
