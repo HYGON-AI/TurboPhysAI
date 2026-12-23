@@ -1,0 +1,15 @@
+--only-binary=av
+av>=14,<15
+
+diffusers==0.35.2
+safetensors>=0.5,<0.7
+transformers==4.57.1
+Pillow>=10
+liger-kernel==0.6.5
+scipy>=1.15,<2
+opencv-python>=4.8,<4.12
+
+requests
+tfrecord==1.14.6
+datasets==3.6.0
+pyarrow==19.0.1
