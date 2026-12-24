@@ -37,6 +37,7 @@ git -C /workspace/alpamayo2 checkout --detach 9596749e33552468f3ae70da8c237bdd04
 cd /workspace
 python3 -m pip install \
   huggingface_hub==0.36.0 transformers==4.57.1 accelerate==1.14.0 \
+  datasets==4.7.0 \
   av==18.0.0 hydra-core==1.3.4 hydra-colorlog==1.2.0 \
   mediapy==1.2.7 physical-ai-av==0.2.2 torchmetrics==1.8.2 \
   opencv-python==5.0.0.93 rich==15.0.0 wandb==0.28.1 pytest==8.4.2 \
