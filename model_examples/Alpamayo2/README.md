@@ -202,6 +202,8 @@ turbo-physai run --model alpamayo2 \
 
 两个阶段共用一套配置。`ALPAMAYO2_STAGE=1` 对应 VLM 四区域编译，`ALPAMAYO2_STAGE=2` 对应动作专家训练的六区域编译。
 
+Stage 1 在 `turbo-physai run` 的 `--` 前添加 `--disable-group alpamayo2.zero3_module_compile` 可关闭编译。`alpamayo2.reduce_recompute` 和 `alpamayo2.fused_rope` 仍可独立开关。
+
 两个阶段的启动命令均启用 `--log-report`。在训练日志 `$LOG_FILE` 中查找 rank 0 输出的 `TURBO_PHYSAI_OPTIMIZATION_REPORT_BEGIN`，检查以下内容：
 
 - `Summary` 中的 `blocked`、`failed` 和 `rolled_back` 均为 `0`。
