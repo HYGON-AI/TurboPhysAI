@@ -100,6 +100,37 @@ The bundled `kernel/sparse_conv/include/prettyprint.h` file is registered separa
 | `turbo_physai/optimizations/models/bevformer/mdc.py` | `mmcv/ops/modulated_deform_conv.py` | Modified |
 | `test/msda_reference.py` | `mmcv/ops/multi_scale_deform_attn.py` | Modified |
 
+### NVIDIA Alpamayo recipes
+
+- Repository: <https://github.com/NVlabs/alpamayo-recipes>
+- Fixed commit: `622f9d23ff9e4961ba8c6aac71367776cdf6b016`
+- License: Apache-2.0
+
+| Local file | Upstream file | HYGON modification |
+| --- | --- | --- |
+| `turbo_physai/optimizations/models/alpamayo2/lm_head.py` | `recipes/alpamayo2_sft/models/trainable_alpamayo2_super.py` (`TrainableAlpamayo2Super.forward`) | Modified |
+
+### DeepSpeed
+
+- Repository: <https://github.com/HYGON-AI/Deepspeed-das>
+- Fixed commit: `0b8d6afe36f9d1e1c045449a3d16121aea4f69b3`
+- License: Apache-2.0
+
+| Local file | Upstream file | HYGON modification |
+| --- | --- | --- |
+| `turbo_physai/optimizations/models/alpamayo2/compile_cache.py` | `deepspeed/compile/passes/zero3_compile.py`<br>`deepspeed/compile/passes/prefetch.py` | Modified |
+| `turbo_physai/optimizations/models/alpamayo2/compile_compat.py` | `deepspeed/compile/patch_fake_tensor.py`<br>`deepspeed/compile/list_schedule.py` | Modified |
+
+### HuggingFace Transformers
+
+- Repository: <https://github.com/huggingface/transformers>
+- Fixed commit: `8cb5963cc22174954e7dca2c0a3320b7dc2f4edc` (v4.57.1)
+- License: Apache-2.0
+
+| Local file | Upstream file | HYGON modification |
+| --- | --- | --- |
+| `turbo_physai/optimizations/models/alpamayo2/compile_prepare.py` | `src/transformers/models/qwen3_vl/modeling_qwen3_vl.py`; `src/transformers/cache_utils.py` | Modified |
+
 The full Apache-2.0 text is in [third_party/licenses/Apache-2.0.txt](third_party/licenses/Apache-2.0.txt).
 
 ### LingBot-VLA-V2
